@@ -80,19 +80,18 @@ const params=new URLSearchParams(location.search),initialProject=projectId(param
 if(MAKER_PHASES.some(s=>s.key===params.get('phase')))focusSelect.value=params.get('phase');
 if(TRIAL_SCENARIOS.includes(params.get('scenario')))trialSelect.value=params.get('scenario');
 
-const resumeKey='dnd-maker-resume-769',resume=byId('mwResumeLink'),resumeStatus=byId('mwResumeStatus');
+const resume=byId('mwResumeLink'),resumeStatus=byId('mwResumeStatus');
 function showResume(){
+ const p=new URLSearchParams(location.search),id=projectId(p.get('project_id'));
  resume.hidden=true;resume.removeAttribute('href');resumeStatus.textContent='No saved resume point in this tab.';
- try{
-  const saved=JSON.parse(sessionStorage.getItem(resumeKey)||'null'),id=projectId(saved?.id);
-  if(id){resume.href='/admin/maker-workbench/?project_id='+id+'&phase='+encodeURIComponent(MAKER_PHASES.some(s=>s.key===saved.phase)?saved.phase:'overview');resume.hidden=false;resumeStatus.textContent='Saved project #'+id+'. If not in the first page, find it in Creative Projects.';}
- }catch{resumeStatus.textContent='Tab storage unavailable.';}
+ if(p.get('mw_resume')==='1'&&id){resume.href=location.pathname+location.search;resume.hidden=false;resumeStatus.textContent='Saved project #'+id+'. If not in the first page, find it in Creative Projects.';}
 }
 byId('mwSaveSession').addEventListener('click',()=>{
  const id=selectedId();if(!id)return;
- try{sessionStorage.setItem(resumeKey,JSON.stringify({id,phase:focusSelect.value}));showResume();}catch{resumeStatus.textContent='Could not save resume point.';}
+ const p=new URLSearchParams({project_id:String(id),phase:focusSelect.value,mw_resume:'1'});
+ history.replaceState(null,'',location.pathname+'?'+p);showResume();
 });
-byId('mwClearSession').addEventListener('click',()=>{try{sessionStorage.removeItem(resumeKey);}catch{}showResume();});
+byId('mwClearSession').addEventListener('click',()=>{history.replaceState(null,'',location.pathname);showResume();});
 showResume();
 
 paint();loadPage(0,initialProject);
