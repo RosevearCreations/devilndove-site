@@ -17,7 +17,7 @@
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
     "max_runtime_source_bytes": 20270000,
-    "max_runtime_source_files": 1888,
+    "max_runtime_source_files": 1889,
     "max_inline_data_uri_bytes": 650000
   },
   "baseline_observed": {
@@ -33,6 +33,21 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "764",
+      "scope": "One new private implementation helper for allowlisted public passport projection and cryptographic transfer-token primitives. No new public route, persistent ownership transfer, D1 mutation or machine authority.",
+      "measured_pr_source_gate_run": 46001393482,
+      "measured_runtime_source_files": 1889,
+      "measured_runtime_source_bytes": 20269094,
+      "prior_file_limit": 1888,
+      "new_file_limit": 1889,
+      "delta_files": 1,
+      "runtime_source_byte_limit_unchanged": 20270000,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact failed source gate measured one extra runtime file and 906 bytes of byte headroom. Review allows exactly that one helper; all independent checks, byte and inline limits, privacy and production gates remain strict. Passport feature acceptance still outstanding."
+    },
     {
       "build": "761",
       "date": "2026-11-25",
