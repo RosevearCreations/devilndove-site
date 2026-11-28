@@ -26,6 +26,7 @@ function paint(){
  const target=MAKER_LINKS.find(x=>x.key===recommended.key)||MAKER_LINKS[0];
  const suggested=byId('mwSuggestedLink');suggested.href=workbenchUrl(target,id,trial);suggested.textContent='Open '+target.title;
  evidenceList(route);
+ byId('mwSaveSession').disabled=!route;
  const cards=byId('mwWorkspaces');cards.replaceChildren();
  for(const item of MAKER_LINKS){
   const card=document.createElement('article');card.className='mw-card';card.dataset.current=String(item.phase===focus||focus==='overview'&&item.key===recommended.key);
@@ -78,4 +79,20 @@ previous.addEventListener('click',async()=>{
 const params=new URLSearchParams(location.search),initialProject=projectId(params.get('project_id'));
 if(MAKER_PHASES.some(s=>s.key===params.get('phase')))focusSelect.value=params.get('phase');
 if(TRIAL_SCENARIOS.includes(params.get('scenario')))trialSelect.value=params.get('scenario');
+
+const resumeKey='dnd-maker-resume-769',resume=byId('mwResumeLink'),resumeStatus=byId('mwResumeStatus');
+function showResume(){
+ resume.hidden=true;resume.removeAttribute('href');resumeStatus.textContent='No saved resume point in this tab.';
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(resumeKey)||'null'),id=projectId(saved?.id);
+  if(id){resume.href='/admin/maker-workbench/?project_id='+id+'&phase='+encodeURIComponent(MAKER_PHASES.some(s=>s.key===saved.phase)?saved.phase:'overview');resume.hidden=false;resumeStatus.textContent='Saved project #'+id+'. If not in the first page, find it in Creative Projects.';}
+ }catch{resumeStatus.textContent='Tab storage unavailable.';}
+}
+byId('mwSaveSession').addEventListener('click',()=>{
+ const id=selectedId();if(!id)return;
+ try{sessionStorage.setItem(resumeKey,JSON.stringify({id,phase:focusSelect.value}));showResume();}catch{resumeStatus.textContent='Could not save resume point.';}
+});
+byId('mwClearSession').addEventListener('click',()=>{try{sessionStorage.removeItem(resumeKey);}catch{}showResume();});
+showResume();
+
 paint();loadPage(0,initialProject);
