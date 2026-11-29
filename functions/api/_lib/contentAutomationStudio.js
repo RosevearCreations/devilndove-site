@@ -507,7 +507,8 @@ let created = 0;
 for (const spec of specs) {
 const current = await db.prepare(`SELECT content_project_deliverable_id, copy_locked, approval_status, deliverable_status, social_post_queue_id FROM content_project_deliverables WHERE content_project_id = ? AND deliverable_key = ? LIMIT 1`).bind(project.content_project_id, spec.key).first();
 // Build 771: a refresh must not overwrite approved, rendering, or previously queued copy.
-if (current && (!refreshCopy || numeric(current.copy_locked) === 1 || current.approval_status === 'approved' || ['approved','published','archived','rendering','ready_for_render'].includes(current.deliverable_status) || current.social_post_queue_id)) continue;
+if (current && (!refreshCopy || numeric(current.copy_locked) === 1)) continue;
+if (current && (current.approval_status === 'approved' || ['approved','published','archived','rendering','ready_for_render'].includes(current.deliverable_status) || current.social_post_queue_id)) continue;
 const assetPlanJson = JSON.stringify(spec.assetPlan);
 if (!current) {
 await db.prepare(`
