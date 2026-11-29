@@ -7,7 +7,7 @@ CREATE TABLE creation_passport_ownership (
  transfer_expires_ms INTEGER,
  transfer_recipient_user_id INTEGER,
  CHECK ((transfer_hash IS NULL AND transfer_expires_ms IS NULL AND transfer_recipient_user_id IS NULL) OR
- (transfer_hash IS NOT NULL AND transfer_expires_ms IS NOT NULL AND transfer_recipient_user_id>0 AND transfer_recipient_user_id<>owner_user_id))
+ (transfer_hash IS NOT NULL AND transfer_expires_ms IS NOT NULL AND transfer_recipient_user_id IS NOT NULL AND transfer_recipient_user_id>0 AND transfer_recipient_user_id<>owner_user_id))
 );
 CREATE TABLE creation_passport_ownership_history (
  passport_id INTEGER NOT NULL REFERENCES creation_passport_ownership(passport_id),
