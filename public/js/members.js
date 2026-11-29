@@ -120,3 +120,108 @@ document.addEventListener("DOMContentLoaded", () => {
 
   renderSignedOut();
 });
+
+/* Private creation passport controls; all ownership decisions remain server-side. */
+document.addEventListener("DOMContentLoaded", () => {
+  const anchor = document.getElementById("memberOrdersMount");
+  if (!anchor || !window.DDAuth) return;
+  const panel = document.createElement("section");
+  panel.className = "card";
+  panel.hidden = true;
+  panel.setAttribute("aria-label", "Creation passports");
+  anchor.after(panel);
+  const add = (parent, tag, value) => {
+    const el = document.createElement(tag);
+    if (value !== undefined) el.textContent = String(value);
+    parent.append(el);
+    return el;
+  };
+  let epoch = 0;
+  let active = false;
+  let busy = false;
+  const api = async (body) => {
+    const response = await window.DDAuth.apiFetch("/api/member/creation-passport", body ?
+      {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {method:"GET"});
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error("Passport request not confirmed. Refresh and check eligibility.");
+    return data;
+  };
+  function field(parent, name, type = "number") {
+    const label = add(parent, "label", name + " ");
+    const input = add(label, "input");
+    input.type = type;
+    input.required = true;
+    input.autocomplete = "off";
+    if (type === "number") { input.min = "1"; input.step = "1"; }
+    return input;
+  }
+  function button(parent, name, fn) {
+    const b = add(parent, "button", name);
+    b.type = "button"; b.className = "btn";
+    b.addEventListener("click", fn);
+    return b;
+  }
+  async function load() {
+    if (!active) return;
+    const generation = ++epoch;
+    panel.hidden = false;
+    panel.replaceChildren();
+    add(panel, "h2", "Creation passports");
+    const status = add(panel, "p", "Loading private records…");
+    status.setAttribute("role", "status");
+    button(panel, "Refresh passports", load);
+    try {
+      const data = await api();
+      if (!active || generation !== epoch) return;
+      status.textContent = "Private purchase records only. Public QR verification and repair history are not yet available.";
+      add(panel, "p", "Your member reference: " + data.member_reference);
+      const action = async (body) => {
+        if (busy || !active || generation !== epoch) return;
+        busy = true;
+        try {
+          const result = await api(body);
+          if (!active || generation !== epoch) return;
+          if (result.transfer_token) {
+            status.textContent = "Transfer offer expires in 24 hours. Share these details privately with the intended recipient only: passport " +
+              result.passport_id + ", version " + result.owner_version + ", token " + result.transfer_token;
+          } else { await load(); }
+        } catch { if (active && generation === epoch) status.textContent = "Action not confirmed. Refresh and check eligibility."; }
+        finally { busy = false; }
+      };
+      add(panel, "h3", "Eligible purchases");
+      if (!data.eligible.length) add(panel, "p", "No eligible unclaimed purchases.");
+      for (const item of data.eligible) {
+        const row = add(panel, "p", item.serial_code + " ");
+        button(row, "Claim passport", () => action({action:"issue", passport_id:item.passport_id}));
+      }
+      add(panel, "h3", "My passports");
+      if (!data.owned.length) add(panel, "p", "No current eligible passports.");
+      for (const item of data.owned) {
+        const row = add(panel, "div");
+        add(row, "p", [item.serial_code,item.variant_label,item.edition_label].filter(Boolean).join(" · "));
+        const recipient = field(row, "Recipient member reference");
+        button(row, "Create transfer offer", () => {
+          if (recipient.reportValidity()) action({action:"offer",passport_id:item.passport_id,owner_version:item.owner_version,recipient_reference:recipient.valueAsNumber});
+        });
+        button(row, "Revoke transfer offer", () => action({action:"revoke",passport_id:item.passport_id,owner_version:item.owner_version}));
+      }
+      add(panel, "h3", "Accept a private transfer");
+      const id = field(panel, "Passport ID"), version = field(panel, "Ownership version"), token = field(panel, "Transfer token", "password");
+      button(panel, "Accept transfer", () => {
+        if (id.reportValidity() && version.reportValidity() && token.reportValidity()) {
+          const value = token.value; token.value = "";
+          action({action:"accept",passport_id:id.valueAsNumber,owner_version:version.valueAsNumber,token:value});
+        }
+      });
+    } catch {
+      if (active && generation === epoch) status.textContent = "Private passport records unavailable. Sign in or refresh.";
+    }
+  }
+  function session(event) {
+    active = !!event.detail?.ok && String(event.detail?.user?.role || "").toLowerCase() === "member";
+    if (active) load();
+    else { ++epoch; panel.replaceChildren(); panel.hidden = true; }
+  }
+  document.addEventListener("dd:members-ready", session);
+  document.addEventListener("dd:member-access-ready", session);
+});
