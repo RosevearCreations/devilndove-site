@@ -16,8 +16,8 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20270000,
-    "max_runtime_source_files": 1889,
+    "max_runtime_source_bytes": 20277000,
+    "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
   "baseline_observed": {
@@ -33,6 +33,20 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "764-member-custody",
+      "scope": "One new private authenticated member passport endpoint (6205 source characters) and migration 0059 deployment preflight registration. No public passport, external provider calls, payment or stock writes.",
+      "prior_file_limit": 1889,
+      "new_file_limit": 1890,
+      "delta_files": 1,
+      "previous_limit_bytes": 20270000,
+      "new_limit_bytes": 20277000,
+      "delta_bytes": 7000,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Prior measured foundation source 20,269,094 bytes and 1,889 files; the dedicated member endpoint avoids broadening existing order route. Allow at most 7 KB and one file, subject to independent source measurement and all security gates. Do not bypass or pre-certify."
+    },
     {
       "build": "764",
       "scope": "One new private implementation helper for allowlisted public passport projection and cryptographic transfer-token primitives. No new public route, persistent ownership transfer, D1 mutation or machine authority.",
