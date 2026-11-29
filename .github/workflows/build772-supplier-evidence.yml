@@ -6,6 +6,7 @@ on:
     branches: [dev, main]
 permissions:
   contents: read
+  actions: read
 jobs:
   source-regression:
     runs-on: ubuntu-24.04
@@ -16,3 +17,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/build772_supplier_evidence_sql.py
+  read-prior-production:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Read exact Build 763 main push deployment evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/production-pages-deploy-current.yml/runs?head_sha=a3a57baf9357ee8441234e36c61f41979a86c474&branch=main&event=push&per_page=100" --jq '.workflow_runs | map({id,head_sha,head_branch,event,status,conclusion,html_url})'
