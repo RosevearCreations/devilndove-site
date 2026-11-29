@@ -16,3 +16,4 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/build764_passport_contract.mjs
+      - run: python3 scripts/build764_ownership_atomic.py
