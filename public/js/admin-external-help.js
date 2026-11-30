@@ -121,7 +121,7 @@
     b.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();open(key,b);});return b;
   }
   function labelFor(control){const id=safe(control.id),explicit=id?document.querySelector(`label[for="${CSS.escape(id)}"]`):null;return explicit||control.closest('label');}
-  function labelText(control){return safe(labelFor(control)?.innerText).replace(/\bHelp:.*$/,'').trim();}
+  function labelText(control){return safe(labelFor(control)?.textContent).replace(/\bHelp:.*$/,'').trim();}
   function inferred(control){
     if(EXACT_IDS[control.id])return EXACT_IDS[control.id];
     const h=`${control.id||''} ${control.name||''} ${control.placeholder||''} ${labelText(control)}`.toLowerCase();
@@ -144,8 +144,13 @@
     root.querySelectorAll?.('.it-setup-field code').forEach((code)=>{const key=safe(code.textContent);if(!lookup(key)||code.parentElement?.querySelector(`.dd-help-trigger[data-external-help-key="${CSS.escape(key)}"]`))return;code.insertAdjacentElement('afterend',makeTrigger(key,key));});
   }
   function scan(root=document){ensureStyles();root.querySelectorAll?.('input:not([type="hidden"]),select,textarea').forEach(bindControl);bindProviderRows(root);}
-  let queued=false;function queue(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;scan(document);});}
-  function init(){ensureStyles();ensureDialog();scan(document);new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});}
+  const pending=new Set();let frame=0,observer;
+  const controls='input:not([type="hidden"]),select,textarea,.it-setup-field code';
+  function queue(records){for(const r of records)for(const n of r.addedNodes||[]){if(n.nodeType!==1||n.closest('.dd-help-trigger,#ddExternalHelpDialog'))continue;if(n.matches(controls)||n.querySelector(controls))pending.add(n);}
+   if(!pending.size||frame)return;
+   frame=requestAnimationFrame(()=>{frame=0;const roots=[...pending];pending.clear();for(const n of roots){if(!n.isConnected)continue;if(n.matches('input,select,textarea'))bindControl(n);scan(n);if(n.matches('.it-setup-field code'))bindProviderRows(n.parentElement);}});
+  }
+  function init(){ensureStyles();ensureDialog();scan(document);observer=new MutationObserver(queue);observer.observe(document.body,{childList:true,subtree:true});window.addEventListener('pagehide',()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame);pending.clear();},{once:true});}
   window.DDExternalHelp={open,close,scan,lookup};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
