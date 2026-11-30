@@ -4,7 +4,7 @@
 
 const STYLE_ID = 'ddInventoryBaseUnitUsabilityStyle';
 const SUMMARY_ID = 'siteInventoryBaseUnitSummary';
-const summaryMarkup=new WeakMap();
+const summaryMarkup=new WeakMap(), boundInputs=new WeakSet();
 
 function number(value, fallback = 0) {
   const parsed = Number(value);
@@ -192,7 +192,8 @@ function attachInputListeners() {
   ];
   for (const id of ids) {
     const el = document.getElementById(id);
-    if (!el || el.dataset.baseUsabilityBound === '1') continue;
+    if (!el || boundInputs.has(el)) continue;
+    boundInputs.add(el);
     el.dataset.baseUsabilityBound = '1';
     el.addEventListener('input', renderFormSummary);
     el.addEventListener('change', renderFormSummary);
