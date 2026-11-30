@@ -7,6 +7,8 @@
   const FULL_SELECT_ID = 'siteInventoryParentStation';
   let pendingFormIds = [];
   let scheduled = false;
+  const lastMarkup=new WeakMap();
+  function renderChecklist(box,markup){if(lastMarkup.get(box)!==markup){box.innerHTML=markup;lastMarkup.set(box,markup);}}
 
   function uniqIds(value) {
     const raw = Array.isArray(value) ? value : (value == null || value === '' ? [] : [value]);
@@ -64,7 +66,7 @@
     const role = row.querySelector('[data-field="workstation_role"]');
     const roleIsStation = String(role?.value || '') === 'station';
     const label = select.closest('label');
-    if (label?.firstChild?.nodeType === Node.TEXT_NODE) label.firstChild.nodeValue = 'Specific station tools';
+    if (label?.firstChild?.nodeType === Node.TEXT_NODE && label.firstChild.nodeValue !== 'Specific station tools') label.firstChild.nodeValue = 'Specific station tools';
     const existing = row.querySelector('[data-multistation-row]');
     const priorChecked = currentChecked(existing);
     // Explicitly clearing every box must survive re-render; otherwise the stale
@@ -79,7 +81,7 @@
     const box = existing || document.createElement('div');
     box.className = 'dd-multistation-checklist';
     box.dataset.multistationRow = String(row.dataset.inventoryRow || '');
-    box.innerHTML = checklistMarkup(candidates, selected, roleIsStation, 'inventory-row-station');
+    renderChecklist(box,checklistMarkup(candidates, selected, roleIsStation, 'inventory-row-station'));
     if (!existing) select.insertAdjacentElement('afterend', box);
 
     const activeIds = roleIsStation ? [] : currentChecked(box);
@@ -109,7 +111,7 @@
       box.className = 'dd-multistation-checklist';
       select.insertAdjacentElement('afterend', box);
     }
-    box.innerHTML = checklistMarkup(candidatesFromSelect(select), selected, roleIsStation, 'siteInventoryParentStationMembership');
+    renderChecklist(box,checklistMarkup(candidatesFromSelect(select), selected, roleIsStation, 'siteInventoryParentStationMembership'));
     if (changedRecord) box.dataset.resetFromSource = '';
     const activeIds = roleIsStation ? [] : currentChecked(box);
     syncLegacySelect(select, activeIds);
@@ -141,9 +143,9 @@
   function scheduleTransform() {
     if (scheduled) return;
     scheduled = true;
-    queueMicrotask(() => {
+    requestAnimationFrame(() => {
       scheduled = false;
-      transformAll();
+      if(observedMount)transformAll();
     });
   }
 
@@ -188,7 +190,7 @@
     if (transforming) return;
     const relevant = records.some((record) => {
       const target = record.target instanceof Element ? record.target : record.target?.parentElement;
-      return !target?.closest?.('.dd-multistation-checklist');
+      return Boolean(target && !target.closest('.dd-multistation-checklist,#siteInventoryBaseUnitSummary,.dd-inventory-base-readout') && (target.matches('select,option') || Array.from(record.addedNodes||[]).some(n=>n.nodeType===Node.ELEMENT_NODE&&(n.matches?.(ROW_SELECTOR+ ',#siteInventoryForm,select,option')||n.querySelector?.(ROW_SELECTOR+',#siteInventoryForm,select')))));
     });
     if (relevant) scheduleTransform();
   });
