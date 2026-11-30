@@ -4,7 +4,7 @@
 
 const STYLE_ID = 'ddInventoryBaseUnitUsabilityStyle';
 const SUMMARY_ID = 'siteInventoryBaseUnitSummary';
-const summaryMarkup=new WeakMap(), boundInputs=new WeakSet();
+const summaryMarkup=new WeakMap(),boundInputs=new WeakSet();
 
 function number(value, fallback = 0) {
   const parsed = Number(value);
@@ -211,7 +211,6 @@ function boot() {
     if (frame || !active) return;
     frame = window.requestAnimationFrame(() => {
       frame = 0;
-      // Prevent this presentation overlay from observing its own DOM writes.
       observer?.disconnect();
       try {
         refresh();
