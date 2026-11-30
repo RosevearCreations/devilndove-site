@@ -225,7 +225,7 @@ function boot() {
   observer = new MutationObserver((records) => {
     const externalChange = records.some((record) => {
       const target = record.target?.nodeType === Node.ELEMENT_NODE ? record.target : record.target?.parentElement;
-      return Boolean(target && !target.closest(`#${SUMMARY_ID}, .dd-inventory-base-readout,.dd-multistation-checklist,.dd-help-trigger`) && Array.from(record.addedNodes||[]).some(n=>n.nodeType===Node.ELEMENT_NODE&&(n.matches?.('#siteInventoryForm,.site-inventory-admin-table,tr')||n.querySelector?.('#siteInventoryForm,.site-inventory-admin-table,tr'))));
+      return Boolean(target && !target.closest(`#${SUMMARY_ID}, .dd-inventory-base-readout,.dd-multistation-checklist,.dd-help-trigger`) && Array.from(record.addedNodes||[]).some(n=>n.nodeType===Node.ELEMENT_NODE&&(n.matches?.('#siteInventoryForm,.site-inventory-admin-table,tr,#siteInventoryForm input,#siteInventoryForm select,#siteInventoryForm textarea')||n.querySelector?.('#siteInventoryForm,.site-inventory-admin-table,tr,#siteInventoryForm input,#siteInventoryForm select,#siteInventoryForm textarea'))));
     });
     if (externalChange) run();
   });
