@@ -4,6 +4,7 @@
 
 const STYLE_ID = 'ddInventoryBaseUnitUsabilityStyle';
 const SUMMARY_ID = 'siteInventoryBaseUnitSummary';
+const summaryMarkup=new WeakMap();
 
 function number(value, fallback = 0) {
   const parsed = Number(value);
@@ -97,7 +98,7 @@ function renderFormSummary() {
       <div class="dd-inventory-unit-stat"><span class="small">Reorder threshold</span><strong>${formatQty(v.reorder * v.perPurchase)} ${v.baseLabel}</strong></div>
       <div class="dd-inventory-unit-stat"><span class="small">Preferred reorder</span><strong>${formatQty(v.preferred)} ${v.purchaseLabel}</strong><span class="small">${formatQty(v.preferred * v.perPurchase)} ${v.baseLabel}</span></div>
     </div>`;
-  if (summary.innerHTML !== html) summary.innerHTML = html;
+  if (summaryMarkup.get(summary) !== html) { summary.innerHTML = html; summaryMarkup.set(summary, html); }
 }
 
 function relabelForm() {
@@ -223,12 +224,13 @@ function boot() {
   observer = new MutationObserver((records) => {
     const externalChange = records.some((record) => {
       const target = record.target?.nodeType === Node.ELEMENT_NODE ? record.target : record.target?.parentElement;
-      return !target?.closest?.(`#${SUMMARY_ID}, .dd-inventory-base-readout`);
+      return Boolean(target && !target.closest(`#${SUMMARY_ID}, .dd-inventory-base-readout,.dd-multistation-checklist,.dd-help-trigger`) && Array.from(record.addedNodes||[]).some(n=>n.nodeType===Node.ELEMENT_NODE&&(n.matches?.('#siteInventoryForm,.site-inventory-admin-table,tr')||n.querySelector?.('#siteInventoryForm,.site-inventory-admin-table,tr'))));
     });
     if (externalChange) run();
   });
 
   observe();
+  window.addEventListener('pagehide',()=>{observer?.disconnect();if(frame)window.cancelAnimationFrame(frame);},{once:true});
   run();
 }
 
