@@ -1,6 +1,5 @@
 // Release 461: inventory usability overlay for purchase-package vs usable/base-unit authority.
 // Presentation only: all inventory mutation remains owned by /api/admin/site-item-inventory.
-// Runtime guard: this overlay must never retrigger itself through its MutationObserver.
 
 const STYLE_ID = 'ddInventoryBaseUnitUsabilityStyle';
 const SUMMARY_ID = 'siteInventoryBaseUnitSummary';
@@ -34,15 +33,15 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    .dd-inventory-unit-summary{margin:12px 0;padding:12px;border:1px solid var(--border,#555);border-radius:12px;background:rgba(255,255,255,.035)}
-    .dd-inventory-unit-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
-    .dd-inventory-unit-stat{padding:8px 10px;border:1px solid var(--border,#555);border-radius:10px;min-width:0}
-    .dd-inventory-unit-stat strong{display:block;font-size:1.05rem;overflow-wrap:anywhere}
-    .dd-inventory-base-readout{margin-top:5px;padding-top:5px;border-top:1px dashed currentColor;font-size:.82em;opacity:.9}
-    .dd-inventory-base-authority{font-weight:700}
-    .dd-inventory-unit-note{margin-top:6px}
-    @media(max-width:760px){.dd-inventory-unit-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:480px){.dd-inventory-unit-summary-grid{grid-template-columns:1fr}}
+.dd-inventory-unit-summary{margin:12px 0;padding:12px;border:1px solid var(--border,#555);border-radius:12px;background:rgba(255,255,255,.035)}
+.dd-inventory-unit-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.dd-inventory-unit-stat{padding:8px 10px;border:1px solid var(--border,#555);border-radius:10px;min-width:0}
+.dd-inventory-unit-stat strong{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+.dd-inventory-base-readout{margin-top:5px;padding-top:5px;border-top:1px dashed currentColor;font-size:.82em;opacity:.9}
+.dd-inventory-base-authority{font-weight:700}
+.dd-inventory-unit-note{margin-top:6px}
+@media(max-width:760px){.dd-inventory-unit-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.dd-inventory-unit-summary-grid{grid-template-columns:1fr}}
   `;
   document.head.appendChild(style);
 }
@@ -211,6 +210,7 @@ function boot() {
     if (frame || !active) return;
     frame = window.requestAnimationFrame(() => {
       frame = 0;
+      // Prevent this presentation overlay from observing its own DOM writes.
       observer?.disconnect();
       try {
         refresh();
