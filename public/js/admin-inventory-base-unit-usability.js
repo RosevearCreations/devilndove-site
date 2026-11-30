@@ -203,11 +203,11 @@ function boot() {
   const mount = document.getElementById('siteInventoryAdminMount');
   if (!mount) return;
 
-  let frame = 0;
+  let frame = 0, active=true;
   let observer = null;
   const observe = () => observer?.observe(mount, { childList: true, subtree: true });
   const run = () => {
-    if (frame) return;
+    if (frame || !active) return;
     frame = window.requestAnimationFrame(() => {
       frame = 0;
       // Prevent this presentation overlay from observing its own DOM writes.
@@ -230,7 +230,8 @@ function boot() {
   });
 
   observe();
-  window.addEventListener('pagehide',()=>{observer?.disconnect();if(frame)window.cancelAnimationFrame(frame);},{once:true});
+  window.addEventListener('pagehide',()=>{active=false;observer?.disconnect();if(frame)window.cancelAnimationFrame(frame);frame=0;});
+  window.addEventListener('pageshow',event=>{if(event.persisted){active=true;observe();run();}});
   run();
 }
 
