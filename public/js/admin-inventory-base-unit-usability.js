@@ -1,9 +1,9 @@
 // Release 461: inventory usability overlay for purchase-package vs usable/base-unit authority.
 // Presentation only: all inventory mutation remains owned by /api/admin/site-item-inventory.
-// Runtime guard: this overlay must never retrigger itself through its MutationObserver.
 
 const STYLE_ID = 'ddInventoryBaseUnitUsabilityStyle';
 const SUMMARY_ID = 'siteInventoryBaseUnitSummary';
+const summaryMarkup=new WeakMap(),boundInputs=new WeakSet();
 
 function number(value, fallback = 0) {
   const parsed = Number(value);
@@ -33,15 +33,15 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    .dd-inventory-unit-summary{margin:12px 0;padding:12px;border:1px solid var(--border,#555);border-radius:12px;background:rgba(255,255,255,.035)}
-    .dd-inventory-unit-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
-    .dd-inventory-unit-stat{padding:8px 10px;border:1px solid var(--border,#555);border-radius:10px;min-width:0}
-    .dd-inventory-unit-stat strong{display:block;font-size:1.05rem;overflow-wrap:anywhere}
-    .dd-inventory-base-readout{margin-top:5px;padding-top:5px;border-top:1px dashed currentColor;font-size:.82em;opacity:.9}
-    .dd-inventory-base-authority{font-weight:700}
-    .dd-inventory-unit-note{margin-top:6px}
-    @media(max-width:760px){.dd-inventory-unit-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:480px){.dd-inventory-unit-summary-grid{grid-template-columns:1fr}}
+.dd-inventory-unit-summary{margin:12px 0;padding:12px;border:1px solid var(--border,#555);border-radius:12px;background:rgba(255,255,255,.035)}
+.dd-inventory-unit-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.dd-inventory-unit-stat{padding:8px 10px;border:1px solid var(--border,#555);border-radius:10px;min-width:0}
+.dd-inventory-unit-stat strong{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+.dd-inventory-base-readout{margin-top:5px;padding-top:5px;border-top:1px dashed currentColor;font-size:.82em;opacity:.9}
+.dd-inventory-base-authority{font-weight:700}
+.dd-inventory-unit-note{margin-top:6px}
+@media(max-width:760px){.dd-inventory-unit-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.dd-inventory-unit-summary-grid{grid-template-columns:1fr}}
   `;
   document.head.appendChild(style);
 }
@@ -97,7 +97,7 @@ function renderFormSummary() {
       <div class="dd-inventory-unit-stat"><span class="small">Reorder threshold</span><strong>${formatQty(v.reorder * v.perPurchase)} ${v.baseLabel}</strong></div>
       <div class="dd-inventory-unit-stat"><span class="small">Preferred reorder</span><strong>${formatQty(v.preferred)} ${v.purchaseLabel}</strong><span class="small">${formatQty(v.preferred * v.perPurchase)} ${v.baseLabel}</span></div>
     </div>`;
-  if (summary.innerHTML !== html) summary.innerHTML = html;
+  if (summaryMarkup.get(summary) !== html) { summary.innerHTML = html; summaryMarkup.set(summary, html); }
 }
 
 function relabelForm() {
@@ -191,7 +191,8 @@ function attachInputListeners() {
   ];
   for (const id of ids) {
     const el = document.getElementById(id);
-    if (!el || el.dataset.baseUsabilityBound === '1') continue;
+    if (!el || boundInputs.has(el)) continue;
+    boundInputs.add(el);
     el.dataset.baseUsabilityBound = '1';
     el.addEventListener('input', renderFormSummary);
     el.addEventListener('change', renderFormSummary);
@@ -202,11 +203,11 @@ function boot() {
   const mount = document.getElementById('siteInventoryAdminMount');
   if (!mount) return;
 
-  let frame = 0;
+  let frame = 0, active=true;
   let observer = null;
   const observe = () => observer?.observe(mount, { childList: true, subtree: true });
   const run = () => {
-    if (frame) return;
+    if (frame || !active) return;
     frame = window.requestAnimationFrame(() => {
       frame = 0;
       // Prevent this presentation overlay from observing its own DOM writes.
@@ -223,12 +224,14 @@ function boot() {
   observer = new MutationObserver((records) => {
     const externalChange = records.some((record) => {
       const target = record.target?.nodeType === Node.ELEMENT_NODE ? record.target : record.target?.parentElement;
-      return !target?.closest?.(`#${SUMMARY_ID}, .dd-inventory-base-readout`);
+      return Boolean(target && !target.closest(`#${SUMMARY_ID}, .dd-inventory-base-readout,.dd-multistation-checklist,.dd-help-trigger`) && Array.from(record.addedNodes||[]).some(n=>n.nodeType===Node.ELEMENT_NODE&&(n.matches?.('#siteInventoryForm,.site-inventory-admin-table,tr,#siteInventoryForm input,#siteInventoryForm select,#siteInventoryForm textarea')||n.querySelector?.('#siteInventoryForm,.site-inventory-admin-table,tr,#siteInventoryForm input,#siteInventoryForm select,#siteInventoryForm textarea'))));
     });
     if (externalChange) run();
   });
 
   observe();
+  window.addEventListener('pagehide',()=>{active=false;observer?.disconnect();if(frame)window.cancelAnimationFrame(frame);frame=0;});
+  window.addEventListener('pageshow',event=>{if(event.persisted){active=true;observe();run();}});
   run();
 }
 
