@@ -150,7 +150,7 @@
    if(!pending.size||frame)return;
    frame=requestAnimationFrame(()=>{frame=0;const roots=[...pending];pending.clear();for(const n of roots){if(!n.isConnected)continue;if(n.matches('input,select,textarea'))bindControl(n);scan(n);if(n.matches('.it-setup-field code'))bindProviderRows(n.parentElement);}});
   }
-  function init(){ensureStyles();ensureDialog();scan(document);observer=new MutationObserver(queue);observer.observe(document.body,{childList:true,subtree:true});window.addEventListener('pagehide',()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame);pending.clear();},{once:true});}
+  function init(){ensureStyles();ensureDialog();scan(document);observer=new MutationObserver(queue);observer.observe(document.body,{childList:true,subtree:true});window.addEventListener('pagehide',()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame);frame=0;pending.clear();});window.addEventListener('pageshow',event=>{if(event.persisted){scan(document);observer.observe(document.body,{childList:true,subtree:true});}});}
   window.DDExternalHelp={open,close,scan,lookup};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
