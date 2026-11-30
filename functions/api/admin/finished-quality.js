@@ -91,9 +91,28 @@ async function insert(a,action,body,actor,key,hash){
  return reply({ok:false,error:'Unsupported quality action.'},400);
 }
 
+
+// Build 770: private recovery evidence, never a new stock ledger.
+async function recoveryReview(db,projectId){
+ const recovered=rows(await db.prepare(`SELECT l.maker_quality_recovery_link_id,a.maker_quality_attempt_id,a.outcome,
+ v.creative_project_inventory_reversal_id,v.stock_quantity_restored,v.authorized_at,
+ i.site_item_inventory_id,i.item_name,i.stock_unit_label,i.on_hand_quantity,i.reserved_quantity
+ FROM maker_quality_recovery_links l JOIN maker_quality_attempts a ON a.maker_quality_attempt_id=l.maker_quality_attempt_id
+ JOIN creative_project_inventory_reversals v ON v.creative_project_inventory_reversal_id=l.creative_project_inventory_reversal_id
+ JOIN creative_project_inventory_posts p ON p.creative_project_inventory_post_id=v.creative_project_inventory_post_id
+ JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id
+ WHERE a.creative_work_project_id=? AND p.creative_work_project_id=a.creative_work_project_id AND v.authorized_at IS NOT NULL AND v.stock_quantity_restored>0
+ ORDER BY l.maker_quality_recovery_link_id DESC LIMIT 101`).bind(projectId).all());
+ const review=rows(await db.prepare(`SELECT a.maker_quality_attempt_id,a.attempt_key,a.outcome,a.safety_state
+ FROM maker_quality_attempts a WHERE a.creative_work_project_id=? AND a.outcome IN ('scrap','salvage','reject','learning_only')
+ AND NOT EXISTS(SELECT 1 FROM maker_quality_recovery_links l WHERE l.maker_quality_attempt_id=a.maker_quality_attempt_id)
+ ORDER BY a.maker_quality_attempt_id DESC LIMIT 101`).bind(projectId).all());
+ return {ok:true,recovery_build:770,confirmed_return_receipts:recovered.slice(0,100),unlinked_attempts_for_review:review.slice(0,100),truncated:recovered.length>100||review.length>100,
+ note:'Returned quantities are historical receipts, already reflected in Inventory. They are not additional available stock. Unlinked attempts are not confirmed reusable material. Verify composition, condition and safe handling before reuse.',boundary};
+}
 export async function onRequestGet(context){
  const a=await access(context);if(a.error)return a.error;
- try{return reply(await getData(a.db,id(new URL(context.request.url).searchParams.get('project_id'))))}
+ try{const params=new URL(context.request.url).searchParams,p=id(params.get('project_id'));if(params.get('recovery')==='review'){if(!p)return reply({ok:false,error:'Select an existing project.'},400);return reply(await recoveryReview(a.db,p));}return reply(await getData(a.db,p))}
  catch(error){console.error('BUILD447_READ_FAILED',error?.name);return reply({ok:false,error:'Quality evidence could not be read. Refresh safely.'},503)}
 }
 export async function onRequestPost(context){

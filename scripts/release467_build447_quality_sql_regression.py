@@ -89,3 +89,20 @@ assert db.execute('SELECT COUNT(*) FROM maker_quality_attempts WHERE parent_atte
 assert db.execute('SELECT COUNT(*) FROM maker_quality_recovery_links').fetchone()[0]==1
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 print('BUILD447_QUALITY_SQL=GREEN; first-quality, failed casting, repaired second, learning-only, scrap/salvage, QA and public release holds, one real recovered stock receipt, immutable project lineage')
+
+# Build 770 executes the actual source read queries against the original quality fixture.
+import re
+source=(root/'functions/api/admin/finished-quality.js').read_text()
+section=source.split('async function recoveryReview(db,projectId){',1)[1].split('export async function onRequestGet',1)[0]
+queries=re.findall(r'db\.prepare\(\x60(.*?)\x60\)',section,re.S)
+assert len(queries)==2
+db.executescript("ALTER TABLE site_item_inventory ADD COLUMN item_name TEXT; ALTER TABLE site_item_inventory ADD COLUMN stock_unit_label TEXT; ALTER TABLE site_item_inventory ADD COLUMN reserved_quantity REAL;")
+db.execute("UPDATE site_item_inventory SET item_name='Fixture resin',stock_unit_label='bottle',reserved_quantity=0.5 WHERE site_item_inventory_id=501")
+confirmed=db.execute(queries[0],(10,)).fetchall()
+candidates=db.execute(queries[1],(10,)).fetchall()
+assert len(confirmed)==1 and confirmed[0][3]==801 and confirmed[0][4]==0.25
+assert {x[0] for x in candidates}=={failed,learning}
+assert db.execute(queries[0],(20,)).fetchall()==[]
+assert db.execute(queries[1],(20,)).fetchall()==[]
+assert db.execute("SELECT on_hand_quantity FROM site_item_inventory WHERE site_item_inventory_id=501").fetchone()[0]==10.5
+print('BUILD770_RECOVERY_SOURCE_QUERIES=GREEN; historical receipt separated from unconfirmed attempts; no stock movement')

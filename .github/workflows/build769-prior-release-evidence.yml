@@ -1,0 +1,29 @@
+name: Build 769 Prior Release Evidence
+on:
+  pull_request:
+    branches: [dev]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-exact-development-proof:
+    if: github.head_ref == 'release/build769-accessible-workshop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read prior exact Development proof without any deployment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,sys
+          sys.path.insert(0,'scripts')
+          from main_promotion_gate import workflow_green,REQUIRED_PROOFS,Stop
+          sha='2588d89b49f584e14575c73f54f90d177b4968fc'
+          evidence={}
+          for name,workflow in REQUIRED_PROOFS.items():
+              try: evidence[name]=workflow_green(sha,workflow)
+              except Stop as exc: evidence[name]={'status':'HOLD','reason':str(exc)}
+          print(json.dumps({'dev_sha':sha,'proofs':evidence},indent=2))
+          PY

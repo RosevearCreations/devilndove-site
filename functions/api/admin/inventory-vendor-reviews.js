@@ -65,6 +65,18 @@ async function loadDetail(db, inventoryId) {
   };
 }
 
+// Build 772: item-scoped, descriptive review evidence; never an automatic purchase decision.
+async function purchasingEvidence(db,inventoryId){
+ const item=await inventoryItem(db,inventoryId);
+ if(!item)return null;
+ const result=rows(await db.prepare(`SELECT platform_code,vendor_name,COUNT(*) review_count,
+ SUM(CASE WHEN rating_value BETWEEN 0 AND 5 AND verification_status='verified' AND verified_at IS NOT NULL THEN 1 ELSE 0 END) rated_verified_count,
+ AVG(CASE WHEN rating_value BETWEEN 0 AND 5 AND verification_status='verified' AND verified_at IS NOT NULL THEN rating_value END) mean_verified_rating
+ FROM inventory_vendor_reviews WHERE site_item_inventory_id=? AND publication_status<>'archived'
+ GROUP BY platform_code,vendor_name ORDER BY platform_code,vendor_name LIMIT 51`).bind(inventoryId).all());
+ return {item_id:inventoryId,groups:result.slice(0,50).map(r=>({...r,mean_verified_rating:r.rated_verified_count?Number(r.mean_verified_rating):null})),truncated:result.length>50,
+ recommendation:'review_only',note:'Local authored review records, not independent purchase or safety proof. Compare current quotes, condition and manufacturer specifications before purchase.'};
+}
 export async function onRequestGet({ request, env }) {
   const granted = await access(request, env); if (granted.response) return granted.response;
   const url = new URL(request.url);
@@ -72,6 +84,11 @@ export async function onRequestGet({ request, env }) {
   const q = text(url.searchParams.get('q'), 120).toLowerCase();
   const like = `%${q}%`;
   const limit = Math.max(20, Math.min(1000, Number(url.searchParams.get('limit') || 500)));
+  if(url.searchParams.get('review')==='purchasing'){
+    if(!inventoryId)return json({ok:false,error:'Choose a Tool/Supply Inventory item.'},400);
+    const evidence=await purchasingEvidence(granted.db,inventoryId);
+    return evidence?json({ok:true,build:772,purchasing_evidence:evidence}):json({ok:false,error:'Tool/Supply item not found.'},404);
+  }
   if (inventoryId) {
     const detail = await loadDetail(granted.db, inventoryId);
     if (!detail) return json({ ok: false, release: CURRENT_RELEASE, error: 'Tool/Supply Inventory item not found.' }, 404);
