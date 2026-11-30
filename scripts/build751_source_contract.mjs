@@ -29,7 +29,11 @@ assert.ok(!server.includes("method:'POST'")&&!server.includes('DELETE FROM'),'No
 const budget=JSON.parse(read('release465-performance-budget.json'));
 assert.equal(budget.budget_reviews.find(x=>x.build==='751')?.new_limit_bytes,20195000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='755')?.new_limit_bytes,20210000);
-assert.equal(budget.limits.max_runtime_source_bytes,20270000);
+const custodyBudget=budget.budget_reviews.find(x=>x.build==='764-member-custody');
+const interfaceBudget=budget.budget_reviews.find(x=>x.build==='764-member-interface');
+assert.equal(budget.limits.max_runtime_source_bytes,interfaceBudget?20280500:custodyBudget?20277000:20270000);
+if(interfaceBudget){assert.ok(custodyBudget);assert.equal(interfaceBudget.previous_limit_bytes,custodyBudget.new_limit_bytes);assert.equal(interfaceBudget.new_limit_bytes,20280500);assert.equal(interfaceBudget.delta_bytes,3500);assert.equal(interfaceBudget.new_limit_bytes-interfaceBudget.previous_limit_bytes,interfaceBudget.delta_bytes);assert.equal(interfaceBudget.runtime_file_limit_unchanged,1890);assert.equal(interfaceBudget.per_file_limits_unchanged,true);assert.equal(interfaceBudget.inline_data_uri_limit_unchanged,true);assert.equal(interfaceBudget.independent_ci_measurement_required,true);assert.equal(interfaceBudget.measured_runtime_source_bytes,20280427);}
+if(custodyBudget){assert.equal(custodyBudget.previous_limit_bytes,20270000);assert.equal(custodyBudget.new_limit_bytes,20277000);assert.equal(custodyBudget.delta_bytes,7000);assert.equal(custodyBudget.prior_file_limit,1889);assert.equal(custodyBudget.new_file_limit,1890);assert.equal(custodyBudget.delta_files,1);assert.equal(custodyBudget.independent_ci_measurement_required,true);}
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.previous_limit_bytes,20245000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.delta_bytes,25000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='759')?.previous_limit_bytes,20235000);
@@ -37,7 +41,15 @@ assert.equal(budget.budget_reviews.find(x=>x.build==='759')?.delta_bytes,10000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='756')?.delta_bytes,25000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='755')?.delta_bytes,15000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='751')?.new_file_limit,1886);
-assert.equal(budget.limits.max_runtime_source_files,1888);
+const passportBudget=budget.budget_reviews.find(x=>x.build==='764');
+assert.equal(budget.limits.max_runtime_source_files,custodyBudget?1890:passportBudget?1889:1888);
+if(passportBudget){
+ assert.equal(passportBudget.prior_file_limit,1888);
+ assert.equal(passportBudget.new_file_limit,1889);
+ assert.equal(passportBudget.delta_files,1);
+ assert.equal(passportBudget.runtime_source_byte_limit_unchanged,20270000);
+ assert.equal(passportBudget.independent_ci_measurement_required,true);
+}
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.previous_runtime_file_limit,1887);
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.delta_files,1);
 assert.equal(budget.budget_reviews.find(x=>x.build==='752')?.delta_files,1);
