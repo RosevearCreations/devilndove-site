@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20277000,
+    "max_runtime_source_bytes": 20280500,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,20 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "764-member-interface",
+      "scope": "Existing member dashboard private passport claim, list, offer, accept and revoke controls; no new runtime files or public issuance.",
+      "measured_pr_source_gate_run": 46317705614,
+      "measured_runtime_source_bytes": 20280427,
+      "previous_limit_bytes": 20277000,
+      "new_limit_bytes": 20280500,
+      "delta_bytes": 3500,
+      "runtime_file_limit_unchanged": 1890,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured overage 3427 bytes; allow 3500 bytes for existing authenticated dashboard controls, leaving 73 bytes headroom. All independent acceptance and production gates remain enforced; QR, repair and browser acceptance remain outstanding."
+    },
     {
       "build": "764-member-custody",
       "scope": "One new private authenticated member passport endpoint (6205 source characters) and migration 0059 deployment preflight registration. No public passport, external provider calls, payment or stock writes.",
