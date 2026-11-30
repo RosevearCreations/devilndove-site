@@ -6,7 +6,7 @@
   const LEGACY_ROW_SELECT = '[data-field="workstation_site_item_inventory_id"]';
   const FULL_SELECT_ID = 'siteInventoryParentStation';
   let pendingFormIds = [];
-  let scheduled = false;
+  let scheduled = false, frame = 0;
   const lastMarkup=new WeakMap();
   function renderChecklist(box,markup){if(lastMarkup.get(box)!==markup){box.innerHTML=markup;lastMarkup.set(box,markup);}}
 
@@ -141,10 +141,10 @@
   }
 
   function scheduleTransform() {
-    if (scheduled) return;
+    if (scheduled || !observedMount) return;
     scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
+    frame=requestAnimationFrame(() => {
+      frame=0;scheduled = false;
       if(observedMount)transformAll();
     });
   }
@@ -203,11 +203,10 @@
   else begin();
   window.addEventListener('pagehide', () => {
     observer?.disconnect();
-    observer = null;
-    observedMount = null;
-    scheduled = false;
-    pendingFormIds = [];
-  }, { once:true });
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;observedMount=null;scheduled=false;
+  });
+  window.addEventListener('pageshow',event=>{if(event.persisted)begin();});
 
   const style = document.createElement('style');
   style.textContent = `
