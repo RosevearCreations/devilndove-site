@@ -24,7 +24,7 @@ for(const phrase of [
 ]) assert.ok(api.includes(phrase),phrase);
 assert.ok(!api.includes('api.resend.com')&&!api.includes('DELETE FROM')&&!api.includes('method:\'POST\''));
 assert.ok(!api.includes('setInterval(')&&!api.includes('scheduled('),'never create unapproved cron');
-assert.equal(customerBudget.previous_runtime_file_limit,1888);
+assert.equal(budget.budget_reviews.find(x=>x.build==='Update B (766–770, 772)')?.runtime_file_limit_unchanged,1888);
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.previous_runtime_file_limit,1887);
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.delta_files,1);
 assert.equal(budget.budget_reviews.find(x=>x.build==='751')?.new_limit_bytes,20195000);
