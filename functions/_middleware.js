@@ -438,6 +438,7 @@ function withScriptNonceCsp(response, request) {
   const contentType = String(response?.headers?.get('Content-Type') || '').toLowerCase();
   if (!contentType.includes('text/html')) return response;
   const nonce = randomCspNonce();
+  const admin=isAdminRuntimePath(new URL(request.url).pathname);
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', cspForNonce(nonce));
   headers.set('Content-Security-Policy-Report-Only', cspReportOnlyForNonce(nonce));
@@ -445,7 +446,7 @@ function withScriptNonceCsp(response, request) {
   const secured = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   try {
     return new HTMLRewriter()
-      .on('script', { element(element) { element.setAttribute('nonce', nonce); } })
+      .on('script', { element(element) { element.setAttribute('nonce', nonce);const s=element.getAttribute('src');if(admin&&/^\/(?:public\/)?js\//.test(s)){const u=new URL(s,request.url);u.searchParams.set('ddrev','261201');element.setAttribute('src',u.pathname+u.search+u.hash);} } })
       .on('style', { element(element) { element.setAttribute('nonce', nonce); } })
       .transform(secured);
   } catch {

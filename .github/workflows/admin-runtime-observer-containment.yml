@@ -5,6 +5,9 @@ on:
       - public/js/admin-site-item-inventory-multistation.js
       - public/js/admin-inventory-base-unit-usability.js
       - public/js/admin-external-help.js
+      - sw.js
+      - functions/_middleware.js
+      - scripts/admin_shared_runtime_cache_firefox.mjs
       - scripts/admin_runtime_observer_firefox.mjs
       - .github/workflows/admin-runtime-observer-containment.yml
   push:
@@ -13,6 +16,9 @@ on:
       - public/js/admin-site-item-inventory-multistation.js
       - public/js/admin-inventory-base-unit-usability.js
       - public/js/admin-external-help.js
+      - sw.js
+      - functions/_middleware.js
+      - scripts/admin_shared_runtime_cache_firefox.mjs
       - scripts/admin_runtime_observer_firefox.mjs
       - .github/workflows/admin-runtime-observer-containment.yml
 permissions:
@@ -29,3 +35,4 @@ jobs:
       - run: npm init -y >/dev/null && npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps firefox chromium
       - run: node scripts/admin_runtime_observer_firefox.mjs
+      - run: node scripts/admin_shared_runtime_cache_firefox.mjs

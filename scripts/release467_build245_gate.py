@@ -30,8 +30,10 @@ if int(p.get('build') or 0)==245:
 else:
     q((a.get('final_closure') or {}).get('dev_sha')=='b4eeed8895a8a04247b68a626c9018caadd8c9ad','Build 246+ must retain exact Build 245 Development closure')
 
-for token in ('function randomCspNonce()','crypto.getRandomValues(bytes)','function cspForNonce(nonce)',"script-src 'self' 'nonce-", "script-src-attr 'unsafe-inline'",'X-DND-CSP-Revision',".on('script', { element(element) { element.setAttribute('nonce', nonce); } })"):
+for token in ('function randomCspNonce()','crypto.getRandomValues(bytes)','function cspForNonce(nonce)',"script-src 'self' 'nonce-", "script-src-attr 'unsafe-inline'",'X-DND-CSP-Revision',".on('script', { element(element) { element.setAttribute('nonce', nonce);"):
     q(token in mw,f'Build 245 middleware missing {token}')
+# The current Admin revision rewrite must preserve nonce assignment before modifying the URL.
+q("u.searchParams.set('ddrev','261201')" in mw and "element.setAttribute('src',u.pathname+u.search+u.hash)" in mw,'Admin revision delivery must preserve query and CSP nonce')
 q("script-src 'self' 'unsafe-inline'" not in re.search(r'function cspForNonce\(nonce\)[\s\S]*?\n}',mw).group(0),'Runtime CSP must remove script-src unsafe-inline')
 q("style-src 'self' 'unsafe-inline'" in mw,'Build 245 must retain style inline compatibility for bounded migration')
 q('Content-Security-Policy-Report-Only:' in headers,'Static header layer must include stricter report-only CSP')
