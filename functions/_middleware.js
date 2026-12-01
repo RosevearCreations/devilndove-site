@@ -217,7 +217,6 @@ async function withStorefrontFastPlatformClient(response, request) {
   const fallback = response.clone();
   try {
     const nonce = randomCspNonce();
-  const admin=isAdminRuntimePath(new URL(request.url).pathname);
     let html = await response.text();
     const pathname = new URL(request.url).pathname;
     if (!html.includes('data-dd-storefront-fast-v358="1"') && html.includes('</head>')) {
@@ -439,6 +438,7 @@ function withScriptNonceCsp(response, request) {
   const contentType = String(response?.headers?.get('Content-Type') || '').toLowerCase();
   if (!contentType.includes('text/html')) return response;
   const nonce = randomCspNonce();
+  const admin=isAdminRuntimePath(new URL(request.url).pathname);
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', cspForNonce(nonce));
   headers.set('Content-Security-Policy-Report-Only', cspReportOnlyForNonce(nonce));
