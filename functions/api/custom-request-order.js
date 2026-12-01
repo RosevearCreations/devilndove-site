@@ -22,7 +22,9 @@ export async function onRequestGet(context){
   if(!order)return json({ok:false,error:'The connected order record was not found.'},404);
 
   const request=await db.prepare(`SELECT request_key, request_type, product_interest, status, created_at, updated_at FROM custom_requests WHERE custom_request_id=? LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
-  const quote=await db.prepare(`SELECT quote_key, quote_status, updated_at FROM custom_request_quote_drafts WHERE custom_request_id=? ORDER BY datetime(updated_at) DESC LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
+  const quote=await db.prepare(`SELECT quote_key, quote_status, updated_at FROM custom_request_quote_drafts WHERE custom_request_id=? ORDER BY datetime(updated_at) DESC LIMIT 20`).bind(Number(link.custom_request_id||0)).all().catch(()=>null);
+  const commissionHistory=rows(commissionHistoryResult);
+  const commissionProgress=commissionHistory[0];
   const items=rows(await db.prepare(`SELECT order_item_id, sku, product_name, product_type, unit_price_cents, quantity, line_subtotal_cents, taxable, requires_shipping, created_at FROM order_items WHERE order_id=? ORDER BY order_item_id ASC`).bind(Number(order.order_id||0)).all().catch(()=>({results:[]})));
   const stageRows=rows(await db.prepare(`SELECT stage_key, stage_label, created_at FROM custom_request_order_stage_events WHERE custom_request_id=? ORDER BY datetime(created_at) ASC`).bind(Number(link.custom_request_id||0)).all().catch(()=>({results:[]})));
   const stages=stageRows.map(stage=>({stage_key:clean(stage.stage_key,80),stage_label:clean(stage.stage_label,120),created_at:stage.created_at||''}));
@@ -31,7 +33,7 @@ export async function onRequestGet(context){
 
   // Build 382: deliberately expose only explicit operator-approved customer copy.
   // The existing private order-status token has already been verified.
-  const commissionProgress=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
+  const commissionHistoryResult=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
     FROM custom_request_commission_events WHERE custom_request_id=? AND event_kind='progress_approval'
       AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
   const currentStage=customerStageMessage(link.order_stage||'planning');
@@ -52,6 +54,8 @@ export async function onRequestGet(context){
     journey,
     customer_stage:currentStage,
     commission_progress:commissionProgress?{stage:commissionProgress.progress_stage,message:commissionProgress.public_progress_message,approved_at:commissionProgress.created_at}:null,
+    commission_progress_history:commissionHistory.map(e=>({stage:e.progress_stage,message:e.public_progress_message,approved_at:e.created_at})),
+    commission_progress_history_available:commissionHistoryResult!==null,
     fulfillment_message:follow_through.handoff_message,
     next_step:currentStage.next_step||'',
     link:{link_status:link.link_status||'active',custom_request_id:Number(link.custom_request_id||0)||null,order_stage:currentStage.key,stage_updated_at:link.stage_updated_at||''}
