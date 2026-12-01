@@ -40,3 +40,8 @@ jobs:
               print('LIVE_PUBLIC_RELEASE_MARKER',json.dumps({k:public.get(k) for k in ('source_sha','branch','workflow_run_id')}))
           except Exception as exc: print('LIVE_MARKER_UNAVAILABLE',type(exc).__name__)
           PY
+      - name: Verify real production source challenge and denial boundaries (read only)
+        if: github.head_ref == 'release/consolidated-b-intelligent-workshop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/p1_live_sysop_source_probe.py
