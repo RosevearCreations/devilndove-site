@@ -22,9 +22,7 @@ export async function onRequestGet(context){
   if(!order)return json({ok:false,error:'The connected order record was not found.'},404);
 
   const request=await db.prepare(`SELECT request_key, request_type, product_interest, status, created_at, updated_at FROM custom_requests WHERE custom_request_id=? LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
-  const quote=await db.prepare(`SELECT quote_key, quote_status, updated_at FROM custom_request_quote_drafts WHERE custom_request_id=? ORDER BY datetime(updated_at) DESC LIMIT 20`).bind(Number(link.custom_request_id||0)).all().catch(()=>null);
-  const commissionHistory=rows(commissionHistoryResult);
-  const commissionProgress=commissionHistory[0];
+  const quote=await db.prepare(`SELECT quote_key, quote_status, updated_at FROM custom_request_quote_drafts WHERE custom_request_id=? ORDER BY datetime(updated_at) DESC LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
   const items=rows(await db.prepare(`SELECT order_item_id, sku, product_name, product_type, unit_price_cents, quantity, line_subtotal_cents, taxable, requires_shipping, created_at FROM order_items WHERE order_id=? ORDER BY order_item_id ASC`).bind(Number(order.order_id||0)).all().catch(()=>({results:[]})));
   const stageRows=rows(await db.prepare(`SELECT stage_key, stage_label, created_at FROM custom_request_order_stage_events WHERE custom_request_id=? ORDER BY datetime(created_at) ASC`).bind(Number(link.custom_request_id||0)).all().catch(()=>({results:[]})));
   const stages=stageRows.map(stage=>({stage_key:clean(stage.stage_key,80),stage_label:clean(stage.stage_label,120),created_at:stage.created_at||''}));
@@ -35,7 +33,9 @@ export async function onRequestGet(context){
   // The existing private order-status token has already been verified.
   const commissionHistoryResult=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
     FROM custom_request_commission_events WHERE custom_request_id=? AND event_kind='progress_approval'
-      AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
+      AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 20`).bind(Number(link.custom_request_id||0)).all().catch(()=>null);
+  const commissionHistory=rows(commissionHistoryResult);
+  const commissionProgress=commissionHistory[0];
   const currentStage=customerStageMessage(link.order_stage||'planning');
   const journey=buildCustomerJourney({requestStatus:request?.status||'',quoteStatus:quote?.quote_status||'',orderStage:currentStage.key,orderStatus:order.order_status||''});
   const proof_consent={status:photos.some(photo=>['product_page_ok','social_ok','all_public_ok'].includes(String(photo.public_use_status||'').toLowerCase()))?'public_photo_permission_available':photos.some(photo=>String(photo.public_use_status||'').toLowerCase()==='customer_private')?'private_only':'not_recorded',public_ready_count:photos.filter(photo=>['product_page_ok','social_ok','all_public_ok'].includes(String(photo.public_use_status||'').toLowerCase())).length,private_photo_count:photos.filter(photo=>String(photo.public_use_status||'').toLowerCase()==='customer_private').length,publication_authorized:false,moderation_required:true};
