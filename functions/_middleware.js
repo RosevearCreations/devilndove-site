@@ -217,6 +217,7 @@ async function withStorefrontFastPlatformClient(response, request) {
   const fallback = response.clone();
   try {
     const nonce = randomCspNonce();
+  const admin=isAdminRuntimePath(new URL(request.url).pathname);
     let html = await response.text();
     const pathname = new URL(request.url).pathname;
     if (!html.includes('data-dd-storefront-fast-v358="1"') && html.includes('</head>')) {
@@ -445,7 +446,7 @@ function withScriptNonceCsp(response, request) {
   const secured = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   try {
     return new HTMLRewriter()
-      .on('script', { element(element) { element.setAttribute('nonce', nonce); } })
+      .on('script', { element(element) { element.setAttribute('nonce', nonce);const s=element.getAttribute('src');if(admin&&/^\/(?:public\/)?js\//.test(s)){const u=new URL(s,request.url);u.searchParams.set('ddrev','261201');element.setAttribute('src',u.pathname+u.search+u.hash);} } })
       .on('style', { element(element) { element.setAttribute('nonce', nonce); } })
       .transform(secured);
   } catch {
