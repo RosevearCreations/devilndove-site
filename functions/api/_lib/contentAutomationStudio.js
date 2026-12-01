@@ -505,8 +505,10 @@ async function writeDeliverables(db, project, facts, assets, actorUserId, refres
 const specs = deliverableSpecs(project, facts, assets);
 let created = 0;
 for (const spec of specs) {
-const current = await db.prepare(`SELECT content_project_deliverable_id, copy_locked FROM content_project_deliverables WHERE content_project_id = ? AND deliverable_key = ? LIMIT 1`).bind(project.content_project_id, spec.key).first();
+const current = await db.prepare(`SELECT content_project_deliverable_id, copy_locked, approval_status, deliverable_status, social_post_queue_id FROM content_project_deliverables WHERE content_project_id = ? AND deliverable_key = ? LIMIT 1`).bind(project.content_project_id, spec.key).first();
+// Build 771: a refresh must not overwrite approved, rendering, or previously queued copy.
 if (current && (!refreshCopy || numeric(current.copy_locked) === 1)) continue;
+if (current && (current.approval_status === 'approved' || ['approved','published','archived','rendering','ready_for_render'].includes(current.deliverable_status) || current.social_post_queue_id)) continue;
 const assetPlanJson = JSON.stringify(spec.assetPlan);
 if (!current) {
 await db.prepare(`
@@ -524,7 +526,7 @@ await db.prepare(`
         SET title=?, caption=?, script_text=?, body_content=?, asset_plan_json=?, aspect_ratio=?, target_duration_seconds=?,
           deliverable_status=CASE WHEN deliverable_status IN ('published','approved') THEN deliverable_status ELSE ? END,
           generated_by='factual_template', updated_at=CURRENT_TIMESTAMP
-        WHERE content_project_deliverable_id=?
+        WHERE content_project_deliverable_id=? AND COALESCE(copy_locked,0)=0 AND approval_status<>'approved' AND deliverable_status NOT IN ('approved','published','archived','rendering','ready_for_render') AND social_post_queue_id IS NULL
       `).bind(spec.title, spec.caption, spec.script, spec.body, assetPlanJson, spec.aspect, spec.duration, spec.status, current.content_project_deliverable_id).run();
 }
 }
@@ -729,12 +731,12 @@ await ensureContentAutomationSchema(db);
 const projects = rows(await db.prepare(`
     SELECT cp.*, p.name AS product_name, p.slug AS product_slug, p.review_status AS product_review_status,
       COUNT(DISTINCT cpm.content_project_media_id) AS media_count,
-      SUM(CASE WHEN cpm.is_selected = 1 THEN 1 ELSE 0 END) AS selected_media_count,
-      SUM(CASE WHEN cpm.safety_status = 'public_allowed' THEN 1 ELSE 0 END) AS public_media_count,
-      SUM(CASE WHEN cpm.safety_status = 'blocked' THEN 1 ELSE 0 END) AS blocked_media_count,
+      COUNT(DISTINCT CASE WHEN cpm.is_selected = 1 THEN cpm.content_project_media_id END) AS selected_media_count,
+      COUNT(DISTINCT CASE WHEN cpm.safety_status = 'public_allowed' THEN cpm.content_project_media_id END) AS public_media_count,
+      COUNT(DISTINCT CASE WHEN cpm.safety_status = 'blocked' THEN cpm.content_project_media_id END) AS blocked_media_count,
       COUNT(DISTINCT cpd.content_project_deliverable_id) AS deliverable_count,
-      SUM(CASE WHEN cpd.approval_status = 'approved' THEN 1 ELSE 0 END) AS approved_deliverable_count,
-      SUM(CASE WHEN cpd.deliverable_status = 'published' THEN 1 ELSE 0 END) AS published_deliverable_count
+      COUNT(DISTINCT CASE WHEN cpd.approval_status = 'approved' THEN cpd.content_project_deliverable_id END) AS approved_deliverable_count,
+      COUNT(DISTINCT CASE WHEN cpd.deliverable_status = 'published' THEN cpd.content_project_deliverable_id END) AS published_deliverable_count
     FROM content_projects cp
     LEFT JOIN products p ON p.product_id = cp.product_id
     LEFT JOIN content_project_media cpm ON cpm.content_project_id = cp.content_project_id
