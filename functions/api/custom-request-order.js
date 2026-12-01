@@ -4,7 +4,7 @@
 import { hasCustomRequestOrderSchema } from './_lib/customRequestCommerceSchemaReadiness.js';
 import { buildCustomerJourney, customerStageMessage, customerFollowThrough } from './_lib/customRequestJourney.js';
 
-function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});}
 function rows(result){return Array.isArray(result?.results)?result.results:[];}
 function clean(value,limit=200){const text=String(value||'').trim();return text.length>limit?text.slice(0,limit).trim():text;}
 
