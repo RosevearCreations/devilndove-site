@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20270000,
+    "max_runtime_source_bytes": 20282000,
     "max_runtime_source_files": 1888,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,26 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "Update B (766–770, 772)",
+      "date": "2026-12-01",
+      "scope": "Consolidate five existing workshop foundations plus Build 767's existing Creative Process internal research filter and private experiment preparation. No new runtime file, schema migration, provider operation or widened data authority.",
+      "measured_source_gate_run": 46548276327,
+      "measured_runtime_source_files": 1888,
+      "measured_runtime_source_bytes": 20279879,
+      "measured_build767_additional_bytes": 1332,
+      "estimated_combined_runtime_source_bytes": 20281211,
+      "previous_limit_bytes": 20270000,
+      "new_limit_bytes": 20282000,
+      "delta_bytes": 12000,
+      "delta_percent": 0.0592,
+      "source_headroom_bytes": 789,
+      "runtime_file_limit_unchanged": 1888,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Previous exact consolidated source gate measured 9,879 bytes over the inherited single-release ceiling; existing authorized Build 767 UI adds 1,332 measured UTF-8 bytes. A bounded 12,000-byte increase (~0.0592%) leaves only 789 bytes projected headroom. All individual size, file count, inline media, security, quality, and deployment gates remain strict. Any further expansion requires a new measured review."
+    },
     {
       "build": "761",
       "date": "2026-11-25",

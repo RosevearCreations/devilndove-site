@@ -29,7 +29,16 @@ assert.ok(!server.includes("method:'POST'")&&!server.includes('DELETE FROM'),'No
 const budget=JSON.parse(read('release465-performance-budget.json'));
 assert.equal(budget.budget_reviews.find(x=>x.build==='751')?.new_limit_bytes,20195000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='755')?.new_limit_bytes,20210000);
-assert.equal(budget.limits.max_runtime_source_bytes,20270000);
+// Preserve the exact historical Build 761 ceiling and require the measured consolidated release review.
+assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.new_limit_bytes,20270000);
+const consolidatedBudget=budget.budget_reviews.find(x=>x.build==='Update B (766–770, 772)');
+assert.equal(consolidatedBudget?.previous_limit_bytes,20270000);
+assert.equal(consolidatedBudget?.delta_bytes,12000);
+assert.equal(consolidatedBudget?.measured_source_gate_run,46548276327);
+assert.equal(consolidatedBudget?.runtime_file_limit_unchanged,1888);
+assert.equal(consolidatedBudget?.independent_ci_measurement_required,true);
+assert.equal(consolidatedBudget?.new_limit_bytes,20282000);
+assert.equal(budget.limits.max_runtime_source_bytes,20282000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.previous_limit_bytes,20245000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='761')?.delta_bytes,25000);
 assert.equal(budget.budget_reviews.find(x=>x.build==='759')?.previous_limit_bytes,20235000);

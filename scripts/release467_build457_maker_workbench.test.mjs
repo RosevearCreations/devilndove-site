@@ -72,3 +72,17 @@ test('responsive keyboard screen, every-card ⓘ help and accessible status rema
  assert.match(reviews,/load\(initialScope\)/);
  assert.match(file('admin/index.html'),/href="\/admin\/maker-workbench\/"/);
 });
+
+test('Build 769 flexible workshop mode is opt-in, keyboard-native and does not persist private records',()=>{
+ const html=file('admin/maker-workbench/index.html'),script=file('public/js/admin-maker-workbench-457.js');
+ assert.match(html,/id="mwFlexible" type="checkbox"/);
+ assert.match(html,/:has\(#mwFlexible:checked\)/);
+ assert.match(html,/min-height:48px/);
+ for(const id of ['mwSaveSession','mwClearSession','mwResumeStatus','mwResumeLink'])assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(html,/safely stop physical equipment using its own controls/);
+ assert.match(script,/projectId\(p.get\('project_id'\)\)/);
+ assert.match(script,/history\.replaceState\(null,'',location.pathname/);
+ assert.match(script,/mw_resume:'1'/);
+ assert.match(script,/mwSaveSession'\)\.disabled=!route/);
+ assert.doesNotMatch(script,/localStorage|sessionStorage|method:\s*'POST'|setInterval|innerHTML/);
+});

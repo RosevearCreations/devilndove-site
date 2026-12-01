@@ -25,12 +25,15 @@ body[data-admin-page="maker-workbench"]{background:#141323;color:#f7efff;font-si
 .mw-shell :is(a,button,select,summary):focus-visible{outline:3px solid #ffdf8f;outline-offset:4px}
 @media (max-width:600px){.mw-shell{width:calc(100% - 24px)}.mw-panel{padding:1rem}.mw-crumbs{gap:.6rem}}
 @media (prefers-reduced-motion:reduce){.mw-shell *{scroll-behavior:auto!important;transition:none!important}}
+
+.mw-shell:has(#mwFlexible:checked){font-size:1.2rem;line-height:1.7}.mw-shell:has(#mwFlexible:checked) :is(button,select,a,summary){min-height:48px;font-size:1.1rem}.mw-shell:has(#mwFlexible:checked) #mwWorkspaces .mw-card[data-current="false"]{display:none}.mw-flex input{width:24px;height:24px;vertical-align:middle}.mw-flex a{display:inline-block;padding:.5rem}
 </style><link rel="stylesheet" href="/public/css/admin-shell-467.css?v=467b467"></head>
 <body data-admin-module="creator" data-admin-page="maker-workbench">
 <a class="mw-skip" href="#mwMain">Skip to Maker Workbench</a>
 <main id="mwMain" class="mw-shell">
 <nav class="mw-crumbs" aria-label="Breadcrumb"><a href="/admin/">← Admin</a><a href="/admin/creative-process/">Creative Projects</a><a href="/admin/maker-evidence-search/">Maker Evidence Finder</a><a href="/admin/maker-owner-trials/">Owner Trial Reviews</a><a href="/admin/maker-trial-debrief/">Real Trial Debrief</a></nav>
 <header><p class="mw-muted">Devil n Dove · Release 467 Builds 457 &amp; 459</p><h1>Maker Workbench</h1><p>One starting point for our jewellery, clay, resin, fabrication, practice pieces and commissions. This screen reads the original project evidence and opens its actual owning workspaces. The private Maker Evidence Finder can locate records without copying them. A private creative session never has to become a product or sale.</p></header>
+<section class="mw-panel mw-flex" aria-labelledby="mwFlexibleHeading"><h2 id="mwFlexibleHeading">Flexible workshop session</h2><label><input id="mwFlexible" type="checkbox"> Larger controls &amp; focused workspaces</label><p>Work at your own pace. Before leaving, finish or safely stop physical equipment using its own controls.</p><button id="mwSaveSession" type="button" disabled>Save resume point in this tab</button> <button id="mwClearSession" type="button">Forget resume point</button><p id="mwResumeStatus" role="status"></p><a id="mwResumeLink" hidden>Resume saved project</a></section>
 <section class="mw-panel" aria-labelledby="mwChooseHeading">
 <h2 id="mwChooseHeading">1. Choose the work we are doing</h2>
 <div class="mw-grid"><div><label for="mwProject">Existing Creative Project (current page of records)</label><select id="mwProject"><option value="">Loading authorized projects…</option></select></div>
@@ -55,5 +58,5 @@ body[data-admin-page="maker-workbench"]{background:#141323;color:#f7efff;font-si
 </div>
 </section>
 <section class="mw-panel"><h2>Safety and privacy boundaries</h2><p>All work stays in its original module. This view cannot create stock movements, record hours, edit orders, approve public media, claim toy/candle safety, authorize customer acceptance, take payment or publish to Etsy or Meta. We remain Canada-first and use CAD wherever cost is shown.</p><p>Questions or a gap? Use the ⓘ help on each card, then open the corresponding original module. Real owner trials begin on HOLD, including private and failed projects.</p></section>
-</main><script src="/public/js/auth.js?v=467" defer></script><script src="/public/js/admin-maker-workbench-457.js?v=467b466" type="module"></script>
+</main><script src="/public/js/auth.js?v=467" defer></script><script src="/public/js/admin-maker-workbench-457.js?v=467b769" type="module"></script>
 <script type="module" src="/public/js/admin-shell-467.js?v=467b467"></script></body></html>
