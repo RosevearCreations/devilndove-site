@@ -20,7 +20,7 @@ jobs:
           import json,sys
           sys.path.insert(0,'scripts')
           from main_promotion_gate import workflow_green,REQUIRED_PROOFS,Stop
-          sha='5a1e40b2492f463ec584a20e69d7872c2f5ef0e9'
+          sha='c47e29c758af8813719c575e342530d76609693e'
           evidence={}
           for name,workflow in REQUIRED_PROOFS.items():
               try: evidence[name]=workflow_green(sha,workflow)
