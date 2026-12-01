@@ -4,7 +4,7 @@
 import { hasCustomRequestOrderSchema } from './_lib/customRequestCommerceSchemaReadiness.js';
 import { buildCustomerJourney, customerStageMessage, customerFollowThrough } from './_lib/customRequestJourney.js';
 
-function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});}
 function rows(result){return Array.isArray(result?.results)?result.results:[];}
 function clean(value,limit=200){const text=String(value||'').trim();return text.length>limit?text.slice(0,limit).trim():text;}
 
@@ -31,9 +31,11 @@ export async function onRequestGet(context){
 
   // Build 382: deliberately expose only explicit operator-approved customer copy.
   // The existing private order-status token has already been verified.
-  const commissionProgress=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
+  const commissionHistoryResult=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
     FROM custom_request_commission_events WHERE custom_request_id=? AND event_kind='progress_approval'
-      AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 1`).bind(Number(link.custom_request_id||0)).first().catch(()=>null);
+      AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 20`).bind(Number(link.custom_request_id||0)).all().catch(()=>null);
+  const commissionHistory=rows(commissionHistoryResult);
+  const commissionProgress=commissionHistory[0];
   const currentStage=customerStageMessage(link.order_stage||'planning');
   const journey=buildCustomerJourney({requestStatus:request?.status||'',quoteStatus:quote?.quote_status||'',orderStage:currentStage.key,orderStatus:order.order_status||''});
   const proof_consent={status:photos.some(photo=>['product_page_ok','social_ok','all_public_ok'].includes(String(photo.public_use_status||'').toLowerCase()))?'public_photo_permission_available':photos.some(photo=>String(photo.public_use_status||'').toLowerCase()==='customer_private')?'private_only':'not_recorded',public_ready_count:photos.filter(photo=>['product_page_ok','social_ok','all_public_ok'].includes(String(photo.public_use_status||'').toLowerCase())).length,private_photo_count:photos.filter(photo=>String(photo.public_use_status||'').toLowerCase()==='customer_private').length,publication_authorized:false,moderation_required:true};
@@ -52,6 +54,8 @@ export async function onRequestGet(context){
     journey,
     customer_stage:currentStage,
     commission_progress:commissionProgress?{stage:commissionProgress.progress_stage,message:commissionProgress.public_progress_message,approved_at:commissionProgress.created_at}:null,
+    commission_progress_history:commissionHistory.map(e=>({stage:e.progress_stage,message:e.public_progress_message,approved_at:e.created_at})),
+    commission_progress_history_available:commissionHistoryResult!==null,
     fulfillment_message:follow_through.handoff_message,
     next_step:currentStage.next_step||'',
     link:{link_status:link.link_status||'active',custom_request_id:Number(link.custom_request_id||0)||null,order_stage:currentStage.key,stage_updated_at:link.stage_updated_at||''}

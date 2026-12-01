@@ -74,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
       <section class="card" style="margin:12px 0"><h3 style="margin-top:0">Your custom-request journey</h3>${renderJourney(data.journey)}</section>
       ${renderFollowThrough(data)}
+      <section class="card" style="margin-top:14px"><h3 style="margin-top:0">Workshop-approved updates</h3>${data.commission_progress_history_available===false?'<p class="small">Reviewed updates are temporarily unavailable.</p>':(Array.isArray(data.commission_progress_history)?data.commission_progress_history.slice(0,20):data.commission_progress?[data.commission_progress]:[]).map(update=>`<div><strong>${esc(human(update.stage))}</strong> <span class="small">${esc(update.approved_at)}</span><p>${esc(update.message)}</p></div>`).join('')||'<p class="small">No workshop-approved update yet.</p>'}</section>
       ${renderConsent(data.proof_consent)}
       <div class="quote-preview-total" style="margin-top:14px"><span>Order total</span><strong>${money(order.total_cents, order.currency || 'CAD')}</strong></div>
       <div class="quote-preview-breakdown small"><div>Payment: <strong>${esc(order.payment_status || 'pending')}</strong></div><div>Method: <strong>${esc(order.payment_method || 'manual')}</strong></div><div>Updated: <strong>${esc(order.updated_at || order.created_at || '')}</strong></div></div>

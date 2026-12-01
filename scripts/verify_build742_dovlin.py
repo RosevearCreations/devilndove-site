@@ -52,3 +52,15 @@ for ref in sorted(set(image_refs)):
 require((BASE/"Dovlin_Collectors_Passport_CONCEPT.pdf").read_bytes().startswith(b"%PDF"),"collector passport original PDF missing")
 print("DOVLIN SOURCE GATE: PASS — 10 planned plush, 38 concept pieces, 20 colour cards, 48 source art originals, source provenance, asset bytes, concept-only checkout protection, exact legend, navigation/SEO, and accessible gallery labels.")
 print("NOTE: image pixel fidelity against the owner's original ZIP, device browser performance, and production preview remain separate mandatory acceptance gates.")
+
+# Build 773: concept selector uses the original edition seed and cannot imply ownership.
+require('id="collectorChoices"' in page and 'id="collectorSummary" role="status" aria-live="polite"' in page,"accessible collector selector")
+require('id="collectorExport" disabled' in page and 'id="collectorClear"' in page,"explicit save and clear")
+import re
+embedded=re.search(r'<script[^>]*id="dovlin-data"[^>]*>(.*?)</script>',page,re.S)
+require(embedded is not None and json.loads(embedded.group(1))==seed,"collector edition seed is unchanged")
+collector=page.split('/* Build 773:',1)[1].split('</script>',1)[0]
+require("['concept_only','prototype_planned'].includes(p.state)" in collector,"concept-only selector")
+require('NOT an authenticity or ownership certificate' in collector and 'provisional artwork' in collector,"export preserves truthful status")
+require(not any(x in collector for x in ['fetch(', 'localStorage', 'sessionStorage', 'XMLHttpRequest', 'sendBeacon']),"collector preview has no persistence or network mutation")
+print("BUILD773_COLLECTOR_SOURCE=PASS; concept-only wish list; original seed preserved; no ownership or sale claims")

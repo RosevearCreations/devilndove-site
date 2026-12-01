@@ -419,6 +419,13 @@
       "release": 467,
       "description": "Build 741 forward-only original D1 trigger guards prohibit dead-letter requeue approvals or retry-state transitions whenever either original Admin or signed Worker ACK exists, requiring a current dead-letter state and consent withdrawal.",
       "recovery": "Preserve the immutable signed ACK and dead-letter approvals. Keep the sender disabled; on a proof or constraint failure, stop requeues and remediate only with a separately reviewed forward migration; never delete original receipts or infer remote erasure."
+    },
+    {
+      "version": 59,
+      "file": "0059_release467_creation_passport_ownership.sql",
+      "release": 467,
+      "description": "Build 764 source-linked creation passport custody for a genuine serialized fulfilled paid member order; recipient-bound expiring hashed transfer and immutable history, no stock/order/payment or public release mutations.",
+      "recovery": "Hold issuance and transfer on source or migration failure. Preserve original paid order, immutable serial, ownership and transfer history. Use a forward-only migration and separately reviewed custody correction; never infer guest ownership or publish private information."
     }
   ]
 }
