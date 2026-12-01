@@ -16,8 +16,8 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20282000,
-    "max_runtime_source_files": 1888,
+    "max_runtime_source_bytes": 20297000,
+    "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
   "baseline_observed": {
@@ -33,6 +33,29 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "Update C (764, 765, 771, 773)",
+      "date": "2026-12-01",
+      "scope": "Existing creation passport custody helper and member endpoint; existing content review and Dovlin concept UI; bounded approved commission progress history through existing private-order API and renderer.",
+      "measured_source_gate_run": 46739507766,
+      "measured_candidate_sha": "8b3553b4f5ec019984a93160d7d8314a7ba394d3",
+      "measured_runtime_source_bytes": 20295407,
+      "measured_runtime_source_files": 1890,
+      "measured_build765_additional_bytes": 1053,
+      "estimated_combined_runtime_source_bytes": 20296460,
+      "previous_limit_bytes": 20282000,
+      "new_limit_bytes": 20297000,
+      "delta_bytes": 15000,
+      "delta_percent": 0.07396,
+      "projected_headroom_bytes": 540,
+      "previous_runtime_file_limit": 1888,
+      "new_runtime_file_limit": 1890,
+      "delta_files": 2,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact integrated candidate measured 20,295,407 bytes and 1,890 runtime files. Build 765 adds 1,053 counted bytes to existing runtime files. Narrow review adds 15,000 bytes and exactly the two passport runtime files, with no change to individual file or inline-data caps. Live responsiveness, protected schema migration, privacy and release checks remain mandatory. This source budget is not a browser performance certification."
+    },
     {
       "build": "Update B (766–770, 772)",
       "date": "2026-12-01",
