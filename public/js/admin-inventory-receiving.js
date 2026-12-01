@@ -17,6 +17,8 @@
     busy: false,
     cameraStream: null,
     cameraFrame: 0,
+    cameraEpoch: 0,
+    identityEpoch: 0,
   };
 
   const esc = (value) => String(value ?? '')
@@ -203,8 +205,21 @@
     document.getElementById('inventoryReceiveDate').value = today;
   }
 
+  function invalidateIdentity() {
+    state.identityEpoch++;
+    state.selected = state.context = null;
+    state.identifierKnown = false;
+    document.getElementById('inventoryReceivePost').disabled = true;
+    for (const id of ['inventoryReceiveSupplier','inventoryReceiveSupplierSku','inventoryReceiveSourceUrl','inventoryReceiveUnitCost','inventoryReceiveLotCode']) document.getElementById(id).value = '';
+    renderSelected();
+  }
   async function loadItem(itemId) {
+    if(state.busy) return;
+    stopCamera();
+    invalidateIdentity();
+    const epoch = state.identityEpoch;
     const data = await window.DDAuth.apiJson(`/api/admin/inventory-receiving?site_item_inventory_id=${encodeURIComponent(itemId)}`, { method: 'GET' }, { fallbackMessage: 'Inventory receiving detail could not load.', cacheTtlMs: 0, staleOnError: false });
+    if(epoch !== state.identityEpoch) return;
     state.context = data.detail || null;
     state.selected = state.context?.item || null;
     renderSelected();
@@ -214,11 +229,18 @@
   async function lookupCode() {
     const code = String(document.getElementById('inventoryReceiveCode')?.value || '').trim();
     if (!code) return setMessage('Enter or scan a code first.', true);
+    if(state.busy) return;
+    stopCamera();
+    invalidateIdentity();
+    const epoch = state.identityEpoch;
     state.scannedCode = code;
-    state.identifierKnown = false;
+    state.identifierType = '';
+    state.candidates = [];
+    renderSearchResults();
     setMessage('Looking up Inventory identity…');
     try {
       const data = await window.DDAuth.apiJson(`/api/admin/inventory-receiving?code=${encodeURIComponent(code)}`, { method: 'GET' }, { fallbackMessage: 'Inventory code lookup failed.', cacheTtlMs: 0, staleOnError: false });
+      if(epoch !== state.identityEpoch) return;
       const resolution = data.resolution || {};
       state.identifierType = resolution.identifier_type || '';
       if (resolution.ambiguous) {
@@ -282,8 +304,10 @@
   async function postReceipt(event) {
     event.preventDefault();
     if (!state.selected || state.busy) return;
+    if(String(document.getElementById('inventoryReceiveCode').value).trim() !== state.scannedCode) return setMessage('Look up the changed code before receiving.', true);
     const quantity = Number(document.getElementById('inventoryReceiveQuantity')?.value || 0);
     if (!(quantity > 0)) return setMessage('Quantity received must be greater than zero.', true);
+    stopCamera();
     state.busy = true;
     const postButton = document.getElementById('inventoryReceivePost');
     postButton.disabled = true;
@@ -337,6 +361,8 @@
   }
 
   function resetForm() {
+    if(state.busy) return;
+    state.identityEpoch++;
     stopCamera();
     state.selected = null;
     state.context = null;
@@ -371,6 +397,7 @@
   }
 
   function stopCamera() {
+    state.cameraEpoch++;
     if (state.cameraFrame) cancelAnimationFrame(state.cameraFrame);
     state.cameraFrame = 0;
     if (state.cameraStream) state.cameraStream.getTracks().forEach((track) => track.stop());
@@ -383,21 +410,27 @@
 
   async function startCamera() {
     if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) return setMessage('Camera barcode detection is not supported in this browser. A USB/Bluetooth scanner or manual code entry works here.', true);
+    if(state.busy) return;
     stopCamera();
+    const epoch=state.cameraEpoch,active=()=>epoch===state.cameraEpoch;
     try {
       const formats = await window.BarcodeDetector.getSupportedFormats?.().catch?.(() => []) || [];
+      if(!active()) return;
       const wanted = ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf'];
       const supported = wanted.filter((format) => !formats.length || formats.includes(format));
       const detector = new window.BarcodeDetector(supported.length ? { formats: supported } : undefined);
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if(!active()){stream.getTracks().forEach(t=>t.stop());return;}
       state.cameraStream = stream;
       const wrap = document.getElementById('inventoryReceiveCameraWrap');
       const video = document.getElementById('inventoryReceiveCameraVideo');
       wrap.hidden = false;
       video.srcObject = stream;
       await video.play();
+      if(!active()) return;
       const expires = Date.now() + 12000;
       const detect = async () => {
+        if(!active()) return;
         if (!state.cameraStream || Date.now() > expires) {
           stopCamera();
           if (Date.now() > expires) setMessage('Camera scan timed out. Try again or enter the code manually.', true);
@@ -405,6 +438,8 @@
         }
         try {
           const codes = await detector.detect(video);
+          if(!active()) return;
+          if(Date.now()>expires){stopCamera();return setMessage('Camera scan timed out.',true);}
           const value = String(codes?.[0]?.rawValue || '').trim();
           if (value) {
             document.getElementById('inventoryReceiveCode').value = value;
@@ -413,11 +448,12 @@
             return;
           }
         } catch {}
-        state.cameraFrame = requestAnimationFrame(detect);
+        if(active()) state.cameraFrame = requestAnimationFrame(detect);
       };
       setMessage('Camera scan active for up to 12 seconds. Hold the barcode steady in view.');
       state.cameraFrame = requestAnimationFrame(detect);
     } catch (error) {
+      if(!active()) return;
       stopCamera();
       setMessage(error?.message || 'Camera could not start. Use scanner/manual entry instead.', true);
     }
@@ -428,6 +464,7 @@
 
   document.getElementById('inventoryReceivingLoadRecent')?.addEventListener('click', loadRecent);
   document.getElementById('inventoryReceiveLookup')?.addEventListener('click', lookupCode);
+  document.getElementById('inventoryReceiveCode')?.addEventListener('input', () => { if(!state.busy){stopCamera();invalidateIdentity();state.scannedCode='';state.identifierType='';state.candidates=[];renderSearchResults();} });
   document.getElementById('inventoryReceiveCode')?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); lookupCode(); } });
   document.getElementById('inventoryReceiveSearchButton')?.addEventListener('click', searchInventory);
   document.getElementById('inventoryReceiveSearch')?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); searchInventory(); } });
@@ -445,5 +482,5 @@
   document.getElementById('inventoryReceiveReset')?.addEventListener('click', resetForm);
   document.getElementById('inventoryReceiveCamera')?.addEventListener('click', startCamera);
   document.getElementById('inventoryReceiveCameraStop')?.addEventListener('click', stopCamera);
-  window.addEventListener('pagehide', stopCamera, { once: true });
+  window.addEventListener('pagehide', stopCamera);
 })();
