@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20297000,
+    "max_runtime_source_bytes": 20307000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,48 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "774",
+      "date": "2026-12-02",
+      "scope": "Manual source-owned WIP search and selected project planning readback, canonical calendar and recipe handoffs. Existing runtime files only; no new schema or operational mutation authority.",
+      "measured_source_gate_run": 46771100084,
+      "measured_baseline_sha": "91f4a48ccd4fe14c88e61a712ccd20cece3a01ee",
+      "measured_runtime_source_bytes": 20296460,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 4040
+        },
+        {
+          "path": "admin/workshop-production/index.html",
+          "delta": 539
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 4752
+        },
+        {
+          "path": "public/js/admin-project-resource-calendar.js",
+          "delta": 631
+        },
+        {
+          "path": "public/js/admin-workshop-knowledge-build222.js",
+          "delta": 214
+        }
+      ],
+      "measured_additional_bytes": 10176,
+      "estimated_combined_runtime_source_bytes": 20306636,
+      "previous_limit_bytes": 20297000,
+      "new_limit_bytes": 20307000,
+      "delta_bytes": 10000,
+      "projected_headroom_bytes": 364,
+      "runtime_file_limit_unchanged": 1890,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured existing-file changes only; bounded manual snapshot, no auto polling. The source budget is not a browser responsiveness certification; all release checks remain mandatory."
+    },
     {
       "build": "Update C (764, 765, 771, 773)",
       "date": "2026-12-01",

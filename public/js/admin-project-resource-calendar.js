@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const local=utcValue=>{if(!utcValue)return '';const d=new Date(utcValue);if(!Number.isFinite(d.valueOf()))return '';const n=new Date(d.getTime()-d.getTimezoneOffset()*60000);return n.toISOString().slice(0,16);};
  const display=utcValue=>utcValue?new Date(utcValue).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'}):'—';
  let snapshot=null,key=null;
+ const requested=new URLSearchParams(location.search).get('project_id');let initialProject=/^[1-9]\d{0,9}$/.test(requested||'')?requested:null;
  const now=new Date(),tomorrow=new Date(now.getTime()+86400000);
  $('calendarFrom').value=local(now.toISOString());$('calendarTo').value=local(new Date(now.getTime()+14*86400000).toISOString());
  $('calendarStart').value=local(tomorrow.toISOString());$('calendarEnd').value=local(new Date(tomorrow.getTime()+3600000).toISOString());
@@ -71,9 +72,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   root.textContent='Checking saved resource schedule…';
   const parts=['from='+encodeURIComponent(from),'to='+encodeURIComponent(to)];
   if($('calendarResourceFilter').value)parts.push('resource_id='+encodeURIComponent($('calendarResourceFilter').value));
-  if($('calendarProjectFilter').value)parts.push('project_id='+encodeURIComponent($('calendarProjectFilter').value));
+  const projectFilter=initialProject||$('calendarProjectFilter').value;if(projectFilter)parts.push('project_id='+encodeURIComponent(projectFilter));
   try{const r=await api('/api/admin/project-resource-calendar?'+parts.join('&'),{cache:'no-store'});const d=await r.json();
    if(!r.ok||!d.ok)throw Error(d.error||'Read unavailable');snapshot=d;render();
+   if(initialProject){const selected=initialProject;initialProject=null;if((d.projects||[]).some(p=>String(p.creative_work_project_id)===selected)){$('calendarProjectFilter').value=selected;$('calendarProject').value=selected;fill($('calendarOperation'),d.operations||[],'Project-wide','creative_project_operation_id');}else $('calendarResult').textContent='Requested project is outside the returned source list. Select an exact project before booking.';}
   }catch(e){root.textContent='Calendar unavailable: '+e.message;}
  }
  $('calendarRefresh').addEventListener('click',load);
