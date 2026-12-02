@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20307000,
+    "max_runtime_source_bytes": 20310000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,44 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "775",
+      "date": "2026-12-02",
+      "scope": "Private customer creation timeline, bounded request-scoped reviewed milestones and existing commission operator guidance; no new runtime files or schema.",
+      "measured_source_gate_run": 46913318070,
+      "measured_baseline_sha": "325552305b691147a8c6889bb7c32fc1431ecf99",
+      "measured_runtime_source_bytes": 20306636,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/_lib/customRequestJourney.js",
+          "delta": 1104
+        },
+        {
+          "path": "functions/api/custom-request-order.js",
+          "delta": 1091
+        },
+        {
+          "path": "public/js/custom-request-order-status.js",
+          "delta": 745
+        },
+        {
+          "path": "public/js/admin-commission-workbench.js",
+          "delta": 276
+        }
+      ],
+      "measured_additional_bytes": 3216,
+      "estimated_combined_runtime_source_bytes": 20309852,
+      "previous_limit_bytes": 20307000,
+      "new_limit_bytes": 20310000,
+      "delta_bytes": 3000,
+      "projected_headroom_bytes": 148,
+      "runtime_file_limit_unchanged": 1890,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact measured existing-file growth. No automatic stage certification or publication. Source budget is not a browser performance certification."
+    },
     {
       "build": "774",
       "date": "2026-12-02",
