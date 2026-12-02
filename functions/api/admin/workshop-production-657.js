@@ -39,6 +39,37 @@ async function loadSource(db,id){
    authoritative_project_status:project.project_status,
    source_note:'Project and timeline remain canonical Creative Process records. Review decisions do not change them.'};
 }
+// Build 774 planning snapshot: canonical sources, explicit read, no reservation or completion authority.
+async function productionPlan(db,id){
+ const project=await db.prepare("SELECT creative_work_project_id,project_title,project_status,project_type FROM creative_work_projects WHERE creative_work_project_id=? AND COALESCE(project_status,'')<>'archived' LIMIT 1").bind(id).first();
+ if(!project)return null;
+ const now=new Date(),from=now.toISOString().slice(0,19)+'Z',to=new Date(now.getTime()+30*86400000).toISOString().slice(0,19)+'Z';
+ const [ops,resources,calendar,recipes]=await Promise.all([
+  db.prepare(`SELECT o.creative_project_operation_id,o.operation_order,o.operation_title,o.plan_status,o.planned_duration_minutes,p.process_name
+   FROM creative_project_operations o LEFT JOIN inventory_processes p ON p.inventory_process_id=o.inventory_process_id
+   WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY o.operation_order,o.creative_project_operation_id LIMIT 41`).bind(id).all(),
+  db.prepare(`SELECT r.creative_project_operation_id,r.resource_role,r.planned_quantity,r.planned_unit,i.item_name,i.is_active
+   FROM creative_project_operation_resources r JOIN creative_project_operations o ON o.creative_project_operation_id=r.creative_project_operation_id
+   LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=r.site_item_inventory_id
+   WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY o.operation_order,r.creative_project_operation_resource_id LIMIT 81`).bind(id).all(),
+  db.prepare(`SELECT e.creative_resource_calendar_entry_id,e.entry_kind,e.title,e.starts_at_utc,e.ends_at_utc,e.override_conflict,i.item_name AS resource_name
+   FROM creative_resource_calendar_entries e LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=e.resource_site_item_inventory_id
+   WHERE e.creative_work_project_id=? AND e.entry_status='active' AND e.starts_at_utc<? AND e.ends_at_utc>?
+   ORDER BY e.starts_at_utc,e.creative_resource_calendar_entry_id LIMIT 41`).bind(id,to,from).all(),
+  db.prepare(`SELECT v.workshop_knowledge_recipe_version_id,v.workshop_knowledge_entry_id,v.version_number,k.title,v.generalization_status,v.approved_at,
+   CASE WHEN v.source_creative_work_project_id=? THEN 'source_project' ELSE 'related_process' END AS relationship
+   FROM workshop_knowledge_recipe_versions v JOIN workshop_knowledge_entries k ON k.workshop_knowledge_entry_id=v.workshop_knowledge_entry_id
+   WHERE v.recipe_state='approved' AND k.review_status='approved' AND (v.source_creative_work_project_id=? OR EXISTS(
+   SELECT 1 FROM workshop_knowledge_recipe_processes rp JOIN creative_project_operations o ON o.inventory_process_id=rp.inventory_process_id
+   WHERE rp.workshop_knowledge_recipe_version_id=v.workshop_knowledge_recipe_version_id AND o.creative_work_project_id=? AND o.plan_status<>'retired'))
+   ORDER BY v.approved_at DESC,v.workshop_knowledge_recipe_version_id DESC LIMIT 21`).bind(id,id,id).all()
+ ]);
+ const limits=[40,80,40,20],data=[ops,resources,calendar,recipes].map(rows);
+ if([ops,resources,calendar,recipes].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
+ return {project,observed_at:now.toISOString(),from,to,operations:data[0].slice(0,40),resources:data[1].slice(0,80),
+   calendar:data[2].slice(0,40),recipes:data[3].slice(0,20),truncated:data.some((x,i)=>x.length>limits[i]),
+   planning_only:true,physical_availability_verified:false,automatic_recipe_application:false};
+}
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}
 function clientView(source,doc){return {ok:true,...source,version:doc.version,
@@ -51,6 +82,12 @@ export async function onRequestGet(ctx){
  const access=permitted(ctx);if(access.response)return access.response;
  const params=new URL(ctx.request.url).searchParams,requested=params.get('project_id');
  const receiptKey=params.get('request_key');
+ if(params.has('view')){
+   const id=projectId(requested);
+   if(params.get('view')!=='planning'||!id||receiptKey!==null)return respond({ok:false,error:'Choose an exact project planning view.'},400);
+   try{const plan=await productionPlan(access.db,id);return plan?respond({ok:true,planning_build:774,...plan}):respond({ok:false,error:'Project not found or archived.'},404);}
+   catch{return respond({ok:false,error:'Canonical planning source unavailable. No cached availability or recipe approval returned.'},503);}
+ }
  if(requested===null){
    try{const projects=rows(await access.db.prepare(`SELECT creative_work_project_id,project_key,
        project_title,project_type,project_status,privacy_status,rights_status,updated_at
