@@ -2,7 +2,7 @@
 // Public noindex token endpoint. Schema is Release 461 migration-owned.
 // Release 467 Build 109: return customer-safe stage, proof-consent and fulfilment follow-through without exposing internal production notes.
 import { hasCustomRequestOrderSchema } from './_lib/customRequestCommerceSchemaReadiness.js';
-import { buildCustomerJourney, customerStageMessage, customerFollowThrough } from './_lib/customRequestJourney.js';
+import { buildCustomerJourney, customerStageMessage, customerFollowThrough, buildCreationTimeline } from './_lib/customRequestJourney.js';
 
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});}
 function rows(result){return Array.isArray(result?.results)?result.results:[];}
@@ -36,6 +36,14 @@ export async function onRequestGet(context){
       AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 20`).bind(Number(link.custom_request_id||0)).all().catch(()=>null);
   const commissionHistory=rows(commissionHistoryResult);
   const commissionProgress=commissionHistory[0];
+  // Latest explicitly approved update per milestone, including older approvals beyond recent history.
+  const milestoneResult=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
+    FROM custom_request_commission_events WHERE custom_request_id=? AND event_kind='progress_approval' AND customer_visible=1
+    AND custom_request_commission_event_id IN (SELECT MAX(custom_request_commission_event_id)
+      FROM custom_request_commission_events WHERE custom_request_id=? AND event_kind='progress_approval' AND customer_visible=1
+      AND progress_stage IN ('request_received','design_review','quote_in_review','production_planning','production_in_progress','quality_review','fulfillment_preparation')
+      GROUP BY progress_stage) ORDER BY custom_request_commission_event_id DESC LIMIT 7`).bind(Number(link.custom_request_id||0),Number(link.custom_request_id||0)).all().catch(()=>null);
+  const creationTimeline=buildCreationTimeline(Array.isArray(milestoneResult?.results)?milestoneResult.results:null);
   const currentStage=customerStageMessage(link.order_stage||'planning');
   const journey=buildCustomerJourney({requestStatus:request?.status||'',quoteStatus:quote?.quote_status||'',orderStage:currentStage.key,orderStatus:order.order_status||''});
   const proof_consent={status:photos.some(photo=>['product_page_ok','social_ok','all_public_ok'].includes(String(photo.public_use_status||'').toLowerCase()))?'public_photo_permission_available':photos.some(photo=>String(photo.public_use_status||'').toLowerCase()==='customer_private')?'private_only':'not_recorded',public_ready_count:photos.filter(photo=>['product_page_ok','social_ok','all_public_ok'].includes(String(photo.public_use_status||'').toLowerCase())).length,private_photo_count:photos.filter(photo=>String(photo.public_use_status||'').toLowerCase()==='customer_private').length,publication_authorized:false,moderation_required:true};
@@ -56,6 +64,7 @@ export async function onRequestGet(context){
     commission_progress:commissionProgress?{stage:commissionProgress.progress_stage,message:commissionProgress.public_progress_message,approved_at:commissionProgress.created_at}:null,
     commission_progress_history:commissionHistory.map(e=>({stage:e.progress_stage,message:e.public_progress_message,approved_at:e.created_at})),
     commission_progress_history_available:commissionHistoryResult!==null,
+    creation_timeline:creationTimeline,
     fulfillment_message:follow_through.handoff_message,
     next_step:currentStage.next_step||'',
     link:{link_status:link.link_status||'active',custom_request_id:Number(link.custom_request_id||0)||null,order_stage:currentStage.key,stage_updated_at:link.stage_updated_at||''}
