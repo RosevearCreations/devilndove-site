@@ -191,3 +191,49 @@ test('657 Creators page and API have guarded route ownership, accessible manual 
  assert.doesNotMatch(api,/UPDATE creative_work_projects|UPDATE creative_work_events|UPDATE products|UPDATE site_item_inventory/);
  assert.match(api,/WHERE setting_key=\?/);assert.match(api,/is_public=0 AND setting_value=\?/);
 });
+
+
+import {DatabaseSync} from 'node:sqlite';
+test('774 actual source plan SQL: project isolation, active bookings, approved recipe matching, bounded read-only and denial',async()=>{
+ const sqlite=new DatabaseSync(':memory:');
+ try{
+ sqlite.exec(`CREATE TABLE creative_work_projects(creative_work_project_id INTEGER PRIMARY KEY,project_title,project_status,project_type);
+ CREATE TABLE inventory_processes(inventory_process_id INTEGER PRIMARY KEY,process_name);
+ CREATE TABLE creative_project_operations(creative_project_operation_id INTEGER PRIMARY KEY,creative_work_project_id,inventory_process_id,operation_order,operation_title,plan_status,planned_duration_minutes);
+ CREATE TABLE creative_project_operation_resources(creative_project_operation_resource_id INTEGER PRIMARY KEY,creative_project_operation_id,resource_role,planned_quantity,planned_unit,site_item_inventory_id);
+ CREATE TABLE site_item_inventory(site_item_inventory_id INTEGER PRIMARY KEY,item_name,is_active);
+ CREATE TABLE creative_resource_calendar_entries(creative_resource_calendar_entry_id INTEGER PRIMARY KEY,creative_work_project_id,entry_kind,title,starts_at_utc,ends_at_utc,entry_status,override_conflict,resource_site_item_inventory_id);
+ CREATE TABLE workshop_knowledge_entries(workshop_knowledge_entry_id INTEGER PRIMARY KEY,title,review_status);
+ CREATE TABLE workshop_knowledge_recipe_versions(workshop_knowledge_recipe_version_id INTEGER PRIMARY KEY,workshop_knowledge_entry_id,version_number,generalization_status,approved_at,source_creative_work_project_id,recipe_state);
+ CREATE TABLE workshop_knowledge_recipe_processes(workshop_knowledge_recipe_version_id,inventory_process_id);
+ INSERT INTO creative_work_projects VALUES(17,'Private casting','in_progress','maker_project'),(18,'Other project','active','maker_project'),(19,'Archived','archived','research');
+ INSERT INTO inventory_processes VALUES(1,'Casting'),(2,'Laser');
+ INSERT INTO creative_project_operations VALUES(11,17,1,1,'Prepare mould','planned',45),(12,17,1,2,'Pour','blocked',NULL),(13,17,2,3,'Retired','retired',1),(21,18,2,1,'Other project operation','ready',5);
+ INSERT INTO site_item_inventory VALUES(101,'Silver',1),(102,'Old fixture',0);
+ INSERT INTO creative_project_operation_resources VALUES(1,11,'material',5,'g',101),(2,12,'fixture',NULL,NULL,102),(3,21,'tool',1,'unit',102),(4,13,'tool',1,'unit',102);
+ INSERT INTO workshop_knowledge_entries VALUES(1,'Casting evidence','approved'),(2,'Related casting','approved'),(3,'Superseded','approved'),(4,'Hidden','draft'),(5,'Unrelated','approved');
+ INSERT INTO workshop_knowledge_recipe_versions VALUES(1,1,2,'worked_once','2026-01-01',17,'approved'),(2,2,1,'measured','2026-01-01',18,'approved'),(3,3,1,'worked_once','2026-01-01',17,'superseded'),(4,4,1,'worked_once','2026-01-01',17,'approved'),(5,5,1,'worked_once','2026-01-01',18,'approved');
+ INSERT INTO workshop_knowledge_recipe_processes VALUES(2,1),(3,1),(4,1),(5,2);`);
+ const start=new Date(Date.now()+3600000).toISOString().slice(0,19)+'Z',end=new Date(Date.now()+7200000).toISOString().slice(0,19)+'Z';
+ const booking=sqlite.prepare('INSERT INTO creative_resource_calendar_entries VALUES(?,?,?,?,?,?,?,?,?)');
+ booking.run(1,17,'project_booking','Active booking',start,end,'active',0,101);
+ booking.run(2,17,'project_deadline','Cancelled',start,end,'cancelled',0,null);
+ booking.run(3,18,'project_booking','Other project',start,end,'active',0,101);
+ booking.run(4,17,'project_deadline','Past','2020-01-01T00:00:00Z','2020-01-02T00:00:00Z','active',0,null);
+ let reads=0;const adapter={prepare(sql){assert.match(sql.trim(),/^SELECT/);reads++;return{bind(...args){return{first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)})};}};}};
+ const get=(query,options={})=>onRequestGet(ctx(adapter,{query,...options}));
+ assert.equal((await get('?view=planning&project_id=17',{role:'customer'})).status,401);assert.equal(reads,0);
+ assert.equal((await get('?view=planning&project_id=0')).status,400);
+ assert.equal((await get('?view=planning&project_id=19')).status,404);
+ const response=await get('?view=planning&project_id=17');assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'private,no-store');
+ const plan=await response.json();
+ assert.equal(plan.planning_build,774);assert.deepEqual(plan.operations.map(o=>o.creative_project_operation_id),[11,12]);
+ assert.deepEqual(plan.resources.map(o=>o.item_name),['Silver','Old fixture']);assert.deepEqual(plan.calendar.map(o=>o.title),['Active booking']);
+ assert.deepEqual(plan.recipes.map(o=>o.relationship).sort(),['related_process','source_project']);
+ assert.equal(plan.physical_availability_verified,false);assert.equal(plan.automatic_recipe_application,false);
+ for(let i=30;i<75;i++)sqlite.prepare('INSERT INTO creative_project_operations VALUES(?,?,?,?,?,?,?)').run(i,17,1,i,'More','planned',1);
+ const bounded=await (await get('?view=planning&project_id=17')).json();assert.equal(bounded.operations.length,40);assert.equal(bounded.truncated,true);
+ sqlite.exec('DROP TABLE workshop_knowledge_recipe_versions');
+ assert.equal((await get('?view=planning&project_id=17')).status,503);
+ }finally{sqlite.close();}
+});
