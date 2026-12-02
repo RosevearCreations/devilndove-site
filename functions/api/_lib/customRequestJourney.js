@@ -104,3 +104,19 @@ export function customerFollowThrough({ orderStage = '', orderStatus = '', fulfi
     moderation_required: true
   };
 }
+
+/* Build 775: customer milestones require explicit reviewed copy, never inferred from stock, bookings, or project status. */
+const CREATION_STAGES=Object.freeze([
+ ['request_received','Request received'],['design_review','Design and proof review'],
+ ['quote_in_review','Quote review'],['production_planning','Raw materials and production planning'],
+ ['production_in_progress','Making your creation'],['quality_review','Finishing and quality review'],
+ ['fulfillment_preparation','Finished creation and handoff preparation']
+]);
+export function buildCreationTimeline(approvedRows){
+ if(!Array.isArray(approvedRows))return {available:false,milestones:[],completion_certified:false};
+ const milestones=CREATION_STAGES.map(([key,label])=>{
+  const update=approvedRows.find(r=>r.progress_stage===key&&typeof r.public_progress_message==='string'&&r.public_progress_message.trim());
+  return {key,label,state:update?'reviewed_update':'not_yet_reported',message:update?.public_progress_message||null,approved_at:update?.created_at||null};
+ });
+ return {available:true,milestones,completion_certified:false};
+}

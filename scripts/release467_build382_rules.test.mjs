@@ -34,6 +34,7 @@ test('Build 765 real SQL and customer renderer: bounded approved history, privat
  link.run(1,1,'order_fixtureexpired_765','active','2026-12-01',null);
  link.run(1,99,'order_fixtureorphan_765','active',null,null);
  const event=db.prepare("INSERT INTO custom_request_commission_events(custom_request_id,event_kind,customer_visible,progress_stage,public_progress_message,created_at,internal_note) VALUES(?,?,?,?,?,?,?)");
+ event.run(1,'progress_approval',1,'production_planning','Reviewed silver material plan','2026-11-30','PRIVATE_RECIPE');
  for(let i=1;i<=25;i++)event.run(1,'progress_approval',1,'design_review','Approved '+i+(i===25?' <script>unsafe</script>':''),'2026-12-01','NEVER_EXPORT');
  event.run(1,'progress_approval',0,'design_review','HIDDEN_APPROVAL','2026-12-01','NEVER_EXPORT');
  event.run(1,'quote_review',1,'design_review','OTHER_EVENT_KIND','2026-12-01','NEVER_EXPORT');
@@ -55,6 +56,11 @@ test('Build 765 real SQL and customer renderer: bounded approved history, privat
   assert.equal(writes.length,0,'progress API must be read only');
   const orderResponse=await call(orderGet,'order_fixturealpha_765');assert.equal(orderResponse.status,200);
   const order=await orderResponse.json();assert.deepEqual(order.commission_progress_history,payload.history);assert.deepEqual(order.commission_progress,payload.progress);assert.equal(order.commission_progress_history_available,true);
+  const timeline=order.creation_timeline;assert.equal(timeline.available,true);assert.equal(timeline.completion_certified,false);assert.equal(timeline.milestones.length,7);
+  assert.equal(timeline.milestones.find(m=>m.key==='production_planning').message,'Reviewed silver material plan');
+  assert.equal(timeline.milestones.find(m=>m.key==='production_in_progress').state,'not_yet_reported');
+  assert.equal(timeline.milestones.find(m=>m.key==='fulfillment_preparation').state,'not_yet_reported');
+  assert.doesNotMatch(JSON.stringify(timeline),/PRIVATE_RECIPE|NEVER_EXPORT|OTHER_CUSTOMER|HIDDEN_APPROVAL/);
   assert.equal(writes.length,1);assert.match(writes[0],/^UPDATE custom_request_order_status_links/);
   assert.equal((await call(orderGet,'order_fixturevoided_765')).status,404);
   const code=readFileSync(new URL('../public/js/custom-request-order-status.js',import.meta.url),'utf8');
@@ -65,9 +71,10 @@ test('Build 765 real SQL and customer renderer: bounded approved history, privat
     load();await new Promise(resolve=>setImmediate(resolve));return mount.innerHTML;
   };
   const html=await render(order);
+  assert.match(html,/From raw materials to your finished creation/);assert.match(html,/Reviewed silver material plan/);assert.match(html,/Not yet reported by the workshop/);
   assert.match(html,/Workshop-approved updates/);assert.match(html,/Approved 25 &lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>unsafe|NEVER_EXPORT|HIDDEN_APPROVAL|OTHER_CUSTOMER/);
   assert.match(await render({...order,commission_progress_history_available:false,commission_progress_history:[]}),/Reviewed updates are temporarily unavailable/);
   db.exec('DROP TABLE custom_request_commission_events');
-  const degraded=await (await call(orderGet,'order_fixturealpha_765')).json();assert.equal(degraded.commission_progress_history_available,false);assert.deepEqual(degraded.commission_progress_history,[]);
+  const degraded=await (await call(orderGet,'order_fixturealpha_765')).json();assert.equal(degraded.commission_progress_history_available,false);assert.deepEqual(degraded.commission_progress_history,[]);assert.equal(degraded.creation_timeline.available,false);
  }finally{db.close();}
 });

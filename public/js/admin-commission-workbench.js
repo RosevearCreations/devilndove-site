@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    '<label>Customer proof version <select id="commissionProof">'+opts(proof,'custom_request_proof_version_id',x=>'v'+x.version_number+' · '+x.proof_status)+'</select></label>'+
    '<label>Manufacturing job draft <select id="commissionJob">'+opts(d.job_draft?[d.job_draft]:[],'custom_request_job_draft_id',x=>x.job_key)+'</select></label>'+
    '<label>Customer progress stage (for progress approval only) <select id="commissionStage">'+stages.map(x=>'<option value="'+x+'">'+esc(x.replaceAll('_',' '))+'</option>').join('')+'</select></label>'+
+   '<p class="small">Creation timeline: describe only actual reviewed facts about materials, making, finishing or handoff. Do not copy private recipes, supplier costs, equipment settings or customer details. A planning update is not proof of material use or completion.</p>'+
    '<label>Approved customer-visible wording (12–240 characters, progress approval only) <textarea id="commissionPublic" maxlength="240" rows="2"></textarea></label>'+
    '<label>Private operator explanation (12+ characters) <textarea id="commissionNote" rows="3"></textarea></label>'+
    '<button type="button" class="btn" id="commissionRecord">Record decision</button><p id="commissionFeedback" role="status"></p>'+
