@@ -96,12 +96,13 @@ $('dd657Project').addEventListener('change',()=>{clearSource();resetPlan();
   if(pendingKey){uncertain=true;status('Original request state uncertain. Check it before changing project or submitting.','hold');}
 });
 $('dd657LoadSource').addEventListener('click',async()=>{
-  if(busy||!$('dd657Project').value)return;busy=true;$('dd657LoadSource').disabled=true;clearSource();
+  if(busy||!$('dd657Project').value)return;if(pendingKey){status('Check the original uncertain receipt before loading another review.','hold');return;}const id=$('dd657Project').value;busy=true;$('dd657LoadSource').disabled=true;clearSource();
   status('Inspecting original project, recent events, outputs and private review history…');
-  try{const data=await call(API+'?project_id='+encodeURIComponent($('dd657Project').value));
-    showSource(data);clearPending();status('Genuine source loaded. All progress and QA decisions remain private owner attestations.','success');}
+  try{const data=await call(API+'?project_id='+encodeURIComponent(id));
+    if($('dd657Project').value!==id)return;
+    showSource(data);status('Genuine source loaded. All progress and QA decisions remain private owner attestations.','success');}
   catch(e){clearSource();status(e.message+' No stale review can be saved.','error');}
-  finally{busy=false;$('dd657LoadSource').disabled=false;}
+  finally{busy=false;$('dd657LoadSource').disabled=!$('dd657Project').value;}
 });
 $('dd657Form').addEventListener('input',()=>{if(!busy&&pendingKey){uncertain=true;
   $('dd657Save').disabled=true;status('A prior save may have committed. Check the original receipt and reload before editing.','hold');}});
@@ -129,7 +130,8 @@ $('dd657Check').addEventListener('click',async()=>{
   try{const d=await call(API+'?project_id='+encodeURIComponent(pendingProjectId)+
     '&request_key='+encodeURIComponent(pendingKey));
     status(d.found?'Original receipt '+d.receipt.receipt_id+' exists. Explicitly reload the live project before any further review.':
-      'No stored receipt was found in this project. Review current source before deciding whether to submit again.','hold');}
+      'No stored receipt was found in this project. Review current source before deciding whether to submit again.','hold');
+    if(d.found===true||d.found===false){clearSource();clearPending();}}
   catch(e){status(e.message+' Original request outcome remains unknown.','error');}
   finally{busy=false;$('dd657Check').disabled=!pendingKey;}
 });
