@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   read-exact-development-proof:
-    if: github.head_ref == 'release/build769-accessible-workshop' || github.head_ref == 'release/consolidated-b-intelligent-workshop'
+    if: github.head_ref == 'release/build769-accessible-workshop' || github.head_ref == 'release/consolidated-b-intelligent-workshop' || github.head_ref == 'release/consolidated-c-customer-experience'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -20,14 +20,14 @@ jobs:
           import json,sys
           sys.path.insert(0,'scripts')
           from main_promotion_gate import workflow_green,REQUIRED_PROOFS,Stop
-          sha='f22eda669cb9a091049cb01261d97cd1b27f35c7'
+          sha='c47e29c758af8813719c575e342530d76609693e'
           evidence={}
           for name,workflow in REQUIRED_PROOFS.items():
               try: evidence[name]=workflow_green(sha,workflow)
               except Stop as exc: evidence[name]={'status':'HOLD','reason':str(exc)}
           print(json.dumps({'dev_sha':sha,'proofs':evidence},indent=2))
           import os,urllib.request,urllib.parse
-          main_sha='0923386b65722b875e94efdc6e10d0c843d92c78'
+          main_sha='c12c9b7b2bd41096a5807b2e1d6b565597cb72f7'
           repo=os.environ['GITHUB_REPOSITORY']
           url=f'https://api.github.com/repos/{repo}/actions/workflows/production-pages-deploy-current.yml/runs?'+urllib.parse.urlencode({'head_sha':main_sha,'event':'push','branch':'main','per_page':100})
           request=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json'})

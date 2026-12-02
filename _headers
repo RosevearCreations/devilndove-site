@@ -31,3 +31,7 @@
 /api/social/meta/data-deletion
   Cache-Control: no-store, no-cache, must-revalidate
   Referrer-Policy: no-referrer
+
+/custom-request/order/*
+  Cache-Control: no-store, no-cache, must-revalidate
+  Referrer-Policy: no-referrer

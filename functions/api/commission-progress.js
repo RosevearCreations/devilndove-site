@@ -10,10 +10,12 @@ export async function onRequestGet({request,env}){
     JOIN orders o ON o.order_id=l.order_id WHERE l.order_status_token=? AND
     COALESCE(l.link_status,'active') NOT IN ('void','expired') AND l.expired_at IS NULL AND l.voided_at IS NULL LIMIT 1`).bind(token).first();
   if(!link)return reply({ok:false,error:'This order status link is not active.'},404);
-  const event=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
+  const result=await db.prepare(`SELECT progress_stage,public_progress_message,created_at
    FROM custom_request_commission_events WHERE custom_request_id=? AND event_kind='progress_approval'
-   AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 1`).bind(link.custom_request_id).first();
-  return reply({ok:true,progress:event?{stage:event.progress_stage,message:event.public_progress_message,approved_at:event.created_at}:null,
+   AND customer_visible=1 ORDER BY custom_request_commission_event_id DESC LIMIT 20`).bind(link.custom_request_id).all();
+  const history=result.results.map(e=>({stage:e.progress_stage,message:e.public_progress_message,approved_at:e.created_at}));
+  const event=history[0];
+  return reply({ok:true,progress:event||null,history,history_limit:20,
     progress_available:!!event,note:event?'This update was explicitly reviewed by the workshop.':'No customer-visible commission update has been approved yet.',
     only_approved_public_text:true,privileged_status_link_required:true});
  }catch(e){console.error('COMMISSION_PUBLIC_READ_FAILED',e?.name||'Error');return reply({ok:false,error:'Commission progress is temporarily unavailable.'},503);}

@@ -21,9 +21,9 @@ const CORE_ASSETS = [
   '/socials/',
   '/workshop-journal/'
 ];
-const NO_CACHE_PATH_PREFIXES = ['/admin/', '/members/', '/login/', '/register/', '/account-help/', '/api/'];
-const AUTH_CRITICAL_ASSETS = new Set(['/public/js/auth.js','/public/js/login.js','/public/js/site-auth-ui.js','/public/js/account-help.js','/auth.js']);
-function shouldBypassCache(url){return url.pathname.startsWith('/media/')||url.pathname.startsWith('/public/js/admin-')||url.pathname.startsWith('/public/js/core/dd-application-module-')||AUTH_CRITICAL_ASSETS.has(url.pathname)||NO_CACHE_PATH_PREFIXES.some((prefix)=>url.pathname.startsWith(prefix));}
+const NO_CACHE_PATH_PREFIXES = ['/admin/', '/members/', '/login/', '/register/', '/account-help/', '/api/', '/custom-request/order/'];
+const AUTH_CRITICAL_ASSETS = new Set(['/public/js/auth.js','/public/js/login.js','/public/js/site-auth-ui.js','/public/js/account-help.js','/public/js/custom-request-order-status.js','/custom-request-order-status.js','/auth.js']);
+function shouldBypassCache(url){return url.pathname==='/custom-request/order'||url.pathname.startsWith('/media/')||url.pathname.startsWith('/public/js/admin-')||url.pathname.startsWith('/public/js/core/dd-application-module-')||AUTH_CRITICAL_ASSETS.has(url.pathname)||NO_CACHE_PATH_PREFIXES.some((prefix)=>url.pathname.startsWith(prefix));}
 function adminReferrer(request){try{const u=new URL(request.referrer);return u.origin===self.location.origin&&/^\/admin(?:\/|$)/.test(u.pathname);}catch{return false;}}
 function cacheable(response){return response?.ok&&!/(?:no-store|no-cache|private)/i.test(response.headers.get('Cache-Control')||'');}
 async function purgePrivateCache(){const cache=await caches.open(CACHE_NAME);for(const request of await cache.keys()){if(shouldBypassCache(new URL(request.url)))await cache.delete(request);}}
