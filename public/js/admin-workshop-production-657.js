@@ -4,6 +4,43 @@
 const API='/api/admin/workshop-production-657',$=id=>document.getElementById(id);
 if(!$('dd657Form'))return;
 let source=null,version=null,pendingKey=null,pendingProjectId=null,busy=false,uncertain=false;
+let loadedProjects=[],planEpoch=0;
+const planningRoot=$('dd774Plan'),planningStatus=$('dd774Status'),planningButton=$('dd774Load'),search=$('dd774Search');
+function resetPlan(){planEpoch++;planningRoot.replaceChildren();planningButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select an original project, then request its plan.';}
+function filterProjects(){
+ const select=$('dd657Project'),old=select.value,q=search.value.trim().toLowerCase();
+ const matches=loadedProjects.filter(p=>[p.project_title,p.project_key,p.project_status,p.project_type].some(v=>String(v||'').toLowerCase().includes(q)));
+ select.replaceChildren();add(select,'option','Choose a real Creative Project').value='';
+ for(const p of matches)add(select,'option',p.project_title+' • '+p.project_status+' • '+p.project_type).value=String(p.creative_work_project_id);
+ if(matches.some(p=>String(p.creative_work_project_id)===old))select.value=old;
+ else if(old)select.dispatchEvent(new Event('change'));
+ $('dd774Matches').textContent=matches.length+' of '+loadedProjects.length+' loaded projects (up to 80 recent source records).';
+ $('dd657LoadSource').disabled=!select.value;planningButton.disabled=!select.value;
+}
+function renderPlan(p){
+ planningRoot.replaceChildren();
+ add(planningRoot,'p',p.project.project_title+' — '+p.project.project_status+' | Snapshot '+new Date(p.observed_at).toLocaleString());
+ if(p.truncated)add(planningRoot,'p','Bounded results: some rows omitted. Open the original workspace for the full record.');
+ const actions=add(planningRoot,'div','');actions.className='actions';
+ for(const [href,label] of [['/admin/creative-process/?project_id=','Edit original work plan'],['/admin/project-resource-calendar/?project_id=','Book tools / set deadlines'],['/admin/project-material-planner/?project_id=','Review or reserve materials'],['/admin/workshop-knowledge/?project_id=','Inspect or approve recipe evidence']]){
+  const a=add(actions,'a',label);a.href=href+encodeURIComponent(p.project.creative_work_project_id);
+ }
+ const group=(heading,items,describe,empty)=>{add(planningRoot,'h4',heading);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
+ group('Ordered operations',p.operations,o=>o.operation_order+'. '+(o.operation_title||o.process_name||'Untitled')+' — '+o.plan_status+' · '+(o.planned_duration_minutes==null?'Duration unknown':o.planned_duration_minutes+' planned min'),'No active operation plan recorded.');
+ group('Planned materials, tools and fixtures',p.resources,r=>'Operation #'+r.creative_project_operation_id+': '+(r.item_name||'Missing inventory identity')+' — '+r.resource_role+' · '+(r.planned_quantity==null?'Quantity unknown':r.planned_quantity+' '+(r.planned_unit||'unit unspecified'))+(Number(r.is_active)!==1?' · inactive or unknown':''),'No resource requirements recorded.');
+ group('Recorded bookings and deadlines — next 30 days',p.calendar,e=>new Date(e.starts_at_utc).toLocaleString()+' – '+new Date(e.ends_at_utc).toLocaleString()+' · '+e.title+' · '+(e.resource_name||'Project-wide')+(e.override_conflict?' · conflict override recorded':''),'No active entries in the returned window; availability is not proven.');
+ group('Approved recipe evidence',p.recipes,r=>r.title+' · version '+r.version_number+' · '+r.relationship.replace(/_/g,' ')+' · '+r.generalization_status.replace(/_/g,' '),'No approved matching recipe recorded.');
+ add(planningRoot,'p','Planning evidence only. Related recipes are not automatically applicable or safe; physical availability and production completion are not certified.');
+}
+planningButton.addEventListener('click',async()=>{
+ const id=$('dd657Project').value;if(!id)return;
+ const epoch=++planEpoch;planningButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading original operation, calendar and recipe sources…';
+ try{const p=await call(API+'?view=planning&project_id='+encodeURIComponent(id));if(epoch!==planEpoch||$('dd657Project').value!==id)return;renderPlan(p);planningStatus.textContent='Canonical planning snapshot loaded.';}
+ catch(e){if(epoch===planEpoch)planningStatus.textContent=e.message+' No stale plan retained.';}
+ finally{if(epoch===planEpoch)planningButton.disabled=false;}
+});
+search.addEventListener('input',filterProjects);
+
 const status=(t,k='')=>{const el=$('dd657Status');el.textContent=t;el.className=k;};
 const add=(parent,tag,s)=>{const el=document.createElement(tag);el.textContent=s;parent.appendChild(el);return el;};
 const clearPending=()=>{pendingKey=null;pendingProjectId=null;uncertain=false;$('dd657Check').disabled=true;};
@@ -39,7 +76,7 @@ function showSource(data){clearSource();source=data;version=data.version;
   $('dd657Save').disabled=false;
 }
 $('dd657LoadProjects').addEventListener('click',async()=>{
-  if(busy)return;busy=true;$('dd657LoadProjects').disabled=true;clearSource();status('Reading live source project identities…');
+  if(busy)return;busy=true;$('dd657LoadProjects').disabled=true;clearSource();resetPlan();loadedProjects=[];search.value='';status('Reading live source project identities…');
   try{const d=await call(API),select=$('dd657Project'),selected=select.value;select.replaceChildren();
     add(select,'option','Choose a real Creative Project').value='';
     const total=$('dd670Total'),active=$('dd670Active');if(total)total.textContent=String((d.projects||[]).length);
@@ -47,14 +84,14 @@ $('dd657LoadProjects').addEventListener('click',async()=>{
     for(const p of d.projects||[]){const o=add(select,'option',p.project_title+' • '+p.project_key+
       ' • '+p.project_status+' • '+p.project_type);o.value=String(p.creative_work_project_id);}
     if((d.projects||[]).some(x=>String(x.creative_work_project_id)===selected))select.value=selected;
-    $('dd657LoadSource').disabled=!select.value;
+    loadedProjects=d.projects||[];filterProjects();resetPlan();
     status(pendingKey?'Project list loaded, but the original uncertain receipt still needs a deliberate check.':
       'Original source project list loaded. Select one and inspect its current details.',pendingKey?'hold':'success');}
-  catch(e){$('dd657Project').replaceChildren();$('dd657LoadSource').disabled=true;
+  catch(e){$('dd657Project').replaceChildren();$('dd657LoadSource').disabled=true;resetPlan();$('dd774Matches').textContent='Project list unavailable.';
     status(e.message+' Source identity remains HOLD.','error');}
   finally{busy=false;$('dd657LoadProjects').disabled=false;}
 });
-$('dd657Project').addEventListener('change',()=>{clearSource();
+$('dd657Project').addEventListener('change',()=>{clearSource();resetPlan();
   $('dd657LoadSource').disabled=!$('dd657Project').value;
   if(pendingKey){uncertain=true;status('Original request state uncertain. Check it before changing project or submitting.','hold');}
 });
