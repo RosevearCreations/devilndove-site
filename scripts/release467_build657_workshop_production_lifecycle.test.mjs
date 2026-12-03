@@ -237,3 +237,37 @@ test('774 actual source plan SQL: project isolation, active bookings, approved r
  assert.equal((await get('?view=planning&project_id=17')).status,503);
  }finally{sqlite.close();}
 });
+
+
+test('776 actual source evidence SQL excludes cross-project and void run links, preserves reversals, denies unauthorized reads and fails closed',async()=>{
+ const sqlite=new DatabaseSync(':memory:');
+ try{
+ sqlite.exec(`CREATE TABLE creative_work_projects(creative_work_project_id INTEGER PRIMARY KEY,project_title,project_status);
+ CREATE TABLE creative_project_production_runs(creative_project_production_run_id INTEGER PRIMARY KEY,creative_work_project_id,run_identifier,run_status,planned_quantity,actual_quantity,accepted_quantity,rework_quantity,scrap_quantity,quantity_unit,reviewed_at);
+ CREATE TABLE site_item_inventory(site_item_inventory_id INTEGER PRIMARY KEY,stock_unit_label,item_name);
+ CREATE TABLE creative_project_inventory_posts(creative_project_inventory_post_id INTEGER PRIMARY KEY,creative_work_project_id,site_item_inventory_id,posting_status,stock_quantity_consumed,created_at);
+ CREATE TABLE creative_project_production_run_material_evidence(creative_project_production_run_id,creative_project_inventory_post_id);
+ CREATE TABLE creative_project_production_run_qa_checks(creative_project_production_run_qa_check_id INTEGER PRIMARY KEY,creative_project_production_run_id,checkpoint_label,qa_status,checked_at);
+ CREATE TABLE creative_project_production_run_handoffs(creative_project_production_run_handoff_id INTEGER PRIMARY KEY,creative_project_production_run_id,handoff_kind,recorded_at);
+ INSERT INTO creative_work_projects VALUES(17,'Silver casting','in_progress'),(18,'Other project','active'),(19,'Archived','archived');
+ INSERT INTO creative_project_production_runs VALUES(1,17,'Run A','reviewed',4,4,2,1,1,'piece','2026-12-02'),(2,17,'Voided','void',2,2,2,0,0,'piece','2026-12-02'),(3,18,'Other run','reviewed',3,3,3,0,0,'piece','2026-12-02');
+ INSERT INTO site_item_inventory VALUES(1,'g','Silver');
+ INSERT INTO creative_project_inventory_posts VALUES(1,17,1,'posted',5,'2026-12-02'),(2,17,1,'reversed',2,'2026-12-02'),(3,18,1,'posted',99,'2026-12-02');
+ INSERT INTO creative_project_production_run_material_evidence VALUES(1,1),(2,1),(3,1),(3,3);
+ INSERT INTO creative_project_production_run_qa_checks VALUES(1,1,'Inspect cast','rework','2026-12-02'),(2,2,'Void check','pass','2026-12-02'),(3,3,'Foreign check','pass','2026-12-02');
+ INSERT INTO creative_project_production_run_handoffs VALUES(1,1,'pending','2026-12-02'),(2,2,'inventory','2026-12-02'),(3,3,'order','2026-12-02');`);
+ let reads=0;const adapter={prepare(sql){assert.match(sql.trim(),/^SELECT/);reads++;return{bind(...args){return{first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)})};}};}};
+ const get=(query,options={})=>onRequestGet(ctx(adapter,{query,...options}));
+ assert.equal((await get('?view=evidence&project_id=17',{role:'customer'})).status,401);assert.equal(reads,0);
+ assert.equal((await get('?view=evidence&project_id=19')).status,404);
+ const result=await get('?view=evidence&project_id=17');assert.equal(result.status,200);assert.equal(result.headers.get('Cache-Control'),'private,no-store');
+ const data=await result.json();assert.equal(data.evidence_build,776);assert.equal(data.runs.length,2);assert.equal(data.runs[0].run_status,'void');
+ assert.equal(data.postings.length,2);assert.equal(data.postings[0].posting_status,'reversed');assert.equal(data.postings[1].reviewed_run_links,1);
+ assert.deepEqual(data.qa_checks.map(q=>q.qa_status),['rework']);assert.deepEqual(data.handoffs.map(h=>h.handoff_kind),['pending']);
+ assert.equal(data.physical_completion_verified,false);assert.equal(data.lot_genealogy_verified,false);assert.equal(data.customer_publication_authorized,false);
+ for(let i=4;i<90;i++)sqlite.prepare('INSERT INTO creative_project_inventory_posts VALUES(?,?,?,?,?,?)').run(i,17,1,'posted',1,'2026-12-02');
+ const bounded=await (await get('?view=evidence&project_id=17')).json();assert.equal(bounded.postings.length,80);assert.equal(bounded.truncated,true);
+ sqlite.exec('DROP TABLE creative_project_production_run_qa_checks');
+ assert.equal((await get('?view=evidence&project_id=17')).status,503);
+ }finally{sqlite.close();}
+});
