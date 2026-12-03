@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20310000,
+    "max_runtime_source_bytes": 20316000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,40 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "776",
+      "date": "2026-12-02",
+      "scope": "Private read-only actual project production evidence panel; existing canonical run, posting, QA and handoff records. No new runtime files or schema.",
+      "measured_source_gate_run": 46967897785,
+      "measured_baseline_sha": "9e84f6973a9fba4487322b6218de3347b5847af3",
+      "measured_runtime_source_bytes": 20309852,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 3220
+        },
+        {
+          "path": "admin/workshop-production/index.html",
+          "delta": 102
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 2672
+        }
+      ],
+      "measured_additional_bytes": 5994,
+      "estimated_combined_runtime_source_bytes": 20315846,
+      "previous_limit_bytes": 20310000,
+      "new_limit_bytes": 20316000,
+      "delta_bytes": 6000,
+      "projected_headroom_bytes": 154,
+      "runtime_file_limit_unchanged": 1890,
+      "per_file_limits_unchanged": true,
+      "inline_data_uri_limit_unchanged": true,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured existing-file growth, bounded explicit reads only; no automatic completion or inventory mutation. Source budget is not browser responsiveness proof."
+    },
     {
       "build": "775",
       "date": "2026-12-02",
