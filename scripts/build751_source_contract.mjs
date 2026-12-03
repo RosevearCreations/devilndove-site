@@ -67,7 +67,7 @@ const evidenceBudget=budget.budget_reviews.find(x=>x.build==='776');
 assert.equal(evidenceBudget?.previous_limit_bytes,creationBudget.new_limit_bytes);
 assert.equal(evidenceBudget?.measured_source_gate_run,46967897785);
 assert.equal(evidenceBudget?.measured_runtime_source_bytes,20309852);
-assert.equal(evidenceBudget?.measured_additional_bytes,5994);
+assert.equal(evidenceBudget?.measured_additional_bytes,5985);
 assert.equal(evidenceBudget?.new_limit_bytes,20316000);
 assert.equal(evidenceBudget?.runtime_file_limit_unchanged,1890);
 assert.equal(evidenceBudget?.independent_ci_measurement_required,true);
