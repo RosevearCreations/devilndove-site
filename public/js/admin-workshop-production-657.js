@@ -5,7 +5,7 @@ if(!$('dd657Form'))return;
 let source=null,version=null,pendingKey=null,pendingProjectId=null,busy=false,uncertain=false;
 let loadedProjects=[],planEpoch=0,sourceEpoch=0,planBusy=false;
 const planningRoot=$('dd774Plan'),planningStatus=$('dd774Status'),planningButton=$('dd774Load'),search=$('dd774Search'),evidenceButton=$('dd776Load');
-function resetPlan(){planEpoch++;planBusy=false;planningRoot.replaceChildren();planningButton.disabled=evidenceButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select an original project, then request its plan.';}
+function resetPlan(){planEpoch++;planBusy=false;planningRoot.replaceChildren();planningButton.disabled=evidenceButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select a project, then inspect its plan.';}
 function filterProjects(){
  const select=$('dd657Project'),old=select.value,q=search.value.trim().toLowerCase();
  const matches=loadedProjects.filter(p=>[p.project_title,p.project_key,p.project_status,p.project_type].some(v=>String(v||'').toLowerCase().includes(q)));
@@ -19,43 +19,46 @@ function filterProjects(){
 function renderPlan(p){
  planningRoot.replaceChildren();
  add(planningRoot,'p',p.project.project_title+' — '+p.project.project_status+' | Snapshot '+new Date(p.observed_at).toLocaleString());
- if(p.truncated)add(planningRoot,'p','Bounded results: some rows omitted. Open the original workspace for the full record.');
+ if(p.truncated)add(planningRoot,'p','Partial results; inspect original records.');
  const actions=add(planningRoot,'div','');actions.className='actions';
  for(const [href,label] of [['/admin/creative-process/?project_id=','Edit original work plan'],['/admin/project-resource-calendar/?project_id=','Book tools / set deadlines'],['/admin/project-material-planner/?project_id=','Review or reserve materials'],['/admin/workshop-knowledge/?project_id=','Inspect or approve recipe evidence']]){
   const a=add(actions,'a',label);a.href=href+encodeURIComponent(p.project.creative_work_project_id);
  }
  const group=(heading,items,describe,empty)=>{add(planningRoot,'h4',heading);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
- group('Ordered operations',p.operations,o=>o.operation_order+'. '+(o.operation_title||o.process_name||'Untitled')+' — '+o.plan_status+' · '+(o.planned_duration_minutes==null?'Duration unknown':o.planned_duration_minutes+' planned min'),'No active operation plan recorded.');
- group('Planned materials, tools and fixtures',p.resources,r=>'Operation #'+r.creative_project_operation_id+': '+(r.item_name||'Missing inventory identity')+' — '+r.resource_role+' · '+(r.planned_quantity==null?'Quantity unknown':r.planned_quantity+' '+(r.planned_unit||'unit unspecified'))+(Number(r.is_active)!==1?' · inactive or unknown':''),'No resource requirements recorded.');
- group('Recorded bookings and deadlines — next 30 days',p.calendar,e=>new Date(e.starts_at_utc).toLocaleString()+' – '+new Date(e.ends_at_utc).toLocaleString()+' · '+e.title+' · '+(e.resource_name||'Project-wide')+(e.override_conflict?' · conflict override recorded':''),'No active entries in the returned window; availability is not proven.');
- group('Approved recipe evidence',p.recipes,r=>r.title+' · version '+r.version_number+' · '+r.relationship.replace(/_/g,' ')+' · '+r.generalization_status.replace(/_/g,' '),'No approved matching recipe recorded.');
+ group('Ordered operations',p.operations,o=>o.operation_order+'. '+(o.operation_title||o.process_name||'Untitled')+' — '+o.plan_status+' · '+(o.planned_duration_minutes==null?'Duration unknown':o.planned_duration_minutes+' planned min'),'No active plan.');
+ group('Planned materials, tools and fixtures',p.resources,r=>'Operation #'+r.creative_project_operation_id+': '+(r.item_name||'Missing inventory identity')+' — '+r.resource_role+' · '+(r.planned_quantity==null?'Quantity unknown':r.planned_quantity+' '+(r.planned_unit||'unit unspecified'))+(Number(r.is_active)!==1?' · inactive or unknown':''),'No recorded requirements.');
+ group('Recorded bookings and deadlines — next 30 days',p.calendar,e=>new Date(e.starts_at_utc).toLocaleString()+' – '+new Date(e.ends_at_utc).toLocaleString()+' · '+e.title+' · '+(e.resource_name||'Project-wide')+(e.override_conflict?' · conflict override recorded':''),'No returned bookings; availability unknown.');
+ group('Approved recipe evidence',p.recipes,r=>r.title+' · version '+r.version_number+' · '+r.relationship.replace(/_/g,' ')+' · '+r.generalization_status.replace(/_/g,' '),'No approved matching recipe.');
  add(planningRoot,'p','Planning only. Related recipes may not apply or be safe. Availability and completion are not certified.');
 }
 planningButton.addEventListener('click',async()=>{
  const id=$('dd657Project').value;if(!id)return;
  const epoch=++planEpoch;planBusy=planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading plan, calendar and recipes…';
  try{const p=await call(API+'?view=planning&project_id='+encodeURIComponent(id));if(epoch!==planEpoch||$('dd657Project').value!==id)return;renderPlan(p);planningStatus.textContent='Canonical planning snapshot loaded.';}
- catch(e){if(epoch===planEpoch)planningStatus.textContent=e.message+' No stale plan retained.';}
+ catch(e){if(epoch===planEpoch)planningStatus.textContent=e.message+' No stale plan.';}
  finally{if(epoch===planEpoch)planBusy=planningButton.disabled=evidenceButton.disabled=false;}
 });
 
 evidenceButton.addEventListener('click',async()=>{
  const id=$('dd657Project').value;if(!id)return;
- const epoch=++planEpoch;planBusy=planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading recorded production and material evidence…';
+ const epoch=++planEpoch;planBusy=planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading production and material evidence…';
  try{
   const p=await call(API+'?view=evidence&project_id='+encodeURIComponent(id));
   if(epoch!==planEpoch||$('dd657Project').value!==id)return;
+  if(String(p.project?.creative_work_project_id)!==id)throw Error('Evidence project mismatch.');
   add(planningRoot,'h4','Actual recorded evidence — '+p.project.project_title);
-  add(planningRoot,'p','Snapshot '+new Date(p.observed_at).toLocaleString()+(p.truncated?' · Bounded results; inspect the original records for omitted rows.':''));
+  add(planningRoot,'p','Snapshot '+new Date(p.observed_at).toLocaleString()+(p.truncated?' · Partial results; inspect original records.':''));
   const group=(title,items,describe,empty)=>{add(planningRoot,'h4',title);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
-  group('Production runs (including void history)',p.runs,r=>r.run_identifier+' (#'+r.creative_project_production_run_id+') · '+r.run_status+' · actual '+r.actual_quantity+' '+r.quantity_unit+' · accepted '+r.accepted_quantity+' · rework '+r.rework_quantity+' · scrap '+r.scrap_quantity,'No recorded production runs.');
-  group('Inventory material postings',p.postings,r=>(r.item_name||'Missing inventory identity')+' · '+r.stock_quantity_consumed+' '+(r.stock_unit_label||'unit unknown')+' · '+r.posting_status+' · '+r.reviewed_run_links+' reviewed run link(s)'+(r.posting_status==='reversed'?' · excluded from actual consumption claims':''),'No recorded material postings.');
-  group('Reviewed-run QA checks',p.qa_checks,r=>'Run #'+r.creative_project_production_run_id+' · '+r.checkpoint_label+' · '+r.qa_status+' · '+r.checked_at,'No QA checks recorded for reviewed runs.');
-  group('Recorded handoff references',p.handoffs,r=>'Run #'+r.creative_project_production_run_id+' · '+r.handoff_kind+' · '+r.recorded_at,'No reviewed-run handoff reference recorded.');
+  const qty=v=>v??'unknown';
+  group('Production runs (including void history)',p.runs,r=>r.run_identifier+' (#'+r.creative_project_production_run_id+') · '+r.run_status+' · '+(r.quantity_unit||'unit unknown')+' · planned '+qty(r.planned_quantity)+' · actual '+qty(r.actual_quantity)+' · accepted '+qty(r.accepted_quantity)+' · rework '+qty(r.rework_quantity)+' · scrap '+qty(r.scrap_quantity)+(r.run_status==='reviewed'&&r.quantity_unit&&Number.isFinite(r.actual_quantity)&&Number.isFinite(r.planned_quantity)?' · actual minus plan '+(r.actual_quantity-r.planned_quantity):''),'No recorded runs.');
+  add(planningRoot,'p',p.runs.filter(r=>r.run_status==='reviewed').length+' reviewed / '+p.runs.length+' returned runs; '+p.qa_checks.filter(q=>q.qa_status!=='passed').length+' QA checks not marked passed (returned rows only).');
+  group('Inventory material postings',p.postings,r=>(r.item_name||'Missing inventory identity')+' · '+qty(r.stock_quantity_consumed)+' '+(r.stock_unit_label||'unit unknown')+' · '+r.posting_status+' · '+r.reviewed_run_links+' reviewed run link(s)'+(r.posting_status==='reversed'?' · excluded from actual consumption claims':''),'No material postings.');
+  group('Reviewed-run QA checks',p.qa_checks,r=>'Run #'+r.creative_project_production_run_id+' · '+r.checkpoint_label+' · '+r.qa_status+' · '+r.checked_at,'No reviewed-run QA recorded.');
+  group('Recorded handoff references',p.handoffs,r=>'Run #'+r.creative_project_production_run_id+' · '+r.handoff_kind+' · '+r.recorded_at,'No reviewed-run handoff recorded.');
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
   add(planningRoot,'p','Recorded facts only. No physical completion, lot genealogy, finance or publication certification.');
-  planningStatus.textContent='Original production evidence loaded.';
- }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' No stale evidence retained.';}}
+  planningStatus.textContent='Production evidence loaded.';
+ }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' Evidence cleared.';}}
  finally{if(epoch===planEpoch)planBusy=planningButton.disabled=evidenceButton.disabled=false;}
 });
 search.addEventListener('input',filterProjects);
@@ -76,8 +79,8 @@ function showSource(data){clearSource();source=data;version=data.version;
   $('dd657Source').textContent='Original '+p.project_key+' — '+p.project_title+
     ' | canonical status: '+p.project_status+' | purpose/type: '+p.project_type+
     ' | source privacy: '+p.privacy_status+' | '+(data.total_events??0)+
-    ' real active timeline events'+(data.event_list_truncated?' (only latest 40 selectable)':'')+
-    '. Owner progress is separate and does not update this status.';
+    ' real active timeline events'+(data.event_list_truncated?' (latest 40 selectable)':'')+
+    '. Owner progress does not change status.';
   const event=$('dd657Event');add(event,'option','None — only 0% / not reviewed').value='0';
   for(const e of ev){const opt=add(event,'option','#'+e.creative_work_event_id+' • '+e.event_type+
     ' • '+e.event_title+' • '+e.occurred_at);opt.value=String(e.creative_work_event_id);}
@@ -100,7 +103,7 @@ $('dd657LoadProjects').addEventListener('click',async()=>{
     const total=$('dd670Total'),active=$('dd670Active');if(total)total.textContent=String((d.projects||[]).length);
     if(active)active.textContent=String((d.projects||[]).filter(p=>/active|progress|making|open|started/i.test(String(p.project_status||''))).length);
     loadedProjects=d.projects||[];filterProjects();resetPlan();
-    status(pendingKey?'Project list loaded, but the original uncertain receipt still needs a deliberate check.':
+    status(pendingKey?'Project list loaded; check uncertain receipt.':
       'Select a project and inspect its source.',pendingKey?'hold':'success');}
   catch(e){$('dd657Project').replaceChildren();$('dd657LoadSource').disabled=true;resetPlan();$('dd774Matches').textContent='Project list unavailable.';
     status(e.message+' Source identity remains HOLD.','error');}
@@ -108,14 +111,14 @@ $('dd657LoadProjects').addEventListener('click',async()=>{
 });
 $('dd657Project').addEventListener('change',()=>{$('dd657Form').reset();clearSource();resetPlan();status('Project changed. Start a new review.');
   $('dd657LoadSource').disabled=!$('dd657Project').value;
-  if(pendingKey){uncertain=true;status('Original request uncertain. Check its receipt before submitting.','hold');}
+  if(pendingKey){uncertain=true;status('Check uncertain receipt before submitting.','hold');}
 });
 $('dd657LoadSource').addEventListener('click',async()=>{
   if(busy||!$('dd657Project').value)return;if(pendingKey){status('Check the uncertain receipt before another review.','hold');return;}const id=$('dd657Project').value;busy=true;$('dd657LoadSource').disabled=true;clearSource();const epoch=sourceEpoch;
-  status('Inspecting original project and private review history…');
+  status('Inspecting project and review history…');
   try{const data=await call(API+'?project_id='+encodeURIComponent(id));
     if(sourceEpoch!==epoch||$('dd657Project').value!==id)return;
-    showSource(data);status('Source loaded. Progress and QA are private owner attestations.','success');}
+    showSource(data);status('Source loaded; progress and QA are owner attestations.','success');}
   catch(e){if(sourceEpoch===epoch){clearSource();status(e.message+' No stale review can be saved.','error');}}
   finally{busy=false;$('dd657LoadSource').disabled=!$('dd657Project').value;}
 });
@@ -145,8 +148,8 @@ $('dd657Check').addEventListener('click',async()=>{
   if(!pendingKey||!pendingProjectId||busy)return;busy=true;$('dd657Check').disabled=true;
   try{const d=await call(API+'?project_id='+encodeURIComponent(pendingProjectId)+
     '&request_key='+encodeURIComponent(pendingKey));
-    status(d.found?'Original receipt '+d.receipt.receipt_id+' exists. Explicitly reload the live project before any further review.':
-      'No stored receipt was found in this project. Review current source before deciding whether to submit again.','hold');
+    status(d.found?'Original receipt '+d.receipt.receipt_id+' exists. Reload project before another review.':
+      'No receipt found. Review source before resubmitting.','hold');
     if(d.found===true||d.found===false){clearSource();clearPending();}}
   catch(e){status(e.message+' Original outcome unknown.','error');}
   finally{busy=false;$('dd657Check').disabled=!pendingKey;}

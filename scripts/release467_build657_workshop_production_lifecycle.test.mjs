@@ -312,6 +312,10 @@ test('778 actual workshop client isolates review drafts, confirmations and late 
  get('dd657Note').value='Private observation from A';get('dd657Personal').checked=get('dd657Confirm').checked=true;
  change('18');assert.equal(get('dd657Note').value,'');assert.equal(get('dd657Confirm').checked,false);assert.equal(get('dd657Personal').checked,false);assert.equal(get('dd657Save').disabled,true);
  const next=click('dd657LoadSource');answer({project:projects[1],version:1,source_revision:'v2'});await next;
+ const evidence=click('dd776Load');answer({project:projects[1],observed_at:'2026-12-03T14:00:00Z',truncated:true,runs:[{run_identifier:'reviewed run',creative_project_production_run_id:1,run_status:'reviewed',quantity_unit:'pieces',planned_quantity:10,actual_quantity:8,accepted_quantity:7,rework_quantity:null,scrap_quantity:1},{run_identifier:'void run',creative_project_production_run_id:2,run_status:'void',quantity_unit:'pieces',planned_quantity:2,actual_quantity:9}],postings:[],qa_checks:[{qa_status:'rework'}],handoffs:[]});await evidence;
+ const collect=e=>[e.textContent,...e.children.flatMap(collect)];const rendered=collect(get('dd774Plan')).join(' ');
+ assert.match(rendered,/actual minus plan -2/);assert.doesNotMatch(rendered,/actual minus plan 7/);assert.match(rendered,/rework unknown/);assert.match(rendered,/1 reviewed \/ 2 returned runs/);assert.match(rendered,/1 QA checks not marked passed/);assert.match(rendered,/Partial results/);
+ const wrong=click('dd776Load');answer({project:projects[0]});await wrong;assert.match(get('dd774Status').textContent,/Evidence project mismatch/);assert.equal(get('dd774Plan').children.length,0);
  get('dd657Note').value='Original observation from B';get('dd657Observed').value='2026-12-03T09:00';get('dd657Personal').checked=get('dd657Confirm').checked=true;
  const save=get('dd657Form').handlers.submit({preventDefault(){}});
  assert.equal(get('dd657Project').disabled,true);assert.equal(get('dd774Search').disabled,true);assert.ok(fields.every(f=>f.disabled));
