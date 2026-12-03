@@ -70,6 +70,22 @@ async function productionPlan(db,id){
    calendar:data[2].slice(0,40),recipes:data[3].slice(0,20),truncated:data.some((x,i)=>x.length>limits[i]),
    planning_only:true,physical_availability_verified:false,automatic_recipe_application:false};
 }
+// Build 776: read-only actual production evidence; no inferred completion or stock mutation.
+async function productionEvidence(db,id){
+ const project=await db.prepare("SELECT creative_work_project_id,project_title,project_status FROM creative_work_projects WHERE creative_work_project_id=? AND COALESCE(project_status,'')<>'archived' LIMIT 1").bind(id).first();
+ if(!project)return null;
+ const results=await Promise.all([
+  db.prepare(`SELECT creative_project_production_run_id,run_identifier,run_status,planned_quantity,actual_quantity,accepted_quantity,rework_quantity,scrap_quantity,quantity_unit,reviewed_at FROM creative_project_production_runs WHERE creative_work_project_id=? ORDER BY creative_project_production_run_id DESC LIMIT 41`).bind(id).all(),
+  db.prepare(`SELECT p.creative_project_inventory_post_id,p.posting_status,p.stock_quantity_consumed,i.stock_unit_label,i.item_name,p.created_at,
+   (SELECT COUNT(*) FROM creative_project_production_run_material_evidence m JOIN creative_project_production_runs r ON r.creative_project_production_run_id=m.creative_project_production_run_id WHERE m.creative_project_inventory_post_id=p.creative_project_inventory_post_id AND r.creative_work_project_id=p.creative_work_project_id AND r.run_status='reviewed') AS reviewed_run_links
+   FROM creative_project_inventory_posts p LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id WHERE p.creative_work_project_id=? ORDER BY p.creative_project_inventory_post_id DESC LIMIT 81`).bind(id).all(),
+  db.prepare(`SELECT q.creative_project_production_run_id,q.checkpoint_label,q.qa_status,q.checked_at FROM creative_project_production_run_qa_checks q JOIN creative_project_production_runs r ON r.creative_project_production_run_id=q.creative_project_production_run_id WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY q.creative_project_production_run_qa_check_id DESC LIMIT 81`).bind(id).all(),
+  db.prepare(`SELECT h.creative_project_production_run_id,h.handoff_kind,h.recorded_at FROM creative_project_production_run_handoffs h JOIN creative_project_production_runs r ON r.creative_project_production_run_id=h.creative_project_production_run_id WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY h.creative_project_production_run_handoff_id DESC LIMIT 41`).bind(id).all()
+ ]);
+ if(results.some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete evidence source');
+ const data=results.map(rows),limits=[40,80,80,40];
+ return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),truncated:data.some((x,i)=>x.length>limits[i]),physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
+}
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}
 function clientView(source,doc){return {ok:true,...source,version:doc.version,
@@ -84,7 +100,11 @@ export async function onRequestGet(ctx){
  const receiptKey=params.get('request_key');
  if(params.has('view')){
    const id=projectId(requested);
-   if(params.get('view')!=='planning'||!id||receiptKey!==null)return respond({ok:false,error:'Choose an exact project planning view.'},400);
+   if(!['planning','evidence'].includes(params.get('view'))||!id||receiptKey!==null)return respond({ok:false,error:'Choose an exact project planning view.'},400);
+   if(params.get('view')==='evidence'){
+     try{const evidence=await productionEvidence(access.db,id);return evidence?respond({ok:true,evidence_build:776,...evidence}):respond({ok:false,error:'Project not found or archived.'},404);}
+     catch{return respond({ok:false,error:'Canonical production evidence unavailable. No cached result returned.'},503);}
+   }
    try{const plan=await productionPlan(access.db,id);return plan?respond({ok:true,planning_build:774,...plan}):respond({ok:false,error:'Project not found or archived.'},404);}
    catch{return respond({ok:false,error:'Canonical planning source unavailable. No cached availability or recipe approval returned.'},503);}
  }
