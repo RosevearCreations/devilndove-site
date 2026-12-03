@@ -56,6 +56,7 @@ evidenceButton.addEventListener('click',async()=>{
   group('Reviewed-run QA checks',p.qa_checks,r=>'Run #'+r.creative_project_production_run_id+' · '+r.checkpoint_label+' · '+r.qa_status+' · '+r.checked_at,'No reviewed-run QA recorded.');
   group('Recorded handoff references',p.handoffs,r=>'Run #'+r.creative_project_production_run_id+' · '+r.handoff_kind+' · '+r.recorded_at,'No reviewed-run handoff recorded.');
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
+  add(planningRoot,'p','');add(planningRoot,'a','Open project costing & pricing').href='/admin/project-costs/?project_id='+encodeURIComponent(id);
   add(planningRoot,'p','Recorded facts only. No physical completion, lot genealogy, finance or publication certification.');
   planningStatus.textContent='Production evidence loaded.';
  }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' Evidence cleared.';}}

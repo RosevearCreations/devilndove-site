@@ -22,26 +22,28 @@ async function detail(db,projectId){
  const [history,planned,actual,time,production,quality,finance]=await Promise.all([
   db.prepare(`SELECT * FROM maker_project_cost_reviews WHERE creative_work_project_id=? ORDER BY maker_project_cost_review_id DESC LIMIT 31`).bind(projectId).all(),
   db.prepare(`SELECT COUNT(*) line_count,
-   SUM(CASE WHEN i.unit_cost_cents>0 THEN 1 ELSE 0 END) valued_lines,
-   SUM(CASE WHEN i.unit_cost_cents>0 THEN ROUND(l.planned_usage_quantity/iif(l.usage_units_per_stock_unit_snapshot>0,l.usage_units_per_stock_unit_snapshot,1)*i.unit_cost_cents) ELSE 0 END) estimated_cents
-   FROM maker_project_bom_lines l JOIN site_item_inventory i ON i.site_item_inventory_id=l.site_item_inventory_id
+   SUM(CASE WHEN i.unit_cost_cents>0 AND l.usage_units_per_stock_unit_snapshot>0 THEN 1 ELSE 0 END) valued_lines,
+   SUM(CASE WHEN i.unit_cost_cents>0 AND l.usage_units_per_stock_unit_snapshot>0 THEN ROUND(l.planned_usage_quantity/l.usage_units_per_stock_unit_snapshot*i.unit_cost_cents) END) estimated_cents
+   FROM maker_project_bom_lines l LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=l.site_item_inventory_id
    WHERE l.creative_work_project_id=? AND l.line_status='planned'`).bind(projectId).first(),
   db.prepare(`SELECT COUNT(*) post_count,
-   SUM(CASE WHEN i.unit_cost_cents>0 THEN 1 ELSE 0 END) valued_posts,
-   SUM(CASE WHEN i.unit_cost_cents>0 THEN ROUND(p.stock_quantity_consumed*i.unit_cost_cents) ELSE 0 END) actual_cents,
+   SUM(CASE WHEN i.unit_cost_cents>0 AND p.stock_quantity_consumed>=0 THEN 1 ELSE 0 END) valued_posts,
+   SUM(CASE WHEN i.unit_cost_cents>0 AND p.stock_quantity_consumed>=0 THEN ROUND(p.stock_quantity_consumed*i.unit_cost_cents) END) actual_cents,
    SUM(CASE WHEN l.scrap_usage_quantity>0 AND i.unit_cost_cents>0 AND b.usage_units_per_stock_unit_snapshot>0 THEN
     ROUND(l.scrap_usage_quantity/b.usage_units_per_stock_unit_snapshot*i.unit_cost_cents) ELSE 0 END) scrap_cents
-   FROM creative_project_inventory_posts p JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id
+   FROM creative_project_inventory_posts p LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id
    LEFT JOIN maker_project_bom_actual_links l ON l.creative_project_inventory_post_id=p.creative_project_inventory_post_id
-   LEFT JOIN maker_project_bom_lines b ON b.maker_project_bom_line_id=l.maker_project_bom_line_id
+   LEFT JOIN maker_project_bom_lines b ON b.maker_project_bom_line_id=l.maker_project_bom_line_id AND b.creative_work_project_id=p.creative_work_project_id AND b.site_item_inventory_id=p.site_item_inventory_id
    WHERE p.creative_work_project_id=? AND COALESCE(p.posting_status,'posted')<>'reversed'
    AND NOT EXISTS(SELECT 1 FROM creative_project_inventory_reversals r WHERE r.creative_project_inventory_post_id=p.creative_project_inventory_post_id)`).bind(projectId).first(),
-  db.prepare(`SELECT COUNT(*) time_rows,SUM(minutes_worked) actual_minutes FROM creative_work_order_events
+  db.prepare(`SELECT COUNT(*) time_rows,COUNT(CASE WHEN minutes_worked>=0 THEN 1 END) valued_time_rows,SUM(CASE WHEN minutes_worked>=0 THEN minutes_worked END) actual_minutes FROM creative_work_order_events
    WHERE creative_work_project_id=? AND event_kind='time'`).bind(projectId).first(),
   db.prepare(`SELECT COUNT(*) evidence_rows,SUM(machine_minutes) machine_minutes,
    SUM(packaging_cost_cents) packaging_cents,SUM(consumables_cost_cents) consumables_cents,
    SUM(rework_cost_cents) rework_cents,SUM(finishing_cost_cents) finishing_cents,
-   SUM(outside_service_cost_cents) outside_service_cents,SUM(prototype_waste_cost_cents) prototype_waste_cents
+   SUM(outside_service_cost_cents) outside_service_cents,SUM(prototype_waste_cost_cents) prototype_waste_cents,
+   COUNT(machine_minutes) machine_minutes_count,COUNT(packaging_cost_cents) packaging_cents_count,COUNT(consumables_cost_cents) consumables_cents_count,
+   COUNT(rework_cost_cents) rework_cents_count,COUNT(finishing_cost_cents) finishing_cents_count,COUNT(outside_service_cost_cents) outside_service_cents_count
    FROM creative_project_production_cost_evidence WHERE creative_work_project_id=? AND evidence_status='active'`).bind(projectId).first(),
   db.prepare(`SELECT COUNT(*) attempts,SUM(CASE WHEN outcome IN ('reject','scrap','salvage','abandoned') THEN 1 ELSE 0 END) failed_attempts
    FROM maker_quality_attempts WHERE creative_work_project_id=?`).bind(projectId).first(),
