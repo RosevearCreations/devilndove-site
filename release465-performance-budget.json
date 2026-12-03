@@ -52,15 +52,15 @@
         },
         {
           "path": "public/js/admin-workshop-production-657.js",
-          "delta": 2672
+          "delta": 2663
         }
       ],
-      "measured_additional_bytes": 5994,
-      "estimated_combined_runtime_source_bytes": 20315846,
+      "measured_additional_bytes": 5985,
+      "estimated_combined_runtime_source_bytes": 20315837,
       "previous_limit_bytes": 20310000,
       "new_limit_bytes": 20316000,
       "delta_bytes": 6000,
-      "projected_headroom_bytes": 154,
+      "projected_headroom_bytes": 163,
       "runtime_file_limit_unchanged": 1890,
       "per_file_limits_unchanged": true,
       "inline_data_uri_limit_unchanged": true,
