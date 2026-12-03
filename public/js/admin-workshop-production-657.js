@@ -5,8 +5,8 @@ const API='/api/admin/workshop-production-657',$=id=>document.getElementById(id)
 if(!$('dd657Form'))return;
 let source=null,version=null,pendingKey=null,pendingProjectId=null,busy=false,uncertain=false;
 let loadedProjects=[],planEpoch=0;
-const planningRoot=$('dd774Plan'),planningStatus=$('dd774Status'),planningButton=$('dd774Load'),search=$('dd774Search');
-function resetPlan(){planEpoch++;planningRoot.replaceChildren();planningButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select an original project, then request its plan.';}
+const planningRoot=$('dd774Plan'),planningStatus=$('dd774Status'),planningButton=$('dd774Load'),search=$('dd774Search'),evidenceButton=$('dd776Load');
+function resetPlan(){planEpoch++;planningRoot.replaceChildren();planningButton.disabled=evidenceButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select an original project, then request its plan.';}
 function filterProjects(){
  const select=$('dd657Project'),old=select.value,q=search.value.trim().toLowerCase();
  const matches=loadedProjects.filter(p=>[p.project_title,p.project_key,p.project_status,p.project_type].some(v=>String(v||'').toLowerCase().includes(q)));
@@ -15,7 +15,7 @@ function filterProjects(){
  if(matches.some(p=>String(p.creative_work_project_id)===old))select.value=old;
  else if(old)select.dispatchEvent(new Event('change'));
  $('dd774Matches').textContent=matches.length+' of '+loadedProjects.length+' loaded projects (up to 80 recent source records).';
- $('dd657LoadSource').disabled=!select.value;planningButton.disabled=!select.value;
+ $('dd657LoadSource').disabled=!select.value;planningButton.disabled=evidenceButton.disabled=!select.value;
 }
 function renderPlan(p){
  planningRoot.replaceChildren();
@@ -34,10 +34,30 @@ function renderPlan(p){
 }
 planningButton.addEventListener('click',async()=>{
  const id=$('dd657Project').value;if(!id)return;
- const epoch=++planEpoch;planningButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading original operation, calendar and recipe sources…';
+ const epoch=++planEpoch;planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading original operation, calendar and recipe sources…';
  try{const p=await call(API+'?view=planning&project_id='+encodeURIComponent(id));if(epoch!==planEpoch||$('dd657Project').value!==id)return;renderPlan(p);planningStatus.textContent='Canonical planning snapshot loaded.';}
  catch(e){if(epoch===planEpoch)planningStatus.textContent=e.message+' No stale plan retained.';}
- finally{if(epoch===planEpoch)planningButton.disabled=false;}
+ finally{if(epoch===planEpoch)planningButton.disabled=evidenceButton.disabled=false;}
+});
+
+evidenceButton.addEventListener('click',async()=>{
+ const id=$('dd657Project').value;if(!id)return;
+ const epoch=++planEpoch;planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading recorded production and material evidence…';
+ try{
+  const p=await call(API+'?view=evidence&project_id='+encodeURIComponent(id));
+  if(epoch!==planEpoch||$('dd657Project').value!==id)return;
+  add(planningRoot,'h4','Actual recorded evidence — '+p.project.project_title);
+  add(planningRoot,'p','Snapshot '+new Date(p.observed_at).toLocaleString()+(p.truncated?' · Bounded results; inspect the original records for omitted rows.':''));
+  const group=(title,items,describe,empty)=>{add(planningRoot,'h4',title);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
+  group('Production runs (including void history)',p.runs,r=>r.run_identifier+' (#'+r.creative_project_production_run_id+') · '+r.run_status+' · actual '+r.actual_quantity+' '+r.quantity_unit+' · accepted '+r.accepted_quantity+' · rework '+r.rework_quantity+' · scrap '+r.scrap_quantity,'No recorded production runs.');
+  group('Inventory material postings',p.postings,r=>(r.item_name||'Missing inventory identity')+' · '+r.stock_quantity_consumed+' '+(r.stock_unit_label||'unit unknown')+' · '+r.posting_status+' · '+r.reviewed_run_links+' reviewed run link(s)'+(r.posting_status==='reversed'?' · excluded from actual consumption claims':''),'No recorded material postings.');
+  group('Reviewed-run QA checks',p.qa_checks,r=>'Run #'+r.creative_project_production_run_id+' · '+r.checkpoint_label+' · '+r.qa_status+' · '+r.checked_at,'No QA checks recorded for reviewed runs.');
+  group('Recorded handoff references',p.handoffs,r=>'Run #'+r.creative_project_production_run_id+' · '+r.handoff_kind+' · '+r.recorded_at,'No reviewed-run handoff reference recorded.');
+  const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
+  add(planningRoot,'p','Recorded facts only. No physical completion, purchase-lot genealogy, financial reconciliation or customer publication is certified here.');
+  planningStatus.textContent='Original production evidence loaded.';
+ }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' No stale evidence retained.';}}
+ finally{if(epoch===planEpoch)planningButton.disabled=evidenceButton.disabled=false;}
 });
 search.addEventListener('input',filterProjects);
 
