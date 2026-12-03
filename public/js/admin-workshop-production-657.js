@@ -53,7 +53,7 @@ evidenceButton.addEventListener('click',async()=>{
   group('Inventory material postings',p.postings,r=>(r.item_name||'Missing inventory identity')+' · '+r.stock_quantity_consumed+' '+(r.stock_unit_label||'unit unknown')+' · '+r.posting_status+' · '+r.reviewed_run_links+' reviewed run link(s)'+(r.posting_status==='reversed'?' · excluded from actual consumption claims':''),'No recorded material postings.');
   group('Reviewed-run QA checks',p.qa_checks,r=>'Run #'+r.creative_project_production_run_id+' · '+r.checkpoint_label+' · '+r.qa_status+' · '+r.checked_at,'No QA checks recorded for reviewed runs.');
   group('Recorded handoff references',p.handoffs,r=>'Run #'+r.creative_project_production_run_id+' · '+r.handoff_kind+' · '+r.recorded_at,'No reviewed-run handoff reference recorded.');
-  const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/production-run-evidence/';
+  const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
   add(planningRoot,'p','Recorded facts only. No physical completion, purchase-lot genealogy, financial reconciliation or customer publication is certified here.');
   planningStatus.textContent='Original production evidence loaded.';
  }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' No stale evidence retained.';}}
