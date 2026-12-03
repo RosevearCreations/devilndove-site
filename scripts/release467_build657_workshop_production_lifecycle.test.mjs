@@ -282,3 +282,39 @@ test('777 project review continuity prevents A-B-A stale results and duplicate p
  assert.match(client,/function resetPlan\(\)\{planEpoch\+\+;planBusy=false;/);
  assert.match(client,/\$\('dd657Project'\)\.disabled=search\.disabled=\$\('dd657LoadSource'\)\.disabled=planningButton\.disabled=evidenceButton\.disabled=true/);
 });
+
+import {runInNewContext} from 'node:vm';
+test('778 actual workshop client isolates review drafts, confirmations and late source replies',async()=>{
+ const client=readFileSync(resolve(root,'public/js/admin-workshop-production-657.js'),'utf8');
+ const nodes=new Map(),requests=[],fields=[{disabled:false},{disabled:false}];
+ function element(id=''){
+  const e={id,value:'',checked:false,disabled:false,textContent:'',children:[],handlers:{},
+    addEventListener(n,f){this.handlers[n]=f;},
+    replaceChildren(){this.children=[];this.value='';},
+    appendChild(c){this.children.push(c);return c;},
+    dispatchEvent(ev){return this.handlers[ev.type]?.(ev);},
+    querySelectorAll(){return fields;},
+    reset(){for(const k of ['dd657Note','dd657Observed','dd657Stage','dd657Progress','dd657Purpose','dd657Qa'])get(k).value='';get('dd657Confirm').checked=get('dd657Personal').checked=false;}
+  };return e;
+ }
+ function get(id){if(!nodes.has(id))nodes.set(id,element(id));return nodes.get(id);}
+ const click=id=>get(id).handlers.click();
+ function change(id){get('dd657Project').value=id;get('dd657Project').dispatchEvent({type:'change'});}
+ function answer(data){const r=requests.shift();assert.ok(r);r.resolve({ok:true,json:async()=>({ok:true,...data})});}
+ runInNewContext(client,{document:{getElementById:get,createElement:()=>element()},Event:class{constructor(type){this.type=type;}},
+   fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve})),crypto:{randomUUID:()=> 'fixture-id'}});
+ const projects=[{creative_work_project_id:17,project_title:'A',project_key:'A',project_type:'maker',project_status:'active'},{creative_work_project_id:18,project_title:'B',project_key:'B',project_type:'maker',project_status:'active'}];
+ const refresh=click('dd657LoadProjects');answer({projects});await refresh;
+ change('17');const old=click('dd657LoadSource');change('18');change('17');answer({project:projects[0],version:1});await old;
+ assert.equal(get('dd657Save').disabled,true);
+ const load=click('dd657LoadSource');answer({project:projects[0],version:1,source_revision:'v1'});await load;
+ assert.equal(get('dd657Save').disabled,false);
+ get('dd657Note').value='Private observation from A';get('dd657Personal').checked=get('dd657Confirm').checked=true;
+ change('18');assert.equal(get('dd657Note').value,'');assert.equal(get('dd657Confirm').checked,false);assert.equal(get('dd657Personal').checked,false);assert.equal(get('dd657Save').disabled,true);
+ const next=click('dd657LoadSource');answer({project:projects[1],version:1,source_revision:'v2'});await next;
+ get('dd657Note').value='Original observation from B';get('dd657Observed').value='2026-12-03T09:00';get('dd657Personal').checked=get('dd657Confirm').checked=true;
+ const save=get('dd657Form').handlers.submit({preventDefault(){}});
+ assert.equal(get('dd657Project').disabled,true);assert.equal(get('dd774Search').disabled,true);assert.ok(fields.every(f=>f.disabled));
+ assert.equal(JSON.parse(requests[0].opts.body).project_id,18);answer({});await save;
+ assert.equal(get('dd657Project').disabled,false);assert.ok(fields.every(f=>!f.disabled));assert.equal(get('dd657Confirm').checked,false);
+});
