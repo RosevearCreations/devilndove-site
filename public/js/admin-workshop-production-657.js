@@ -4,18 +4,18 @@
 const API='/api/admin/workshop-production-657',$=id=>document.getElementById(id);
 if(!$('dd657Form'))return;
 let source=null,version=null,pendingKey=null,pendingProjectId=null,busy=false,uncertain=false;
-let loadedProjects=[],planEpoch=0;
+let loadedProjects=[],planEpoch=0,sourceEpoch=0,planBusy=false;
 const planningRoot=$('dd774Plan'),planningStatus=$('dd774Status'),planningButton=$('dd774Load'),search=$('dd774Search'),evidenceButton=$('dd776Load');
-function resetPlan(){planEpoch++;planningRoot.replaceChildren();planningButton.disabled=evidenceButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select an original project, then request its plan.';}
+function resetPlan(){planEpoch++;planBusy=false;planningRoot.replaceChildren();planningButton.disabled=evidenceButton.disabled=!$('dd657Project').value;planningStatus.textContent='Select an original project, then request its plan.';}
 function filterProjects(){
  const select=$('dd657Project'),old=select.value,q=search.value.trim().toLowerCase();
  const matches=loadedProjects.filter(p=>[p.project_title,p.project_key,p.project_status,p.project_type].some(v=>String(v||'').toLowerCase().includes(q)));
  select.replaceChildren();add(select,'option','Choose a real Creative Project').value='';
- for(const p of matches)add(select,'option',p.project_title+' • '+p.project_status+' • '+p.project_type).value=String(p.creative_work_project_id);
+ for(const p of matches)add(select,'option',p.project_title+' • '+p.project_key+' • '+p.project_status+' • '+p.project_type).value=String(p.creative_work_project_id);
  if(matches.some(p=>String(p.creative_work_project_id)===old))select.value=old;
  else if(old)select.dispatchEvent(new Event('change'));
  $('dd774Matches').textContent=matches.length+' of '+loadedProjects.length+' loaded projects (up to 80 recent source records).';
- $('dd657LoadSource').disabled=!select.value;planningButton.disabled=evidenceButton.disabled=!select.value;
+ $('dd657LoadSource').disabled=!select.value;planningButton.disabled=evidenceButton.disabled=planBusy||!select.value;
 }
 function renderPlan(p){
  planningRoot.replaceChildren();
@@ -34,15 +34,15 @@ function renderPlan(p){
 }
 planningButton.addEventListener('click',async()=>{
  const id=$('dd657Project').value;if(!id)return;
- const epoch=++planEpoch;planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading original operation, calendar and recipe sources…';
+ const epoch=++planEpoch;planBusy=planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading original operation, calendar and recipe sources…';
  try{const p=await call(API+'?view=planning&project_id='+encodeURIComponent(id));if(epoch!==planEpoch||$('dd657Project').value!==id)return;renderPlan(p);planningStatus.textContent='Canonical planning snapshot loaded.';}
  catch(e){if(epoch===planEpoch)planningStatus.textContent=e.message+' No stale plan retained.';}
- finally{if(epoch===planEpoch)planningButton.disabled=evidenceButton.disabled=false;}
+ finally{if(epoch===planEpoch)planBusy=planningButton.disabled=evidenceButton.disabled=false;}
 });
 
 evidenceButton.addEventListener('click',async()=>{
  const id=$('dd657Project').value;if(!id)return;
- const epoch=++planEpoch;planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading recorded production and material evidence…';
+ const epoch=++planEpoch;planBusy=planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading recorded production and material evidence…';
  try{
   const p=await call(API+'?view=evidence&project_id='+encodeURIComponent(id));
   if(epoch!==planEpoch||$('dd657Project').value!==id)return;
@@ -57,14 +57,14 @@ evidenceButton.addEventListener('click',async()=>{
   add(planningRoot,'p','Recorded facts only. No physical completion, purchase-lot genealogy, financial reconciliation or customer publication is certified here.');
   planningStatus.textContent='Original production evidence loaded.';
  }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' No stale evidence retained.';}}
- finally{if(epoch===planEpoch)planningButton.disabled=evidenceButton.disabled=false;}
+ finally{if(epoch===planEpoch)planBusy=planningButton.disabled=evidenceButton.disabled=false;}
 });
 search.addEventListener('input',filterProjects);
 
 const status=(t,k='')=>{const el=$('dd657Status');el.textContent=t;el.className=k;};
 const add=(parent,tag,s)=>{const el=document.createElement(tag);el.textContent=s;parent.appendChild(el);return el;};
 const clearPending=()=>{pendingKey=null;pendingProjectId=null;uncertain=false;$('dd657Check').disabled=true;};
-const clearSource=()=>{source=null;version=null;$('dd657Save').disabled=true;
+const clearSource=()=>{sourceEpoch++;source=null;version=null;$('dd657Save').disabled=true;
   $('dd657Event').replaceChildren();add($('dd657Event'),'option','No verified source loaded').value='0';
   $('dd657Outputs').replaceChildren();$('dd657History').replaceChildren();
   $('dd657Source').textContent='Original project source is not currently verified.';
@@ -96,32 +96,28 @@ function showSource(data){clearSource();source=data;version=data.version;
   $('dd657Save').disabled=false;
 }
 $('dd657LoadProjects').addEventListener('click',async()=>{
-  if(busy)return;busy=true;$('dd657LoadProjects').disabled=true;clearSource();resetPlan();loadedProjects=[];search.value='';status('Reading live source project identities…');
-  try{const d=await call(API),select=$('dd657Project'),selected=select.value;select.replaceChildren();
-    add(select,'option','Choose a real Creative Project').value='';
+  if(busy)return;busy=true;$('dd657LoadProjects').disabled=true;clearSource();resetPlan();loadedProjects=[];search.value='';$('dd657Project').disabled=search.disabled=$('dd657LoadSource').disabled=planningButton.disabled=evidenceButton.disabled=true;status('Reading source projects…');
+  try{const d=await call(API);
     const total=$('dd670Total'),active=$('dd670Active');if(total)total.textContent=String((d.projects||[]).length);
     if(active)active.textContent=String((d.projects||[]).filter(p=>/active|progress|making|open|started/i.test(String(p.project_status||''))).length);
-    for(const p of d.projects||[]){const o=add(select,'option',p.project_title+' • '+p.project_key+
-      ' • '+p.project_status+' • '+p.project_type);o.value=String(p.creative_work_project_id);}
-    if((d.projects||[]).some(x=>String(x.creative_work_project_id)===selected))select.value=selected;
     loadedProjects=d.projects||[];filterProjects();resetPlan();
     status(pendingKey?'Project list loaded, but the original uncertain receipt still needs a deliberate check.':
       'Original source project list loaded. Select one and inspect its current details.',pendingKey?'hold':'success');}
   catch(e){$('dd657Project').replaceChildren();$('dd657LoadSource').disabled=true;resetPlan();$('dd774Matches').textContent='Project list unavailable.';
     status(e.message+' Source identity remains HOLD.','error');}
-  finally{busy=false;$('dd657LoadProjects').disabled=false;}
+  finally{busy=false;$('dd657LoadProjects').disabled=$('dd657Project').disabled=search.disabled=false;}
 });
 $('dd657Project').addEventListener('change',()=>{clearSource();resetPlan();
   $('dd657LoadSource').disabled=!$('dd657Project').value;
   if(pendingKey){uncertain=true;status('Original request state uncertain. Check it before changing project or submitting.','hold');}
 });
 $('dd657LoadSource').addEventListener('click',async()=>{
-  if(busy||!$('dd657Project').value)return;if(pendingKey){status('Check the original uncertain receipt before loading another review.','hold');return;}const id=$('dd657Project').value;busy=true;$('dd657LoadSource').disabled=true;clearSource();
-  status('Inspecting original project, recent events, outputs and private review history…');
+  if(busy||!$('dd657Project').value)return;if(pendingKey){status('Check the original uncertain receipt before loading another review.','hold');return;}const id=$('dd657Project').value;busy=true;$('dd657LoadSource').disabled=true;clearSource();const epoch=sourceEpoch;
+  status('Inspecting original project and private review history…');
   try{const data=await call(API+'?project_id='+encodeURIComponent(id));
-    if($('dd657Project').value!==id)return;
+    if(sourceEpoch!==epoch||$('dd657Project').value!==id)return;
     showSource(data);status('Genuine source loaded. All progress and QA decisions remain private owner attestations.','success');}
-  catch(e){clearSource();status(e.message+' No stale review can be saved.','error');}
+  catch(e){if(sourceEpoch===epoch){clearSource();status(e.message+' No stale review can be saved.','error');}}
   finally{busy=false;$('dd657LoadSource').disabled=!$('dd657Project').value;}
 });
 $('dd657Form').addEventListener('input',()=>{if(!busy&&pendingKey){uncertain=true;

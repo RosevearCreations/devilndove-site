@@ -271,3 +271,14 @@ test('776 actual source evidence SQL excludes cross-project and void run links, 
  assert.equal((await get('?view=evidence&project_id=17')).status,503);
  }finally{sqlite.close();}
 });
+
+test('777 project review continuity prevents A-B-A stale results and duplicate pending evidence reads',()=>{
+ const client=readFileSync(resolve(root,'public/js/admin-workshop-production-657.js'),'utf8');
+ assert.match(client,/clearSource=\(\)=>\{sourceEpoch\+\+/);
+ assert.match(client,/const epoch=sourceEpoch;/);
+ assert.match(client,/if\(sourceEpoch!==epoch\|\|\$\('dd657Project'\)\.value!==id\)return;/);
+ assert.match(client,/catch\(e\)\{if\(sourceEpoch===epoch\)\{clearSource/);
+ assert.match(client,/planningButton\.disabled=evidenceButton\.disabled=planBusy\|\|!select\.value/);
+ assert.match(client,/function resetPlan\(\)\{planEpoch\+\+;planBusy=false;/);
+ assert.match(client,/\$\('dd657Project'\)\.disabled=search\.disabled=\$\('dd657LoadSource'\)\.disabled=planningButton\.disabled=evidenceButton\.disabled=true/);
+});
