@@ -51,10 +51,24 @@ evidenceButton.addEventListener('click',async()=>{
   const group=(title,items,describe,empty)=>{add(planningRoot,'h4',title);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
   const qty=v=>v??'unknown';
   group('Production runs (including void history)',p.runs,r=>r.run_identifier+' (#'+r.creative_project_production_run_id+') · '+r.run_status+' · '+(r.quantity_unit||'unit unknown')+' · planned '+qty(r.planned_quantity)+' · actual '+qty(r.actual_quantity)+' · accepted '+qty(r.accepted_quantity)+' · rework '+qty(r.rework_quantity)+' · scrap '+qty(r.scrap_quantity)+(r.run_status==='reviewed'&&r.quantity_unit&&Number.isFinite(r.actual_quantity)&&Number.isFinite(r.planned_quantity)?' · actual minus plan '+(r.actual_quantity-r.planned_quantity):''),'No recorded runs.');
-  add(planningRoot,'p',p.runs.filter(r=>r.run_status==='reviewed').length+' reviewed / '+p.runs.length+' returned runs; '+p.qa_checks.filter(q=>q.qa_status!=='passed').length+' QA checks not marked passed (returned rows only).');
+  add(planningRoot,'p',p.runs.filter(r=>r.run_status==='reviewed').length+' reviewed / '+p.runs.length+' returned runs; '+p.qa_checks.filter(q=>!['pass','not_applicable'].includes(q.qa_status)).length+' QA exceptions (returned rows only).');
+  group('Run readiness review (not release approval)',p.runs.filter(r=>r.run_status==='reviewed'),r=>{
+   const known=[r.actual_quantity,r.accepted_quantity,r.rework_quantity,r.scrap_quantity].every(Number.isFinite);
+   const gap=known?r.actual_quantity-r.accepted_quantity-r.rework_quantity-r.scrap_quantity:null;
+   const candidate=known&&Math.abs(gap)<0.000001&&r.actual_quantity>0&&r.accepted_quantity===r.actual_quantity&&r.rework_quantity===0&&r.scrap_quantity===0&&r.qa_pass_count>0&&r.qa_exception_count===0;
+   return r.run_identifier+' · '+(candidate?'Review candidate':'HOLD — inspect quantities and QA')+' · unclassified '+qty(gap)+' · passed checks '+qty(r.qa_pass_count)+' · exceptions '+qty(r.qa_exception_count);
+  },'No reviewed runs.');
   group('Inventory material postings',p.postings,r=>(r.item_name||'Missing inventory identity')+' · '+qty(r.stock_quantity_consumed)+' '+(r.stock_unit_label||'unit unknown')+' · '+r.posting_status+' · '+r.reviewed_run_links+' reviewed run link(s)'+(r.posting_status==='reversed'?' · excluded from actual consumption claims':''),'No material postings.');
   group('Reviewed-run QA checks',p.qa_checks,r=>'Run #'+r.creative_project_production_run_id+' · '+r.checkpoint_label+' · '+r.qa_status+' · '+r.checked_at,'No reviewed-run QA recorded.');
   group('Recorded handoff references',p.handoffs,r=>'Run #'+r.creative_project_production_run_id+' · '+r.handoff_kind+' · '+r.recorded_at,'No reviewed-run handoff recorded.');
+  for(const h of p.handoffs){
+   if(!h.order_id){if(['order','custom_order_draft'].includes(h.handoff_kind))add(planningRoot,'p','HOLD — no active source-linked order confirmed.');continue;}
+   const eligible=h.currency==='CAD'&&(h.fulfillment_type==='pickup'||h.fulfillment_type==='shipping'&&h.shipping_country==='CA');
+   add(planningRoot,'p','Order #'+h.order_id+' · '+h.order_status+' · payment '+h.payment_status+' · '+(eligible?'Canada/pickup policy candidate':'Shipping policy HOLD')+' · latest packing/fulfilment evidence: '+(h.latest_fulfillment_evidence||'none recorded'));
+   add(planningRoot,'a','Review packing, pickup or shipping for order #'+h.order_id).href='/admin/order-fulfillment-care/?order_id='+encodeURIComponent(h.order_id);
+  }
+  add(planningRoot,'p','Review candidates are not permission to release, ship, book revenue or contact customers.');
+  add(planningRoot,'a','Review finished quality & release').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
   add(planningRoot,'p','');add(planningRoot,'a','Open project costing & pricing').href='/admin/project-costs/?project_id='+encodeURIComponent(id);
   add(planningRoot,'p','Recorded facts only. No physical completion, lot genealogy, finance or publication certification.');
