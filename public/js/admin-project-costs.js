@@ -56,7 +56,8 @@ import {MakerDraftStore,makerDraftScope,makerFingerprint} from './maker-draft-re
   el('costSummary').innerHTML=`<p>${label}</p><div class="cost-overflow"><table class="cost-table"><thead><tr><th>Cost category</th><th>Amount (CAD)</th><th>Authority / evidence</th></tr></thead><tbody>
    ${components.map(x=>`<tr><td>${esc(x.label)}</td><td><strong>${esc(money(x.amount_cents))}</strong></td><td>${esc(x.source)}${x.detail?`<p class="cost-small">${esc(x.detail)}</p>`:''}</td></tr>`).join('')}
    </tbody></table></div><p>Known subtotal: <strong>${money(c.known_subtotal_cents)}</strong> · Total actual estimated cost: <strong>${money(c.total_cost_cents)}</strong></p>
-   <p>BOM plan (comparison only): <strong>${money(c.planned_bom_estimate_cents)}</strong> · Actual material posts: ${Number(c.actual_post_count||0)} · Scrap classified within materials: ${money(c.classified_scrap_cost_cents)}</p>
+   <p>BOM plan (comparison only): <strong>${money(c.planned_bom_estimate_cents)}</strong> · Actual less plan: ${money(c.material_variance_cents)} · Actual material posts: ${Number(c.actual_post_count||0)} · Scrap classified within materials: ${money(c.classified_scrap_cost_cents)}</p>
+   <p>Recorded or reviewed minutes: labour ${esc(c.labour_minutes??'unknown')} · machine ${esc(c.machine_minutes??'unknown')}</p>
    <p>Failed/rejected/salvage attempts: <strong>${Number(c.failed_attempts||0)}</strong> · Prototype waste note (not double added): ${money(c.prototype_waste_evidence_cents)}</p>
    <p>Proposed price per piece: <strong>${money(c.proposed_unit_price_cents)}</strong> · Quantity: ${Number(c.pricing_quantity||1)} · Total suggested price: ${money(c.proposed_total_price_cents)}</p>
    <p>Estimated difference before tax/fees: <strong>${money(c.project_profit_estimate_cents)}</strong> · Illustrative gross margin: <strong>${c.gross_margin_percent===null||c.gross_margin_percent===undefined?'unknown':c.gross_margin_percent.toFixed(2)+'%'}</strong></p>

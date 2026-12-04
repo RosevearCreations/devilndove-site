@@ -55,3 +55,33 @@ test('private therapeutic work can explicitly record zero uses and no suggested 
  assert.equal(result.proposed_unit_price_cents,null);
  assert.equal(result.project_profit_estimate_cents,null);
 });
+
+test('780 cost variance and time preserve unknown and suppress private/failed profit',()=>{
+ const review={scenario_kind:'private_learning',labour_rate_cents_per_hour:2000,machine_rate_cents_per_hour:1000,machine_minutes:0,
+ overhead_cents:0,proposed_price_cents:5000,...extras};
+ const planned={line_count:1,valued_lines:1,estimated_cents:1000},actual={post_count:1,valued_posts:1,actual_cents:1300};
+ const time={time_rows:1,valued_time_rows:1,actual_minutes:60};
+ const good=projectCostProjection({review,planned,actual,time});
+ assert.equal(good.material_variance_cents,300);assert.equal(good.labour_minutes,60);assert.equal(good.project_profit_estimate_cents,null);
+ const partial=projectCostProjection({review:{...review,scenario_kind:'commission'},planned,actual,time:{time_rows:2,valued_time_rows:1,actual_minutes:60},
+ production:{evidence_rows:2,packaging_cents_count:1,packaging_cents:100,machine_minutes_count:1,machine_minutes:20}});
+ assert.equal(partial.labour_minutes,null);assert.equal(partial.machine_minutes,null);assert.equal(partial.total_cost_cents,null);
+ assert.ok(partial.missing_categories.includes('Packaging'));assert.equal(partial.gross_margin_percent,null);
+ const missing=projectCostProjection({review,planned:{...planned,valued_lines:0},actual,time});
+ assert.equal(missing.material_variance_cents,null);
+});
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+test('780 canonical SQL excludes reversals and keeps missing inventory price or invalid conversion visible',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+ db.exec("CREATE TABLE maker_project_bom_lines(maker_project_bom_line_id INTEGER,creative_work_project_id INTEGER,site_item_inventory_id INTEGER,usage_units_per_stock_unit_snapshot REAL,planned_usage_quantity REAL,line_status TEXT);CREATE TABLE site_item_inventory(site_item_inventory_id INTEGER,unit_cost_cents INTEGER);CREATE TABLE creative_project_inventory_posts(creative_project_inventory_post_id INTEGER,creative_work_project_id INTEGER,site_item_inventory_id INTEGER,stock_quantity_consumed REAL,posting_status TEXT);CREATE TABLE maker_project_bom_actual_links(creative_project_inventory_post_id INTEGER UNIQUE,maker_project_bom_line_id INTEGER,scrap_usage_quantity REAL);CREATE TABLE creative_project_inventory_reversals(creative_project_inventory_post_id INTEGER);INSERT INTO site_item_inventory VALUES(1,500);INSERT INTO maker_project_bom_lines VALUES(1,17,1,2,4,'planned'),(2,17,99,1,1,'planned'),(3,17,1,0,2,'planned'),(4,18,1,1,4,'planned');INSERT INTO creative_project_inventory_posts VALUES(1,17,1,2,'posted'),(2,17,99,1,'posted'),(3,17,1,4,'posted'),(4,18,1,8,'posted'),(5,17,1,5,'reversed');INSERT INTO creative_project_inventory_reversals VALUES(3);INSERT INTO maker_project_bom_actual_links VALUES(1,1,1);");
+ const src=readFileSync(new URL('../functions/api/admin/project-costs.js',import.meta.url),'utf8');
+ const queries=[...src.matchAll(/db\.prepare\(\x60([\s\S]*?)\x60\)/g)].map(m=>m[1]);
+ const plan=db.prepare(queries.find(q=>q.includes('valued_lines'))).get(17);
+ const actual=db.prepare(queries.find(q=>q.includes('valued_posts'))).get(17);
+ assert.equal(plan.line_count,3);assert.equal(plan.valued_lines,1);assert.equal(plan.estimated_cents,1000);
+ assert.equal(actual.post_count,2);assert.equal(actual.valued_posts,1);assert.equal(actual.actual_cents,1000);assert.equal(actual.scrap_cents,250);
+ assert.equal(projectCostProjection({planned:plan,actual}).material_variance_cents,null);
+ }finally{db.close();}
+});
