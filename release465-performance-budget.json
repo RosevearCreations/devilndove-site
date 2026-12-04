@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20316000,
+    "max_runtime_source_bytes": 20318000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,42 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "780",
+      "date": "2026-12-03",
+      "scope": "Existing costing sources, variance, incomplete-cost safeguards and workshop handoff",
+      "measured_source_gate_run": 47139729145,
+      "measured_baseline_sha": "43385f944ad7494daad3261068dcc7aaf84722ba",
+      "measured_runtime_source_bytes": 20315614,
+      "measured_runtime_source_files": 1890,
+      "intervening_build779_delta": 217,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/project-costs.js",
+          "delta": 628
+        },
+        {
+          "path": "functions/api/admin/_lib/projectCosting.mjs",
+          "delta": 668
+        },
+        {
+          "path": "public/js/admin-project-costs.js",
+          "delta": 188
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 147
+        }
+      ],
+      "measured_additional_bytes": 1631,
+      "estimated_combined_runtime_source_bytes": 20317462,
+      "previous_limit_bytes": 20316000,
+      "new_limit_bytes": 20318000,
+      "delta_bytes": 2000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact Build778 CI baseline plus measured existing-file 779 and 780 deltas; no new files, individual/inline caps unchanged. Independent gate must measure actual tree. No ledger or stock writes."
+    },
     {
       "build": "776",
       "date": "2026-12-02",
