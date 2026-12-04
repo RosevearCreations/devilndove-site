@@ -75,16 +75,27 @@ async function productionEvidence(db,id){
  const project=await db.prepare("SELECT creative_work_project_id,project_title,project_status FROM creative_work_projects WHERE creative_work_project_id=? AND COALESCE(project_status,'')<>'archived' LIMIT 1").bind(id).first();
  if(!project)return null;
  const results=await Promise.all([
-  db.prepare(`SELECT creative_project_production_run_id,run_identifier,run_status,planned_quantity,actual_quantity,accepted_quantity,rework_quantity,scrap_quantity,quantity_unit,reviewed_at FROM creative_project_production_runs WHERE creative_work_project_id=? ORDER BY creative_project_production_run_id DESC LIMIT 41`).bind(id).all(),
+  db.prepare(`SELECT r.creative_project_production_run_id,run_identifier,run_status,planned_quantity,actual_quantity,accepted_quantity,rework_quantity,scrap_quantity,quantity_unit,reviewed_at,
+   (SELECT COUNT(*) FROM creative_project_production_run_qa_checks q WHERE q.creative_project_production_run_id=r.creative_project_production_run_id AND q.qa_status='pass') qa_pass_count,
+   (SELECT COUNT(*) FROM creative_project_production_run_qa_checks q WHERE q.creative_project_production_run_id=r.creative_project_production_run_id AND q.qa_status NOT IN ('pass','not_applicable')) qa_exception_count
+   FROM creative_project_production_runs r WHERE creative_work_project_id=? ORDER BY creative_project_production_run_id DESC LIMIT 41`).bind(id).all(),
   db.prepare(`SELECT p.creative_project_inventory_post_id,p.posting_status,p.stock_quantity_consumed,i.stock_unit_label,i.item_name,p.created_at,
    (SELECT COUNT(*) FROM creative_project_production_run_material_evidence m JOIN creative_project_production_runs r ON r.creative_project_production_run_id=m.creative_project_production_run_id WHERE m.creative_project_inventory_post_id=p.creative_project_inventory_post_id AND r.creative_work_project_id=p.creative_work_project_id AND r.run_status='reviewed') AS reviewed_run_links
    FROM creative_project_inventory_posts p LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id WHERE p.creative_work_project_id=? ORDER BY p.creative_project_inventory_post_id DESC LIMIT 81`).bind(id).all(),
   db.prepare(`SELECT q.creative_project_production_run_id,q.checkpoint_label,q.qa_status,q.checked_at FROM creative_project_production_run_qa_checks q JOIN creative_project_production_runs r ON r.creative_project_production_run_id=q.creative_project_production_run_id WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY q.creative_project_production_run_qa_check_id DESC LIMIT 81`).bind(id).all(),
-  db.prepare(`SELECT h.creative_project_production_run_id,h.handoff_kind,h.recorded_at FROM creative_project_production_run_handoffs h JOIN creative_project_production_runs r ON r.creative_project_production_run_id=h.creative_project_production_run_id WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY h.creative_project_production_run_handoff_id DESC LIMIT 41`).bind(id).all()
+  db.prepare(`SELECT h.creative_project_production_run_id,h.handoff_kind,h.recorded_at,r.custom_request_id,
+   o.order_id,o.order_status,o.payment_status,o.fulfillment_type,o.shipping_country,o.currency,
+   (SELECT e.event_kind FROM maker_order_fulfillment_evidence e WHERE e.order_id=o.order_id ORDER BY e.evidence_id DESC LIMIT 1) latest_fulfillment_evidence
+   FROM creative_project_production_run_handoffs h JOIN creative_project_production_runs r ON r.creative_project_production_run_id=h.creative_project_production_run_id
+   LEFT JOIN orders o ON o.order_id=h.order_id AND h.handoff_kind IN ('order','custom_order_draft') AND EXISTS(
+     SELECT 1 FROM custom_request_order_status_links l JOIN creative_project_manufacturing_lifecycles m ON m.custom_request_id=l.custom_request_id
+     WHERE l.order_id=h.order_id AND l.custom_request_id=r.custom_request_id AND m.creative_work_project_id=r.creative_work_project_id
+     AND COALESCE(l.link_status,'active') NOT IN ('void','expired') AND l.voided_at IS NULL AND l.expired_at IS NULL)
+   WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY h.creative_project_production_run_handoff_id DESC LIMIT 41`).bind(id).all()
  ]);
  if(results.some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete evidence source');
  const data=results.map(rows),limits=[40,80,80,40];
- return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),truncated:data.some((x,i)=>x.length>limits[i]),physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
+ return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),truncated:data.some((x,i)=>x.length>limits[i]),readiness_build:781,release_authorized:false,physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
 }
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}
