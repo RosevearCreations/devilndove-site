@@ -44,7 +44,7 @@ async function productionPlan(db,id){
  const project=await db.prepare("SELECT creative_work_project_id,project_title,project_status,project_type FROM creative_work_projects WHERE creative_work_project_id=? AND COALESCE(project_status,'')<>'archived' LIMIT 1").bind(id).first();
  if(!project)return null;
  const now=new Date(),from=now.toISOString().slice(0,19)+'Z',to=new Date(now.getTime()+30*86400000).toISOString().slice(0,19)+'Z';
- const [ops,resources,calendar,recipes]=await Promise.all([
+ const [ops,resources,calendar,recipes,forecast]=await Promise.all([
   db.prepare(`SELECT o.creative_project_operation_id,o.operation_order,o.operation_title,o.plan_status,o.planned_duration_minutes,p.process_name
    FROM creative_project_operations o LEFT JOIN inventory_processes p ON p.inventory_process_id=o.inventory_process_id
    WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY o.operation_order,o.creative_project_operation_id LIMIT 41`).bind(id).all(),
@@ -62,12 +62,41 @@ async function productionPlan(db,id){
    WHERE v.recipe_state='approved' AND k.review_status='approved' AND (v.source_creative_work_project_id=? OR EXISTS(
    SELECT 1 FROM workshop_knowledge_recipe_processes rp JOIN creative_project_operations o ON o.inventory_process_id=rp.inventory_process_id
    WHERE rp.workshop_knowledge_recipe_version_id=v.workshop_knowledge_recipe_version_id AND o.creative_work_project_id=? AND o.plan_status<>'retired'))
-   ORDER BY v.approved_at DESC,v.workshop_knowledge_recipe_version_id DESC LIMIT 21`).bind(id,id,id).all()
+   ORDER BY v.approved_at DESC,v.workshop_knowledge_recipe_version_id DESC LIMIT 21`).bind(id,id,id).all(),
+  db.prepare(`WITH demand AS (
+   SELECT b.site_item_inventory_id,COUNT(*) line_count,
+    COUNT(CASE WHEN b.usage_units_per_stock_unit_snapshot>0 AND b.planned_usage_quantity>0
+     AND b.stock_unit_label_snapshot=i.stock_unit_label THEN 1 END) valid_lines,
+    SUM(CASE WHEN b.usage_units_per_stock_unit_snapshot>0 AND b.planned_usage_quantity>0
+     AND b.stock_unit_label_snapshot=i.stock_unit_label THEN b.planned_usage_quantity/b.usage_units_per_stock_unit_snapshot END) gross_stock_demand
+   FROM maker_project_bom_lines b LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=b.site_item_inventory_id
+   WHERE b.creative_work_project_id=? AND b.line_status='planned' GROUP BY b.site_item_inventory_id),
+  allocation AS (SELECT site_item_inventory_id,SUM(original_stock_quantity-released_stock_quantity) own_reserved
+   FROM creative_project_material_reservations WHERE creative_work_project_id=? GROUP BY site_item_inventory_id),
+  lead AS (SELECT LOWER(TRIM(supplier_name)) supplier_key,COUNT(*) sample_count,
+   AVG(julianday(received_completed_at)-julianday(ordered_applied_at)) observed_days
+   FROM supplier_purchase_orders WHERE status='received' AND julianday(received_completed_at)>=julianday(ordered_applied_at)
+   AND julianday(received_completed_at)>=julianday('now','-365 days') GROUP BY LOWER(TRIM(supplier_name)))
+  SELECT d.*,i.item_name,i.source_type,i.is_active,i.stock_unit_label,i.on_hand_quantity,i.reserved_quantity,i.incoming_quantity,
+   i.reorder_level,i.do_not_reorder,i.supplier_name,i.unit_cost_cents,COALESCE(a.own_reserved,0) own_reserved,
+   l.sample_count,l.observed_days
+  FROM demand d LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=d.site_item_inventory_id
+  LEFT JOIN allocation a ON a.site_item_inventory_id=d.site_item_inventory_id
+  LEFT JOIN lead l ON l.supplier_key=LOWER(TRIM(i.supplier_name)) ORDER BY d.site_item_inventory_id LIMIT 41`).bind(id,id).all()
  ]);
- const limits=[40,80,40,20],data=[ops,resources,calendar,recipes].map(rows);
- if([ops,resources,calendar,recipes].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
+ const limits=[40,80,40,20,40],data=[ops,resources,calendar,recipes,forecast].map(rows);
+ if([ops,resources,calendar,recipes,forecast].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
  return {project,observed_at:now.toISOString(),from,to,operations:data[0].slice(0,40),resources:data[1].slice(0,80),
-   calendar:data[2].slice(0,40),recipes:data[3].slice(0,20),truncated:data.some((x,i)=>x.length>limits[i]),
+   calendar:data[2].slice(0,40),recipes:data[3].slice(0,20),forecast_build:782,
+   material_forecast:data[4].slice(0,40).map(r=>{
+    const valid=r.source_type==='supply'&&r.is_active===1&&r.valid_lines===r.line_count&&
+     [r.gross_stock_demand,r.on_hand_quantity,r.reserved_quantity,r.own_reserved].every(v=>Number.isFinite(v)&&v>=0)&&
+     r.own_reserved<=r.reserved_quantity&&r.reserved_quantity<=r.on_hand_quantity;
+    const available=valid?r.on_hand_quantity-r.reserved_quantity+r.own_reserved:null;
+    const shortage=valid?Math.max(0,r.gross_stock_demand-available):null;
+    return {...r,available_for_project:available,gross_shortfall:shortage,
+     indicative_shortfall_cost_cents:shortage!==null&&Number.isFinite(r.unit_cost_cents)&&r.unit_cost_cents>0?Math.round(shortage*r.unit_cost_cents):null};
+   }),forecast_truncated:data[4].length>40,truncated:data.some((x,i)=>x.length>limits[i]),
    planning_only:true,physical_availability_verified:false,automatic_recipe_application:false};
 }
 // Build 776: read-only actual production evidence; no inferred completion or stock mutation.
