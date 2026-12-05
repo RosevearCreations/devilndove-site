@@ -27,6 +27,16 @@ function renderPlan(p){
  const group=(heading,items,describe,empty)=>{add(planningRoot,'h4',heading);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
  group('Ordered operations',p.operations,o=>o.operation_order+'. '+(o.operation_title||o.process_name||'Untitled')+' — '+o.plan_status+' · '+(o.planned_duration_minutes==null?'Duration unknown':o.planned_duration_minutes+' planned min'),'No active plan.');
  group('Planned materials, tools and fixtures',p.resources,r=>'Operation #'+r.creative_project_operation_id+': '+(r.item_name||'Missing inventory identity')+' — '+r.resource_role+' · '+(r.planned_quantity==null?'Quantity unknown':r.planned_quantity+' '+(r.planned_unit||'unit unspecified'))+(Number(r.is_active)!==1?' · inactive or unknown':''),'No recorded requirements.');
+ group('Material forecast — full planned BOM (not remaining demand)',p.material_forecast||[],r=>{
+  const q=v=>v==null?'unknown':Number(v).toLocaleString(undefined,{maximumFractionDigits:4});
+  const cash=r.indicative_shortfall_cost_cents==null?'unknown':(r.indicative_shortfall_cost_cents/100).toLocaleString('en-CA',{style:'currency',currency:'CAD'});
+  return (r.item_name||'Missing inventory #'+r.site_item_inventory_id)+' · gross BOM '+q(r.valid_lines===r.line_count?r.gross_stock_demand:null)+' '+(r.stock_unit_label||'unit unknown')+
+   ' · available incl. own reservation '+q(r.available_for_project)+' · incoming (not allocated) '+q(r.incoming_quantity)+' · gross shortfall '+q(r.gross_shortfall)+' · indicative cost '+cash+
+   ' · '+(r.gross_shortfall==null?'HOLD — source/unit mismatch':r.do_not_reorder===1?'HOLD — do not reorder':r.gross_shortfall>0?'Review shortage':'No gross gap in snapshot')+
+   ' · supplier '+(r.supplier_name||'unknown')+' · historical completed PO days '+q(r.observed_days)+' ('+q(r.sample_count??0)+' receipts; not a promised delivery)';
+ },'No planned BOM materials; demand is unknown.');
+ add(planningRoot,'p','Full BOM may include work already done. Do not order from this gross comparison. Incoming stock is not allocated, stock counts are not physically verified, and cost/lead time are not current quotes.');
+ for(const [href,label] of [['/admin/inventory-replenishment/','Review low stock, landed costs & purchase orders'],['/admin/vendor-reviews/','Review supplier evidence and current quotes']])add(planningRoot,'a',label).href=href;
  group('Recorded bookings and deadlines — next 30 days',p.calendar,e=>new Date(e.starts_at_utc).toLocaleString()+' – '+new Date(e.ends_at_utc).toLocaleString()+' · '+e.title+' · '+(e.resource_name||'Project-wide')+(e.override_conflict?' · conflict override recorded':''),'No returned bookings; availability unknown.');
  group('Approved recipe evidence',p.recipes,r=>r.title+' · version '+r.version_number+' · '+r.relationship.replace(/_/g,' ')+' · '+r.generalization_status.replace(/_/g,' '),'No approved matching recipe.');
  add(planningRoot,'p','Planning only. Related recipes may not apply or be safe. Availability and completion are not certified.');
@@ -34,7 +44,7 @@ function renderPlan(p){
 planningButton.addEventListener('click',async()=>{
  const id=$('dd657Project').value;if(!id)return;
  const epoch=++planEpoch;planBusy=planningButton.disabled=evidenceButton.disabled=true;planningRoot.replaceChildren();planningStatus.textContent='Reading plan, calendar and recipes…';
- try{const p=await call(API+'?view=planning&project_id='+encodeURIComponent(id));if(epoch!==planEpoch||$('dd657Project').value!==id)return;renderPlan(p);planningStatus.textContent='Canonical planning snapshot loaded.';}
+ try{const p=await call(API+'?view=planning&project_id='+encodeURIComponent(id));if(epoch!==planEpoch||$('dd657Project').value!==id)return;if(String(p.project?.creative_work_project_id)!==id)throw Error('Planning project mismatch.');renderPlan(p);planningStatus.textContent='Canonical planning snapshot loaded.';}
  catch(e){if(epoch===planEpoch)planningStatus.textContent=e.message+' No stale plan.';}
  finally{if(epoch===planEpoch)planBusy=planningButton.disabled=evidenceButton.disabled=false;}
 });
