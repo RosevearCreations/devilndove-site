@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20321000,
+    "max_runtime_source_bytes": 20326000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,33 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "782",
+      "date": "2026-12-04",
+      "scope": "Private gross BOM material forecast, project allocations and observed supplier lead time",
+      "measured_source_gate_run": 47371244176,
+      "measured_baseline_sha": "7a8388590621823dae6263c088bec10609940bac",
+      "measured_runtime_source_bytes": 20320491,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 2752
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 1689
+        }
+      ],
+      "measured_additional_bytes": 4441,
+      "estimated_combined_runtime_source_bytes": 20324932,
+      "previous_limit_bytes": 20321000,
+      "new_limit_bytes": 20326000,
+      "delta_bytes": 5000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact Build781 source-gate baseline plus measured changes to two existing runtime files. No new files, schema, purchasing or inventory mutations. Dev-only owner hold."
+    },
     {
       "build": "781",
       "date": "2026-12-04",
