@@ -237,7 +237,7 @@ test('774 actual source plan SQL: project isolation, active bookings, approved r
  booking.run(2,17,'project_deadline','Cancelled',start,end,'cancelled',0,null);
  booking.run(3,18,'project_booking','Other project',start,end,'active',0,101);
  booking.run(4,17,'project_deadline','Past','2020-01-01T00:00:00Z','2020-01-02T00:00:00Z','active',0,null);
- let reads=0;const adapter={prepare(sql){assert.match(sql.trim(),/^SELECT/);reads++;return{bind(...args){return{first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)})};}};}};
+ let reads=0;const adapter={prepare(sql){assert.match(sql.trim(),/^(?:SELECT\b|WITH demand AS \()/);assert.doesNotMatch(sql,/\b(?:INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i);assert.equal(sql.includes(';'),false);reads++;return{bind(...args){return{first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)})};}};}};
  const get=(query,options={})=>onRequestGet(ctx(adapter,{query,...options}));
  assert.equal((await get('?view=planning&project_id=17',{role:'customer'})).status,401);assert.equal(reads,0);
  assert.equal((await get('?view=planning&project_id=0')).status,400);
