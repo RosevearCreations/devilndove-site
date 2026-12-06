@@ -81,6 +81,16 @@ evidenceButton.addEventListener('click',async()=>{
   add(planningRoot,'a','Review finished quality & release').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
   add(planningRoot,'p','');add(planningRoot,'a','Open project costing & pricing').href='/admin/project-costs/?project_id='+encodeURIComponent(id);
+  if(p.traceability_build===783){
+   add(planningRoot,'h4','Material provenance & recall investigation — private review');
+   add(planningRoot,'p','Planned BOM references are not proof of actual lot consumption. Only recorded product-run allocations support lot-level investigation. No recall or customer notification is authorized.');
+   if(p.traceability_truncated)add(planningRoot,'p','HOLD — trace rows truncated; inspect originals for full scope.');
+   group('Project material receipts / planned lot references',p.material_references,r=>'Post #'+r.creative_project_inventory_post_id+' · '+(r.item_name||'Unknown item')+' · '+(r.reversed?'Reversed — history only':r.posting_status||'Status unknown')+' · '+(r.lot_code?'Planned lot '+r.lot_code+' / '+(r.supplier_name||'unknown supplier'):'HOLD — no matched planned lot')+' · actual purchase-lot identity not proven','No project material receipts.');
+   group('Finished piece and order references',p.finished_pieces,r=>r.serial_code+' · Product #'+r.product_id+' · QA '+(r.current_quality_decision||'HOLD')+' · '+(r.lot_key?'Finished lot '+r.lot_key+' / '+r.lot_status:'HOLD — no matched finished lot')+' · '+(r.product_run_status||'Product run unknown')+' · '+(r.order_id?'Recorded sold claim: Order #'+r.order_id+' / '+r.order_status:'No matched direct sold order line'),'No serialized finished pieces linked to project QA.');
+   group('Recorded product-run purchase-lot allocations',p.lot_allocations,r=>'Product #'+r.product_id+' · finished lot '+r.lot_key+' · '+(r.matched_lot_id?'Purchase lot #'+r.matched_lot_id+' / '+(r.lot_code_snapshot||'code unknown'):'HOLD — purchase lot not matched')+' · '+(r.supplier_name_snapshot||'Supplier unknown')+' · '+qty(r.quantity_consumed)+' '+r.stock_unit_label+' · '+(r.run_status==='posted'&&r.lot_status!=='reversed'&&r.matched_lot_id?'Recorded allocation; review affected scope':'HOLD / historical allocation')+' · '+qty(r.posted_product_count)+' distinct products with posted allocations for matched lot','No actual product-run lot allocations returned.');
+   for(const product of new Set(p.finished_pieces.map(r=>r.product_id)))add(planningRoot,'a','Inspect original product lineage #'+product).href='/admin/product-lineage/?product_id='+encodeURIComponent(product);
+   add(planningRoot,'p','Direct sold claims only; kit orders, legacy stock and unlinked sales need separate investigation. A zero count is not recall clearance.');
+  }
   add(planningRoot,'p','Recorded facts only. No physical completion, lot genealogy, finance or publication certification.');
   planningStatus.textContent='Production evidence loaded.';
  }catch(e){if(epoch===planEpoch){planningRoot.replaceChildren();planningStatus.textContent=e.message+' Evidence cleared.';}}
