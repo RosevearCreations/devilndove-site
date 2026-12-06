@@ -120,11 +120,41 @@ async function productionEvidence(db,id){
      SELECT 1 FROM custom_request_order_status_links l JOIN creative_project_manufacturing_lifecycles m ON m.custom_request_id=l.custom_request_id
      WHERE l.order_id=h.order_id AND l.custom_request_id=r.custom_request_id AND m.creative_work_project_id=r.creative_work_project_id
      AND COALESCE(l.link_status,'active') NOT IN ('void','expired') AND l.voided_at IS NULL AND l.expired_at IS NULL)
-   WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY h.creative_project_production_run_handoff_id DESC LIMIT 41`).bind(id).all()
+   WHERE r.creative_work_project_id=? AND r.run_status='reviewed' ORDER BY h.creative_project_production_run_handoff_id DESC LIMIT 41`).bind(id).all(),
+  db.prepare(`SELECT p.creative_project_inventory_post_id,i.item_name,p.posting_status,
+   CASE WHEN EXISTS(SELECT 1 FROM creative_project_inventory_reversals v WHERE v.creative_project_inventory_post_id=p.creative_project_inventory_post_id) OR p.posting_status='reversed' THEN 1 ELSE 0 END AS reversed,
+   b.maker_project_bom_line_id,b.inventory_purchase_lot_id AS planned_lot_reference,l.lot_code,l.supplier_name,l.lot_status
+   FROM creative_project_inventory_posts p LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id
+   LEFT JOIN maker_project_bom_actual_links a ON a.creative_project_inventory_post_id=p.creative_project_inventory_post_id
+   LEFT JOIN maker_project_bom_lines b ON b.maker_project_bom_line_id=a.maker_project_bom_line_id AND b.creative_work_project_id=p.creative_work_project_id AND b.site_item_inventory_id=p.site_item_inventory_id
+   LEFT JOIN inventory_purchase_lots l ON l.inventory_purchase_lot_id=b.inventory_purchase_lot_id AND l.site_item_inventory_id=p.site_item_inventory_id
+   WHERE p.creative_work_project_id=? ORDER BY p.creative_project_inventory_post_id DESC LIMIT 81`).bind(id).all(),
+  db.prepare(`SELECT u.maker_finished_piece_id,u.serial_code,u.product_id,a.maker_quality_attempt_id,a.outcome,a.safety_state,
+   r.creative_project_production_run_id,r.run_status,
+   (SELECT q.decision FROM maker_quality_release_reviews q WHERE q.maker_quality_attempt_id=a.maker_quality_attempt_id ORDER BY q.maker_quality_release_review_id DESC LIMIT 1) current_quality_decision,
+   f.product_finished_inventory_lot_id,f.lot_key,f.lot_status,pr.product_production_run_id,pr.run_status product_run_status,
+   oi.order_item_id,o.order_id,o.order_status
+   FROM maker_finished_pieces u JOIN maker_quality_attempts a ON a.maker_quality_attempt_id=u.maker_quality_attempt_id
+   LEFT JOIN creative_project_production_runs r ON r.creative_project_production_run_id=a.creative_project_production_run_id AND r.creative_work_project_id=a.creative_work_project_id
+   LEFT JOIN product_finished_inventory_lots f ON f.product_finished_inventory_lot_id=u.product_finished_inventory_lot_id AND f.product_id=u.product_id
+   LEFT JOIN product_production_runs pr ON pr.product_production_run_id=f.product_production_run_id AND pr.product_id=u.product_id
+   LEFT JOIN maker_finished_piece_claims c ON c.maker_finished_piece_claim_id=(SELECT MAX(c2.maker_finished_piece_claim_id) FROM maker_finished_piece_claims c2 WHERE c2.maker_finished_piece_id=u.maker_finished_piece_id) AND c.action='sold'
+   LEFT JOIN order_items oi ON oi.order_item_id=c.order_item_id AND oi.product_id=u.product_id
+   LEFT JOIN orders o ON o.order_id=oi.order_id
+   WHERE a.creative_work_project_id=? ORDER BY u.maker_finished_piece_id DESC LIMIT 41`).bind(id).all(),
+  db.prepare(`SELECT f.product_finished_inventory_lot_id,f.product_id,f.lot_key,f.lot_status,r.product_production_run_id,r.run_status,
+   m.product_production_run_material_lot_id,m.inventory_purchase_lot_id,l.inventory_purchase_lot_id matched_lot_id,
+   m.lot_code_snapshot,m.supplier_name_snapshot,m.quantity_consumed,m.stock_unit_label,l.lot_status purchase_lot_status,
+   (SELECT COUNT(DISTINCT r2.product_id) FROM product_production_run_material_lots m2 JOIN product_production_runs r2 ON r2.product_production_run_id=m2.product_production_run_id WHERE m2.inventory_purchase_lot_id=l.inventory_purchase_lot_id AND m2.site_item_inventory_id=l.site_item_inventory_id AND r2.run_status='posted') posted_product_count
+   FROM product_finished_inventory_lots f JOIN product_production_runs r ON r.product_production_run_id=f.product_production_run_id AND r.product_id=f.product_id
+   JOIN product_production_run_material_lots m ON m.product_production_run_id=r.product_production_run_id
+   LEFT JOIN inventory_purchase_lots l ON l.inventory_purchase_lot_id=m.inventory_purchase_lot_id AND l.site_item_inventory_id=m.site_item_inventory_id
+   WHERE EXISTS(SELECT 1 FROM maker_finished_pieces u JOIN maker_quality_attempts a ON a.maker_quality_attempt_id=u.maker_quality_attempt_id WHERE a.creative_work_project_id=? AND u.product_finished_inventory_lot_id=f.product_finished_inventory_lot_id AND u.product_id=f.product_id)
+   ORDER BY f.product_finished_inventory_lot_id DESC,m.product_production_run_material_lot_id DESC LIMIT 81`).bind(id).all()
  ]);
  if(results.some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete evidence source');
- const data=results.map(rows),limits=[40,80,80,40];
- return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),truncated:data.some((x,i)=>x.length>limits[i]),readiness_build:781,release_authorized:false,physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
+ const data=results.map(rows),limits=[40,80,80,40,80,40,80];
+ return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),traceability_build:783,material_references:data[4].slice(0,80),finished_pieces:data[5].slice(0,40),lot_allocations:data[6].slice(0,80),traceability_truncated:data.slice(4).some((x,i)=>x.length>limits[i+4]),recall_authorized:false,truncated:data.some((x,i)=>x.length>limits[i]),readiness_build:781,release_authorized:false,physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
 }
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}
