@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildCapacityReport} from '../functions/api/admin/_lib/crossProjectCapacity.js';
+import {buildCapacityReport,workloadSql,workloadReview} from '../functions/api/admin/_lib/crossProjectCapacity.js';
 test('shared demand across two distinct projects is not time conflict or actual availability',()=>{
  const report=buildCapacityReport({
   projects:[{creative_work_project_id:5,project_title:'Project A'},{creative_work_project_id:9,project_title:'Project B'}],
@@ -31,4 +31,22 @@ test('does not invent stations or include unrelated project source records',()=>
  storyLinks:[{creative_work_project_id:2,site_item_inventory_id:20}]});
  assert.equal(report.workstations[0].demand_project_ids.length,0);
  assert.equal(report.projects[0].maker_story_station_links,0);
+});
+
+import {DatabaseSync} from 'node:sqlite';
+test('786 workload isolates operations, counts time once, excludes retired/archived and cancelled deadlines',()=>{
+ const d=new DatabaseSync(':memory:');
+ try{
+ d.exec(`CREATE TABLE creative_work_projects(creative_work_project_id INTEGER,project_status TEXT);
+ CREATE TABLE creative_project_operations(creative_work_project_id INTEGER,creative_project_operation_id INTEGER,plan_status TEXT,planned_duration_minutes INTEGER);
+ CREATE TABLE creative_work_order_events(creative_work_project_id INTEGER,creative_project_operation_id INTEGER,creative_work_order_event_id INTEGER,event_kind TEXT,to_status TEXT,minutes_worked INTEGER);
+ CREATE TABLE creative_resource_calendar_entries(creative_work_project_id INTEGER,resource_site_item_inventory_id INTEGER,entry_kind TEXT,entry_status TEXT,starts_at_utc TEXT,ends_at_utc TEXT);
+ INSERT INTO creative_work_projects VALUES(1,'active'),(2,'active'),(3,'archived');
+ INSERT INTO creative_project_operations VALUES(1,11,'planned',60),(1,12,'blocked',NULL),(1,13,'planned',30),(1,14,'retired',900),(3,31,'planned',999);
+ INSERT INTO creative_work_order_events VALUES(1,11,1,'time',NULL,10),(1,11,2,'time',NULL,20),(2,11,3,'time',NULL,99),(1,13,4,'transition','completed',NULL),(1,13,5,'time',NULL,25),(1,14,6,'time',NULL,900);
+ INSERT INTO creative_resource_calendar_entries VALUES(1,NULL,'project_deadline','cancelled','2026-12-01T00:00:00Z','2026-12-02T00:00:00Z'),(1,NULL,'project_deadline','active','2026-12-10T00:00:00Z','2026-12-11T00:00:00Z'),(1,101,'project_booking','active','2026-12-10T10:00:00Z','2026-12-10T11:00:00Z'),(NULL,101,'maintenance','active','2026-12-10T10:30:00Z','2026-12-10T12:00:00Z'),(NULL,101,'resource_hold','active','2026-12-10T10:30:00Z','2026-12-10T12:00:00Z');`);
+ const from='2026-12-07T00:00:00Z',to='2027-01-06T00:00:00Z',r=d.prepare(workloadSql).all(0,3,to,from,to,from,0,3);
+ assert.equal(r.length,2);assert.equal(r[0].operation_count,3);assert.equal(r[0].open_operations,2);assert.equal(r[0].blocked_operations,1);assert.equal(r[0].known_open_planned_minutes,60);assert.equal(r[0].missing_open_estimates,1);assert.equal(r[0].recorded_minutes,55);assert.equal(r[0].open_recorded_minutes,30);assert.equal(r[0].maintenance_conflicts,1);assert.equal(r[0].recorded_deadline,'2026-12-11T00:00:00Z');
+ assert.equal(workloadReview(r[0],Date.parse(from)).priority,'BLOCKER REVIEW');assert.equal(workloadReview(r[0],Date.parse(from)).open_estimates_complete,false);assert.equal(r[1].recorded_minutes,null);assert.equal(workloadReview(r[1],Date.parse(from)).priority,'DEADLINE UNKNOWN');
+ }finally{d.close()}
 });

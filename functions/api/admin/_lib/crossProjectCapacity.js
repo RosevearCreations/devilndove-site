@@ -64,3 +64,31 @@ export function buildCapacityReport({projects=[],stations=[],storyLinks=[],requi
     allocations_created:0
   };
 }
+
+ // Build 786 — one row per operation before project aggregation; no resource-multiplication.
+ export const workloadSql=`WITH scoped AS (
+ SELECT o.creative_work_project_id,o.creative_project_operation_id,o.plan_status,o.planned_duration_minutes,
+ COALESCE((SELECT e.to_status FROM creative_work_order_events e WHERE e.creative_work_project_id=o.creative_work_project_id AND e.creative_project_operation_id=o.creative_project_operation_id AND e.event_kind='transition' ORDER BY e.creative_work_order_event_id DESC LIMIT 1),'not_started') work_status,
+ (SELECT SUM(e.minutes_worked) FROM creative_work_order_events e WHERE e.creative_work_project_id=o.creative_work_project_id AND e.creative_project_operation_id=o.creative_project_operation_id AND e.event_kind='time') recorded_minutes
+ FROM creative_project_operations o JOIN creative_work_projects p ON p.creative_work_project_id=o.creative_work_project_id
+ WHERE o.creative_work_project_id>? AND o.creative_work_project_id<=? AND COALESCE(p.project_status,'active')<>'archived' AND o.plan_status<>'retired'
+ ), totals AS (
+ SELECT creative_work_project_id,COUNT(*) operation_count,
+ SUM(CASE WHEN work_status<>'completed' THEN 1 ELSE 0 END) open_operations,
+ SUM(CASE WHEN work_status<>'completed' AND (plan_status='blocked' OR work_status='blocked') THEN 1 ELSE 0 END) blocked_operations,
+ SUM(CASE WHEN work_status<>'completed' AND (planned_duration_minutes IS NULL OR planned_duration_minutes<0) THEN 1 ELSE 0 END) missing_open_estimates,
+ SUM(CASE WHEN work_status<>'completed' AND planned_duration_minutes>=0 THEN planned_duration_minutes END) known_open_planned_minutes,
+ SUM(recorded_minutes) recorded_minutes,
+ SUM(CASE WHEN work_status<>'completed' THEN recorded_minutes END) open_recorded_minutes
+ FROM scoped GROUP BY creative_work_project_id)
+ SELECT p.creative_work_project_id,t.operation_count,t.open_operations,t.blocked_operations,t.missing_open_estimates,t.known_open_planned_minutes,t.recorded_minutes,t.open_recorded_minutes,
+ (SELECT MIN(e.ends_at_utc) FROM creative_resource_calendar_entries e WHERE e.creative_work_project_id=p.creative_work_project_id AND e.entry_kind='project_deadline' AND e.entry_status='active') recorded_deadline,
+ (SELECT COUNT(*) FROM creative_resource_calendar_entries e WHERE e.creative_work_project_id=p.creative_work_project_id AND e.entry_kind='project_booking' AND e.entry_status='active' AND e.starts_at_utc<? AND e.ends_at_utc>?) upcoming_bookings,
+ (SELECT COUNT(*) FROM creative_resource_calendar_entries e WHERE e.creative_work_project_id=p.creative_work_project_id AND e.entry_kind='project_booking' AND e.entry_status='active' AND e.starts_at_utc<? AND e.ends_at_utc>? AND EXISTS(SELECT 1 FROM creative_resource_calendar_entries h WHERE h.resource_site_item_inventory_id=e.resource_site_item_inventory_id AND h.entry_status='active' AND h.entry_kind IN ('maintenance','resource_hold') AND h.starts_at_utc<e.ends_at_utc AND h.ends_at_utc>e.starts_at_utc)) maintenance_conflicts
+ FROM creative_work_projects p LEFT JOIN totals t ON t.creative_work_project_id=p.creative_work_project_id WHERE p.creative_work_project_id>? AND p.creative_work_project_id<=? AND COALESCE(p.project_status,'active')<>'archived' ORDER BY p.creative_work_project_id LIMIT 26`;
+ export function workloadReview(row,now){
+ const open=row.open_operations??null,deadline=row.recorded_deadline,parsed=typeof deadline==='string'?Date.parse(deadline):NaN;
+ const valid=Number.isFinite(parsed)&&new Date(parsed).toISOString().replace('.000Z','Z')===deadline;
+ const priority=open===0?'NO OPEN OPERATIONS':row.maintenance_conflicts>0||row.blocked_operations>0?'BLOCKER REVIEW':!valid?'DEADLINE UNKNOWN':parsed<=now?'OVERDUE / DUE NOW':parsed<=now+7*86400000?'DUE WITHIN 7 DAYS':'PLANNED DEADLINE';
+ return {...row,priority,recorded_deadline:valid?deadline:null,open_estimates_complete:open!==null&&row.missing_open_estimates===0,actual_capacity_verified:false};
+ }
