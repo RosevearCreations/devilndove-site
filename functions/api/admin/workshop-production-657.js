@@ -175,11 +175,29 @@ async function productionEvidence(db,id){
    JOIN product_production_run_material_lots m ON m.product_production_run_id=r.product_production_run_id
    LEFT JOIN inventory_purchase_lots l ON l.inventory_purchase_lot_id=m.inventory_purchase_lot_id AND l.site_item_inventory_id=m.site_item_inventory_id
    WHERE EXISTS(SELECT 1 FROM maker_finished_pieces u JOIN maker_quality_attempts a ON a.maker_quality_attempt_id=u.maker_quality_attempt_id WHERE a.creative_work_project_id=? AND u.product_finished_inventory_lot_id=f.product_finished_inventory_lot_id AND u.product_id=f.product_id)
-   ORDER BY f.product_finished_inventory_lot_id DESC,m.product_production_run_material_lot_id DESC LIMIT 81`).bind(id).all()
+   ORDER BY f.product_finished_inventory_lot_id DESC,m.product_production_run_material_lot_id DESC LIMIT 81`).bind(id).all(),
+  db.prepare(`SELECT COALESCE(strftime('%Y-%m',reviewed_at),'unknown') period,COALESCE(NULLIF(TRIM(quantity_unit),''),'unknown') unit,COUNT(*) run_count,
+   SUM(actual_quantity) actual,SUM(accepted_quantity) accepted,SUM(rework_quantity) rework,SUM(scrap_quantity) scrap,
+   SUM(actual_quantity-accepted_quantity-rework_quantity-scrap_quantity) unclassified
+   FROM creative_project_production_runs WHERE creative_work_project_id=? AND run_status='reviewed'
+   GROUP BY period,unit ORDER BY period DESC,unit LIMIT 61`).bind(id).all(),
+  db.prepare(`SELECT q.checkpoint_label,COUNT(*) check_count,SUM(CASE WHEN q.qa_status='pass' THEN 1 ELSE 0 END) passed,
+   SUM(CASE WHEN q.qa_status='rework' THEN 1 ELSE 0 END) rework,SUM(CASE WHEN q.qa_status='fail' THEN 1 ELSE 0 END) failed,
+   SUM(CASE WHEN q.qa_status='not_applicable' THEN 1 ELSE 0 END) not_applicable,
+   COUNT(DISTINCT CASE WHEN q.qa_status IN ('rework','fail') THEN r.creative_project_production_run_id END) affected_runs
+   FROM creative_project_production_run_qa_checks q JOIN creative_project_production_runs r ON r.creative_project_production_run_id=q.creative_project_production_run_id
+   WHERE r.creative_work_project_id=? AND r.run_status='reviewed' GROUP BY q.checkpoint_label
+   ORDER BY affected_runs DESC,q.checkpoint_label LIMIT 41`).bind(id).all(),
+  db.prepare(`SELECT a.maker_quality_attempt_id,a.outcome,a.safety_state,a.failure_cause,a.repair_notes,a.lessons_learned,a.created_at,
+   p.maker_quality_attempt_id parent_attempt_id,p.outcome parent_outcome,r.run_status,
+   (SELECT q.decision FROM maker_quality_release_reviews q WHERE q.maker_quality_attempt_id=a.maker_quality_attempt_id ORDER BY q.maker_quality_release_review_id DESC LIMIT 1) latest_decision
+   FROM maker_quality_attempts a LEFT JOIN maker_quality_attempts p ON p.maker_quality_attempt_id=a.parent_attempt_id AND p.creative_work_project_id=a.creative_work_project_id
+   LEFT JOIN creative_project_production_runs r ON r.creative_project_production_run_id=a.creative_project_production_run_id AND r.creative_work_project_id=a.creative_work_project_id
+   WHERE a.creative_work_project_id=? ORDER BY a.maker_quality_attempt_id DESC LIMIT 41`).bind(id).all()
  ]);
  if(results.some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete evidence source');
- const data=results.map(rows),limits=[40,80,80,40,80,40,80];
- return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),traceability_build:783,material_references:data[4].slice(0,80),finished_pieces:data[5].slice(0,40),lot_allocations:data[6].slice(0,80),traceability_truncated:data.slice(4).some((x,i)=>x.length>limits[i+4]),recall_authorized:false,truncated:data.some((x,i)=>x.length>limits[i]),readiness_build:781,release_authorized:false,physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
+ const data=results.map(rows),limits=[40,80,80,40,80,40,80,60,40,40];
+ return {project,observed_at:new Date().toISOString(),runs:data[0].slice(0,40),postings:data[1].slice(0,80),qa_checks:data[2].slice(0,80),handoffs:data[3].slice(0,40),traceability_build:783,material_references:data[4].slice(0,80),finished_pieces:data[5].slice(0,40),lot_allocations:data[6].slice(0,80),traceability_truncated:data.slice(4,7).some((x,i)=>x.length>limits[i+4]),quality_trends_build:785,quality_periods:data[7].slice(0,60),defect_checkpoints:data[8].slice(0,40),improvement_attempts:data[9].slice(0,40),quality_trends_truncated:data.slice(7).some((x,i)=>x.length>limits[i+7]),recall_authorized:false,truncated:data.some((x,i)=>x.length>limits[i]),readiness_build:781,release_authorized:false,physical_completion_verified:false,lot_genealogy_verified:false,customer_publication_authorized:false};
 }
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}

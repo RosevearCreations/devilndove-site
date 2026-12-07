@@ -91,6 +91,16 @@ evidenceButton.addEventListener('click',async()=>{
   add(planningRoot,'a','Review finished quality & release').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
   add(planningRoot,'p','');add(planningRoot,'a','Open project costing & pricing').href='/admin/project-costs/?project_id='+encodeURIComponent(id);
+  if(p.quality_trends_build===785){
+   add(planningRoot,'h4','Quality trends & continuous improvement — recorded evidence');
+   if(p.quality_trends_truncated)add(planningRoot,'p','Partial quality results — inspect original records before drawing conclusions.');
+   group('Monthly reviewed production quantities (by recorded unit)',p.quality_periods,r=>r.period+' · '+r.unit+' · '+r.run_count+' runs · actual '+qty(r.actual)+' · accepted '+qty(r.accepted)+' · rework '+qty(r.rework)+' · scrap '+qty(r.scrap)+' · unclassified '+qty(r.unclassified)+(r.unit!=='unknown'&&r.period!=='unknown'&&Number.isFinite(r.actual)&&r.actual>0&&Number.isFinite(r.accepted)&&r.accepted>=0&&r.accepted<=r.actual?' · accepted share '+(100*r.accepted/r.actual).toFixed(1)+'%':''),'No reviewed production quantity records.');
+   group('QA checkpoint exceptions (reviewed runs)',p.defect_checkpoints,r=>r.checkpoint_label+' · '+r.check_count+' recorded checks · passed '+r.passed+' · rework '+r.rework+' · failed '+r.failed+' · not applicable '+r.not_applicable+' · '+r.affected_runs+' distinct affected runs','No recorded QA checkpoints.');
+   group('Human-recorded defect causes, repairs & lessons (attempt history)',p.improvement_attempts,r=>'Attempt #'+r.maker_quality_attempt_id+' · '+r.outcome+' / '+r.safety_state+' · current review '+(r.latest_decision||'not recorded')+' · '+(r.run_status||'No matched run')+' · cause '+(r.failure_cause||'not recorded')+' · '+(r.parent_attempt_id?'Repair of attempt #'+r.parent_attempt_id+' ('+r.parent_outcome+')':'No matched repair parent')+' · repair notes '+(r.repair_notes||'not recorded')+' · lessons '+(r.lessons_learned||'not recorded'),'No recorded quality attempts or lessons.');
+   add(planningRoot,'p','Reviewed run summaries exclude void history. Checkpoint counts count inspections, not defective pieces. Repair attempts may describe the same piece repeatedly. No causal material/equipment ranking, automatic corrective action or quality approval.');
+   add(planningRoot,'a','Record or review quality attempts').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
+   add(planningRoot,'a','Review workshop process and recipe knowledge').href='/admin/workshop-knowledge/?project_id='+encodeURIComponent(id);
+  }
   if(p.traceability_build===783){
    add(planningRoot,'h4','Material provenance & recall investigation — private review');
    add(planningRoot,'p','Planned BOM references are not proof of actual lot consumption. Only recorded product-run allocations support lot-level investigation. No recall or customer notification is authorized.');
