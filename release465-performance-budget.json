@@ -44,7 +44,7 @@
       "measured_changed_runtime_files": [
         {
           "path": "functions/api/admin/project-capacity-planner.js",
-          "delta": 607
+          "delta": 762
         },
         {
           "path": "functions/api/admin/_lib/crossProjectCapacity.js",
@@ -55,8 +55,8 @@
           "delta": 1788
         }
       ],
-      "measured_additional_bytes": 6341,
-      "estimated_combined_runtime_source_bytes": 20349043,
+      "measured_additional_bytes": 6496,
+      "estimated_combined_runtime_source_bytes": 20349198,
       "previous_limit_bytes": 20343000,
       "new_limit_bytes": 20350000,
       "delta_bytes": 7000,

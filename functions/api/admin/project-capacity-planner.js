@@ -33,7 +33,7 @@ export async function onRequestGet({request,env}) {
         db.prepare(workloadSql).bind(cursor,end,to,from,to,from,cursor,end).all()
       ]);
       if([linksResult,equipmentResult,workloadResult].some(r=>r?.success===false||!Array.isArray(r?.results)))throw Error('Incomplete capacity source');
-      links=rows(linksResult);equipment=rows(equipmentResult);workload=rows(workloadResult);if(workload.length!==projects.length)throw Error('Incomplete workload page');
+      links=rows(linksResult);equipment=rows(equipmentResult);workload=rows(workloadResult);if(workload.length!==projects.length||workload.some((r,i)=>r.creative_work_project_id!==projects[i].creative_work_project_id))throw Error('Incomplete workload page');
     }
     const report=buildCapacityReport({projects,stations:stations.slice(0,160),storyLinks:links.slice(0,400),
       requirements:equipment.slice(0,800),truncated:{stations:stations.length>160,storyLinks:links.length>400,requirements:equipment.length>800}});
@@ -41,7 +41,7 @@ export async function onRequestGet({request,env}) {
       cursor,limit,has_more:hasMore,next_cursor:hasMore?end:null,total_active_projects:Number(totalResult?.count||0),
       ...report,workload_build:786,workload_window:{from,to},workload:workload.map(r=>workloadReview(r,now)),source_authorities:['creative_work_projects','creative_project_operations',
         'creative_project_operation_resources','creative_project_maker_story_workstations',
-        'inventory_workstation_roles','inventory_workstation_memberships','site_item_inventory'],safety:SAFETY});
+        'inventory_workstation_roles','inventory_workstation_memberships','site_item_inventory','creative_work_order_events','creative_resource_calendar_entries'],safety:SAFETY});
   }catch(error){console.error('BUILD378_CAPACITY_READ_FAILED',error?.name||'Error');
     return reply({ok:false,error:'Capacity review temporarily unavailable.',code:'CAPACITY_READ_FAILED'},503);}
 }

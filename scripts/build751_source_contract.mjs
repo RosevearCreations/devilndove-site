@@ -110,7 +110,7 @@ assert.equal(improvementBudget?.new_limit_bytes,20343000);
 const workloadBudget=budget.budget_reviews.find(x=>x.build==='786');
 assert.equal(workloadBudget?.previous_limit_bytes,improvementBudget.new_limit_bytes);
 assert.equal(workloadBudget?.measured_source_gate_run,47839877803);
-assert.equal(workloadBudget?.measured_additional_bytes,6341);
+assert.equal(workloadBudget?.measured_additional_bytes,6496);
 assert.equal(workloadBudget?.independent_ci_measurement_required,true);
 assert.equal(workloadBudget?.new_limit_bytes,20350000);
 assert.equal(budget.limits.max_runtime_source_bytes,workloadBudget.new_limit_bytes);
