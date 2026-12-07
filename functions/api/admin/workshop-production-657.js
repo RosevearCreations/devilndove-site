@@ -44,7 +44,7 @@ async function productionPlan(db,id){
  const project=await db.prepare("SELECT creative_work_project_id,project_title,project_status,project_type FROM creative_work_projects WHERE creative_work_project_id=? AND COALESCE(project_status,'')<>'archived' LIMIT 1").bind(id).first();
  if(!project)return null;
  const now=new Date(),from=now.toISOString().slice(0,19)+'Z',to=new Date(now.getTime()+30*86400000).toISOString().slice(0,19)+'Z';
- const [ops,resources,calendar,recipes,forecast]=await Promise.all([
+ const [ops,resources,calendar,recipes,forecast,equipment]=await Promise.all([
   db.prepare(`SELECT o.creative_project_operation_id,o.operation_order,o.operation_title,o.plan_status,o.planned_duration_minutes,p.process_name
    FROM creative_project_operations o LEFT JOIN inventory_processes p ON p.inventory_process_id=o.inventory_process_id
    WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY o.operation_order,o.creative_project_operation_id LIMIT 41`).bind(id).all(),
@@ -82,10 +82,25 @@ async function productionPlan(db,id){
    l.sample_count,l.observed_days
   FROM demand d LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=d.site_item_inventory_id
   LEFT JOIN allocation a ON a.site_item_inventory_id=d.site_item_inventory_id
-  LEFT JOIN lead l ON l.supplier_key=LOWER(TRIM(i.supplier_name)) ORDER BY d.site_item_inventory_id LIMIT 41`).bind(id,id).all()
+  LEFT JOIN lead l ON l.supplier_key=LOWER(TRIM(i.supplier_name)) ORDER BY d.site_item_inventory_id LIMIT 41`).bind(id,id).all(),
+  db.prepare(`SELECT i.site_item_inventory_id,i.item_name,i.is_active,i.do_not_reuse,p.lifecycle_status,p.condition_status,p.last_service_at,p.next_service_at,p.service_interval_days,
+   s.condition_status site_condition,s.last_inspected_at,s.next_service_due_at,
+   (SELECT MAX(e.occurred_at) FROM inventory_tool_lifecycle_events e WHERE e.site_item_inventory_id=i.site_item_inventory_id AND e.event_type='calibration' AND datetime(e.occurred_at)<=datetime('now')) last_calibration_event,
+   (SELECT c.result FROM maker_tool_safety_checks c WHERE c.site_item_inventory_id=i.site_item_inventory_id AND c.check_kind='calibration' ORDER BY c.maker_tool_safety_check_id DESC LIMIT 1) calibration_result,
+   (SELECT c.created_at FROM maker_tool_safety_checks c WHERE c.site_item_inventory_id=i.site_item_inventory_id AND c.check_kind='calibration' ORDER BY c.maker_tool_safety_check_id DESC LIMIT 1) calibration_checked_at,
+   (SELECT COUNT(*) FROM site_inventory_usage_movements u WHERE u.site_item_inventory_id=i.site_item_inventory_id) usage_event_count,
+   (SELECT MAX(u.created_at) FROM site_inventory_usage_movements u WHERE u.site_item_inventory_id=i.site_item_inventory_id) last_usage_at,
+   (SELECT COUNT(*) FROM creative_resource_calendar_entries e WHERE e.resource_site_item_inventory_id=i.site_item_inventory_id AND e.entry_status='active' AND e.entry_kind IN ('maintenance','resource_hold') AND e.starts_at_utc<? AND e.ends_at_utc>?) upcoming_blocks,
+   (SELECT COUNT(*) FROM creative_resource_calendar_entries b WHERE b.resource_site_item_inventory_id=i.site_item_inventory_id AND b.creative_work_project_id=? AND b.entry_kind='project_booking' AND b.entry_status='active' AND b.starts_at_utc<? AND b.ends_at_utc>? AND EXISTS(
+    SELECT 1 FROM creative_resource_calendar_entries h WHERE h.resource_site_item_inventory_id=i.site_item_inventory_id AND h.entry_status='active' AND h.entry_kind IN ('maintenance','resource_hold') AND h.starts_at_utc<b.ends_at_utc AND h.ends_at_utc>b.starts_at_utc)) conflicting_bookings
+   FROM site_item_inventory i LEFT JOIN inventory_tool_lifecycle_profiles p ON p.site_item_inventory_id=i.site_item_inventory_id
+   LEFT JOIN site_tool_lifecycle_profiles s ON s.site_item_inventory_id=i.site_item_inventory_id
+   WHERE LOWER(TRIM(COALESCE(i.source_type,'')))='tool' AND (EXISTS(SELECT 1 FROM creative_project_operation_resources x JOIN creative_project_operations o ON o.creative_project_operation_id=x.creative_project_operation_id WHERE x.site_item_inventory_id=i.site_item_inventory_id AND o.creative_work_project_id=? AND o.plan_status<>'retired') OR EXISTS(
+    SELECT 1 FROM creative_resource_calendar_entries b WHERE b.resource_site_item_inventory_id=i.site_item_inventory_id AND b.creative_work_project_id=? AND b.entry_kind='project_booking' AND b.entry_status='active' AND b.starts_at_utc<? AND b.ends_at_utc>?))
+   ORDER BY i.site_item_inventory_id LIMIT 41`).bind(to,from,id,to,from,id,id,to,from).all()
  ]);
- const limits=[40,80,40,20,40],data=[ops,resources,calendar,recipes,forecast].map(rows);
- if([ops,resources,calendar,recipes,forecast].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
+ const limits=[40,80,40,20,40,40],data=[ops,resources,calendar,recipes,forecast,equipment].map(rows);
+ if([ops,resources,calendar,recipes,forecast,equipment].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
  return {project,observed_at:now.toISOString(),from,to,operations:data[0].slice(0,40),resources:data[1].slice(0,80),
    calendar:data[2].slice(0,40),recipes:data[3].slice(0,20),forecast_build:782,
    material_forecast:data[4].slice(0,40).map(r=>{
@@ -96,7 +111,17 @@ async function productionPlan(db,id){
     const shortage=valid?Math.max(0,r.gross_stock_demand-available):null;
     return {...r,available_for_project:available,gross_shortfall:shortage,
      indicative_shortfall_cost_cents:shortage!==null&&Number.isFinite(r.unit_cost_cents)&&r.unit_cost_cents>0?Math.round(shortage*r.unit_cost_cents):null};
-   }),forecast_truncated:data[4].length>40,truncated:data.some((x,i)=>x.length>limits[i]),
+   }),forecast_truncated:data[4].length>40,equipment_build:784,equipment_truncated:data[5].length>40,equipment:data[5].slice(0,40).map(r=>{
+    const due=[r.next_service_at,r.next_service_due_at].filter(Boolean).map(v=>String(v).slice(0,10));
+    const today=from.slice(0,10),horizon=to.slice(0,10),validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+    const invalid=due.some(v=>!validDate(v)),earliest=invalid?null:due.sort()[0]||null;
+    const blocks=[];if(r.is_active!==1||r.do_not_reuse===1||r.lifecycle_status&&r.lifecycle_status!=='active'||['unsafe','damaged','service_due','retired'].includes(r.condition_status)||['out_of_service','retired'].includes(r.site_condition))blocks.push('Equipment state blocks use');
+    if(r.conflicting_bookings>0)blocks.push('Booked work overlaps maintenance or hold');
+    if(['failed','held'].includes(r.calibration_result))blocks.push('Latest calibration check failed or held');
+    if(earliest&&earliest<=today)blocks.push('Service due or overdue');
+    const missing=invalid||!earliest||!r.lifecycle_status||!r.condition_status||r.condition_status==='unverified'||!r.site_condition||r.site_condition==='needs_attention'||r.calibration_result!=='passed';
+    return {...r,earliest_service_date:earliest,review_state:blocks.length?'HOLD':missing?'REVIEW REQUIRED':earliest<=horizon||r.upcoming_blocks>0?'DUE SOON / SCHEDULE REVIEW':'NO RECORDED BLOCK',review_reasons:blocks,physical_readiness_verified:false};
+   }),truncated:data.some((x,i)=>x.length>limits[i]),
    planning_only:true,physical_availability_verified:false,automatic_recipe_application:false};
 }
 // Build 776: read-only actual production evidence; no inferred completion or stock mutation.
