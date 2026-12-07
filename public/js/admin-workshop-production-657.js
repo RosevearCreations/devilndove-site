@@ -37,6 +37,16 @@ function renderPlan(p){
  },'No planned BOM materials; demand is unknown.');
  add(planningRoot,'p','Full BOM may include work already done. Do not order from this gross comparison. Incoming stock is not allocated, stock counts are not physically verified, and cost/lead time are not current quotes.');
  for(const [href,label] of [['/admin/inventory-replenishment/','Review low stock, landed costs & purchase orders'],['/admin/vendor-reviews/','Review supplier evidence and current quotes']])add(planningRoot,'a',label).href=href;
+ if(p.equipment_build===784){
+  group('Equipment readiness & preventive service — next 30 days',p.equipment,r=>{
+   const value=v=>v??'unknown';
+   return r.item_name+' · '+r.review_state+' · '+(r.review_reasons||[]).join('; ')+' · lifecycle '+value(r.lifecycle_status)+' / '+value(r.condition_status)+' · site condition '+value(r.site_condition)+' · last service '+value(r.last_service_at)+' · earliest service due '+value(r.earliest_service_date)+' · service interval '+value(r.service_interval_days)+' days · last inspection '+value(r.last_inspected_at)+' · calibration event '+value(r.last_calibration_event)+' · latest calibration check '+value(r.calibration_result)+' '+value(r.calibration_checked_at)+' · '+r.usage_event_count+' recorded usage events, last '+value(r.last_usage_at)+' · '+r.upcoming_blocks+' upcoming maintenance/hold entries; '+r.conflicting_bookings+' overlapping project bookings';
+  },'No linked equipment found; readiness is unknown.');
+  if(p.equipment_truncated)add(planningRoot,'p','HOLD — equipment rows truncated; inspect original records.');
+  add(planningRoot,'p','Service dates use the earlier recorded date; missing or conflicting reviews require inspection. Usage events are not measured operating hours. No calibration validity, physical safety, or machine runtime is inferred.');
+  add(planningRoot,'a','Review actual service and inspection history').href='/admin/tool-lifecycle/';
+  add(planningRoot,'a','Record calibration, safety and booking reviews').href='/admin/shared-tools/';
+ }
  group('Recorded bookings and deadlines — next 30 days',p.calendar,e=>new Date(e.starts_at_utc).toLocaleString()+' – '+new Date(e.ends_at_utc).toLocaleString()+' · '+e.title+' · '+(e.resource_name||'Project-wide')+(e.override_conflict?' · conflict override recorded':''),'No returned bookings; availability unknown.');
  group('Approved recipe evidence',p.recipes,r=>r.title+' · version '+r.version_number+' · '+r.relationship.replace(/_/g,' ')+' · '+r.generalization_status.replace(/_/g,' '),'No approved matching recipe.');
  add(planningRoot,'p','Planning only. Related recipes may not apply or be safe. Availability and completion are not certified.');
