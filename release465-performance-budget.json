@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20343000,
+    "max_runtime_source_bytes": 20350000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "786",
+      "date": "2026-12-07",
+      "scope": "Bounded project capacity and workload review using canonical work order and calendar records",
+      "measured_source_gate_run": 47839877803,
+      "measured_baseline_sha": "819083fb61c965fa2836a469dff97d29d24896ac",
+      "measured_runtime_source_bytes": 20342702,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/project-capacity-planner.js",
+          "delta": 762
+        },
+        {
+          "path": "functions/api/admin/_lib/crossProjectCapacity.js",
+          "delta": 3946
+        },
+        {
+          "path": "public/js/admin-project-capacity-planner.js",
+          "delta": 1788
+        }
+      ],
+      "measured_additional_bytes": 6496,
+      "estimated_combined_runtime_source_bytes": 20349198,
+      "previous_limit_bytes": 20343000,
+      "new_limit_bytes": 20350000,
+      "delta_bytes": 7000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact Build785 source gate baseline plus measured existing-file growth; no new runtime files, schema or scheduling writes. All individual/inline/CI gates remain."
+    },
     {
       "build": "785",
       "date": "2026-12-07",

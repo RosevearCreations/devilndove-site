@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(!root)return;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const search=el('capacitySearch'),filter=el('capacityFilter'),next=el('capacityNext'),previous=el('capacityPrevious');
- let data=null,cursors=[0],cursor=0;
+ let data=null,cursors=[0],cursor=0,epoch=0;
  const link=id=>'/admin/creative-process/?project_id='+encodeURIComponent(id);
  function paint(){
   if(!data)return;
@@ -29,18 +29,23 @@ document.addEventListener('DOMContentLoaded',()=>{
       (p.unmapped_equipment.map(x=>esc(x.name)).join(', ')||'None in loaded requirements')+
       '</td><td><a href="'+esc(link(p.id))+'">Creative Process</a></td></tr>').join('')||
      '<tr><td colspan="4">No active projects on this page.</td></tr>')+'</tbody></table></div>';
+  if(data.workload_build===786){
+   const val=v=>v==null?'Unknown':esc(v),names=new Map(data.projects.map(p=>[p.id,p.title]));
+   const list=(data.workload||[]).filter(r=>!q||String(names.get(r.creative_work_project_id)||'').toLowerCase().includes(q)).slice().sort((a,b)=>(a.recorded_deadline||'9999').localeCompare(b.recorded_deadline||'9999'));
+   root.innerHTML+='<h2>Workload & priority review — loaded projects only</h2><p>Recorded deadline order, not an automatic priority change. Planned open minutes are full estimates, not remaining time; recorded minutes are not measured machine hours. Calendar counts cover the next 30 days, not available slots.</p><div class="admin-table-wrap"><table><thead><tr><th>Project / review</th><th>Deadline</th><th>Open / blocked</th><th>Known open planned minutes</th><th>Recorded labour minutes (all / open)</th><th>Bookings / maintenance conflicts</th></tr></thead><tbody>'+list.map(r=>'<tr><td><a href="/admin/project-work-orders/?project_id='+encodeURIComponent(r.creative_work_project_id)+'">'+esc(names.get(r.creative_work_project_id))+'</a><div>'+esc(r.priority)+'</div></td><td>'+val(r.recorded_deadline)+'</td><td>'+val(r.open_operations)+' / '+val(r.blocked_operations)+'</td><td>'+val(r.known_open_planned_minutes)+(r.open_estimates_complete?'':' (incomplete estimates)')+'</td><td>'+val(r.recorded_minutes)+' / '+val(r.open_recorded_minutes)+'</td><td>'+val(r.upcoming_bookings)+' / '+val(r.maintenance_conflicts)+'</td></tr>').join('')+'</tbody></table></div><p><a href="/admin/project-resource-calendar/">Review actual calendar</a> · <a href="/admin/shared-tools/">Review tool readiness</a></p>';
+  }
   next.disabled=!data.has_more;previous.disabled=cursors.length<2;
  }
  async function load(reset=false){
   if(reset){cursors=[0];cursor=0;}
-  root.textContent='Reading live source records…';
+  const current=++epoch;data=null;next.disabled=previous.disabled=true;root.textContent='Reading live source records…';
   if(!window.DDAuth?.apiFetch){root.textContent='Admin authentication helper unavailable.';return;}
   try{
    const r=await window.DDAuth.apiFetch('/api/admin/project-capacity-planner?cursor='+cursor+'&limit=20',{cache:'no-store'});
    if(!(r.headers.get('content-type')||'').includes('application/json'))throw new Error('Unexpected server response (HTTP '+r.status+')');
    const value=await r.json();if(!r.ok||!value?.ok)throw new Error(value?.error||'Capacity read unavailable');
-   data=value;paint();
-  }catch(e){data=null;root.textContent='Capacity data unavailable: '+(e.message||'Unknown error');next.disabled=true;previous.disabled=cursors.length<2;}
+   if(current!==epoch)return;data=value;paint();
+  }catch(e){if(current!==epoch)return;data=null;root.textContent='Capacity data unavailable: '+(e.message||'Unknown error');next.disabled=true;previous.disabled=cursors.length<2;}
  }
  el('capacityRefresh')?.addEventListener('click',()=>load(true));
  search?.addEventListener('input',paint);filter?.addEventListener('change',paint);
