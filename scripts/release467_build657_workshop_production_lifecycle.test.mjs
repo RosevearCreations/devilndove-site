@@ -35,6 +35,7 @@ function db(){const docs=new Map(),audit=[];let writes=0,conflict=false;
      async all(){
        if(sql.includes('FROM creative_work_projects')&&sql.includes('LIMIT 80'))
          return {results:state.project.project_status==='archived'?[]:[{...state.project}]};
+       if(sql.includes('FROM admin_action_audit'))return {results:audit.filter(a=>a[3]===String(args[0])).map(a=>({actor_user_id:a[0],action_type:a[1],details_json:a[6]}))};
        if(sql.includes('FROM creative_work_events'))return {results:state.events.filter(e=>e.entry_status==='active').slice(0,40)};
        if(sql.includes('FROM creative_work_outputs'))return {results:state.outputs.slice(0,40)};
        throw Error('Unmocked source all: '+sql.slice(0,80));
@@ -439,4 +440,18 @@ test('778 actual workshop client isolates review drafts, confirmations and late 
  assert.equal(get('dd657Project').disabled,true);assert.equal(get('dd774Search').disabled,true);assert.ok(fields.every(f=>f.disabled));
  assert.equal(JSON.parse(requests[0].opts.body).project_id,18);answer({});await save;
  assert.equal(get('dd657Project').disabled,false);assert.ok(fields.every(f=>!f.disabled));assert.equal(get('dd657Confirm').checked,false);
+});
+
+test('790 reconciles private review and exact audit row without changing original records',async()=>{
+ const source=db();const initial=await current(source);
+ assert.equal(initial.audit_reconciliation.state,'NO_RECORDS');
+ const response=await onRequestPost(ctx(source,{method:'POST',body:review(initial.source_revision)}));
+ assert.equal(response.status,200);
+ const matched=await current(source);assert.equal(matched.audit_reconciliation.state,'MATCHED');
+ const original=[...source.audit[0]],writes=source.writes;
+ source.audit.push([...original]);assert.equal((await current(source)).audit_reconciliation.receipts[0].state,'DUPLICATE');
+ source.audit.pop();source.audit[0][0]=999;assert.equal((await current(source)).audit_reconciliation.receipts[0].state,'MISMATCH');
+ source.audit.length=0;assert.equal((await current(source)).audit_reconciliation.receipts[0].state,'MISSING');
+ source.audit.push(original);source.project.updated_at='2026-12-08 12:00:00';assert.equal((await current(source)).audit_reconciliation.current_source,false);
+ assert.equal(source.writes,writes);
 });
