@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildCapacityReport,workloadSql,workloadReview} from '../functions/api/admin/_lib/crossProjectCapacity.js';
+import {buildCapacityReport,workloadSql,workloadReview,dependencyForecast} from '../functions/api/admin/_lib/crossProjectCapacity.js';
 test('shared demand across two distinct projects is not time conflict or actual availability',()=>{
  const report=buildCapacityReport({
   projects:[{creative_work_project_id:5,project_title:'Project A'},{creative_work_project_id:9,project_title:'Project B'}],
@@ -49,4 +49,18 @@ test('786 workload isolates operations, counts time once, excludes retired/archi
  assert.equal(r.length,2);assert.equal(r[0].operation_count,3);assert.equal(r[0].open_operations,2);assert.equal(r[0].blocked_operations,1);assert.equal(r[0].known_open_planned_minutes,60);assert.equal(r[0].missing_open_estimates,1);assert.equal(r[0].recorded_minutes,55);assert.equal(r[0].open_recorded_minutes,30);assert.equal(r[0].maintenance_conflicts,1);assert.equal(r[0].recorded_deadline,'2026-12-11T00:00:00Z');
  assert.equal(workloadReview(r[0],Date.parse(from)).priority,'BLOCKER REVIEW');assert.equal(workloadReview(r[0],Date.parse(from)).open_estimates_complete,false);assert.equal(r[1].recorded_minutes,null);assert.equal(workloadReview(r[1],Date.parse(from)).priority,'DEADLINE UNKNOWN');
  }finally{d.close()}
+});
+
+test('787 dependency-only timing rejects cycles, foreign/retired, unfinished parents and partial execution',()=>{
+ const now=Date.parse('2026-12-07T00:00:00Z'),deadline='2026-12-07T01:00:00Z';
+ const op=(id,mins,state='ready')=>({creative_project_operation_id:id,operation_title:'Task '+id,plan_status:'planned',planned_duration_minutes:mins,work_status:state});
+ const edge=(id,p)=>({creative_project_operation_id:id,matched_predecessor_id:p});
+ const ops=[op(1,45),op(2,30),op(3,15)];
+ let r=dependencyForecast(ops,[edge(2,1)],deadline,now);assert.equal(r.dependency_only_minutes,75);assert.equal(r.deadline_state,'PLAN EXCEEDS DEADLINE EVEN WITHOUT WAITING');assert.equal(r.delivery_verified,false);
+ r=dependencyForecast(ops,[edge(2,1),edge(1,2)],deadline,now);assert.equal(r.optimistic_finish,null);assert.ok(r.issues.includes('Dependency cycle'));
+ assert.equal(dependencyForecast(ops,[edge(2,null)],deadline,now).dependency_only_minutes,null);
+ assert.equal(dependencyForecast([op(1,45,'in_progress')],[],deadline,now).optimistic_finish,null);
+ assert.equal(dependencyForecast([op(1,45),op(2,30,'completed')],[edge(2,1)],deadline,now).optimistic_finish,null);
+ assert.equal(dependencyForecast(ops,[],deadline,now,true).optimistic_finish,null);
+ assert.equal(dependencyForecast([op(1,null)],[],deadline,now).optimistic_finish,null);
 });
