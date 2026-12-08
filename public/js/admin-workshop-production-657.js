@@ -25,6 +25,16 @@ function renderPlan(p){
   const a=add(actions,'a',label);a.href=href+encodeURIComponent(p.project.creative_work_project_id);
  }
  const group=(heading,items,describe,empty)=>{add(planningRoot,'h4',heading);const list=add(planningRoot,'ul','');for(const row of items)add(list,'li',describe(row));if(!items.length)add(list,'li',empty);};
+ if(p.scheduling_build===787){
+  const s=p.schedule_review;
+  add(planningRoot,'h4','Dependency and delivery planning review');
+  add(planningRoot,'p','Recorded deadline: '+(s.recorded_deadline||'unknown')+' · '+s.deadline_state);
+  add(planningRoot,'p','Open operations: '+s.open_count+' · dependency-only planned minutes: '+(s.dependency_only_minutes??'unknown')+' · conditional earliest finish: '+(s.optimistic_finish||'unavailable'));
+  for(const issue of s.issues)add(planningRoot,'p','Review: '+issue);
+  group('Operation prerequisites',s.pending,r=>r.title+' · '+r.work_status+' · '+r.unmet_predecessors+' unfinished matched predecessors','No active operations.');
+  add(planningRoot,'p','Conditional model assumes uninterrupted work, unlimited resources and no waiting. It does not establish remaining labour, material or equipment availability, shipping time or a promised delivery date. Review maintenance, reservations and actual work before committing.');
+  add(planningRoot,'a','Review original dependencies and work status').href='/admin/project-work-orders/?project_id='+encodeURIComponent(p.project.creative_work_project_id);
+ }
  group('Ordered operations',p.operations,o=>o.operation_order+'. '+(o.operation_title||o.process_name||'Untitled')+' — '+o.plan_status+' · '+(o.planned_duration_minutes==null?'Duration unknown':o.planned_duration_minutes+' planned min'),'No active plan.');
  group('Planned materials, tools and fixtures',p.resources,r=>'Operation #'+r.creative_project_operation_id+': '+(r.item_name||'Missing inventory identity')+' — '+r.resource_role+' · '+(r.planned_quantity==null?'Quantity unknown':r.planned_quantity+' '+(r.planned_unit||'unit unspecified'))+(Number(r.is_active)!==1?' · inactive or unknown':''),'No recorded requirements.');
  group('Material forecast — full planned BOM (not remaining demand)',p.material_forecast||[],r=>{

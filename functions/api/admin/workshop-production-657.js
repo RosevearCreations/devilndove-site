@@ -1,3 +1,4 @@
+import {dependencyForecast} from './_lib/crossProjectCapacity.js';
 /** Release 467 Build 657: additive, private workshop lifecycle REVIEW ledger.
  * Reads actual Creative Process projects/events/outputs. Never mutates those
  * canonical sources, inventory, Products, customers or Master Shell contracts. */
@@ -44,8 +45,9 @@ async function productionPlan(db,id){
  const project=await db.prepare("SELECT creative_work_project_id,project_title,project_status,project_type FROM creative_work_projects WHERE creative_work_project_id=? AND COALESCE(project_status,'')<>'archived' LIMIT 1").bind(id).first();
  if(!project)return null;
  const now=new Date(),from=now.toISOString().slice(0,19)+'Z',to=new Date(now.getTime()+30*86400000).toISOString().slice(0,19)+'Z';
- const [ops,resources,calendar,recipes,forecast,equipment]=await Promise.all([
-  db.prepare(`SELECT o.creative_project_operation_id,o.operation_order,o.operation_title,o.plan_status,o.planned_duration_minutes,p.process_name
+ const [ops,resources,calendar,recipes,forecast,equipment,dependencies,deadline]=await Promise.all([
+  db.prepare(`SELECT o.creative_project_operation_id,o.operation_order,o.operation_title,o.plan_status,o.planned_duration_minutes,p.process_name,
+   COALESCE((SELECT e.to_status FROM creative_work_order_events e WHERE e.creative_work_project_id=o.creative_work_project_id AND e.creative_project_operation_id=o.creative_project_operation_id AND e.event_kind='transition' ORDER BY e.creative_work_order_event_id DESC LIMIT 1),'not_started') work_status
    FROM creative_project_operations o LEFT JOIN inventory_processes p ON p.inventory_process_id=o.inventory_process_id
    WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY o.operation_order,o.creative_project_operation_id LIMIT 41`).bind(id).all(),
   db.prepare(`SELECT r.creative_project_operation_id,r.resource_role,r.planned_quantity,r.planned_unit,i.item_name,i.is_active
@@ -97,11 +99,16 @@ async function productionPlan(db,id){
    LEFT JOIN site_tool_lifecycle_profiles s ON s.site_item_inventory_id=i.site_item_inventory_id
    WHERE LOWER(TRIM(COALESCE(i.source_type,'')))='tool' AND (EXISTS(SELECT 1 FROM creative_project_operation_resources x JOIN creative_project_operations o ON o.creative_project_operation_id=x.creative_project_operation_id WHERE x.site_item_inventory_id=i.site_item_inventory_id AND o.creative_work_project_id=? AND o.plan_status<>'retired') OR EXISTS(
     SELECT 1 FROM creative_resource_calendar_entries b WHERE b.resource_site_item_inventory_id=i.site_item_inventory_id AND b.creative_work_project_id=? AND b.entry_kind='project_booking' AND b.entry_status='active' AND b.starts_at_utc<? AND b.ends_at_utc>?))
-   ORDER BY i.site_item_inventory_id LIMIT 41`).bind(to,from,id,to,from,id,id,to,from).all()
+   ORDER BY i.site_item_inventory_id LIMIT 41`).bind(to,from,id,to,from,id,id,to,from).all(),
+  db.prepare(`SELECT d.creative_project_operation_id,p.creative_project_operation_id matched_predecessor_id,d.dependency_type
+   FROM creative_project_operation_dependencies d JOIN creative_project_operations o ON o.creative_project_operation_id=d.creative_project_operation_id
+   LEFT JOIN creative_project_operations p ON p.creative_project_operation_id=d.predecessor_operation_id AND p.creative_work_project_id=o.creative_work_project_id AND p.plan_status<>'retired'
+   WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY d.creative_project_operation_id,d.predecessor_operation_id LIMIT 301`).bind(id).all(),
+  db.prepare(`SELECT MIN(ends_at_utc) recorded_deadline FROM creative_resource_calendar_entries WHERE creative_work_project_id=? AND entry_kind='project_deadline' AND entry_status='active'`).bind(id).all()
  ]);
  const limits=[40,80,40,20,40,40],data=[ops,resources,calendar,recipes,forecast,equipment].map(rows);
- if([ops,resources,calendar,recipes,forecast,equipment].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
- return {project,observed_at:now.toISOString(),from,to,operations:data[0].slice(0,40),resources:data[1].slice(0,80),
+ if([ops,resources,calendar,recipes,forecast,equipment,dependencies,deadline].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete planning source');
+ return {project,observed_at:now.toISOString(),from,to,scheduling_build:787,schedule_review:dependencyForecast(data[0].slice(0,40),rows(dependencies).slice(0,300),rows(deadline)[0]?.recorded_deadline,now.getTime(),data[0].length>40||rows(dependencies).length>300),operations:data[0].slice(0,40),resources:data[1].slice(0,80),
    calendar:data[2].slice(0,40),recipes:data[3].slice(0,20),forecast_build:782,
    material_forecast:data[4].slice(0,40).map(r=>{
     const valid=r.source_type==='supply'&&r.is_active===1&&r.valid_lines===r.line_count&&

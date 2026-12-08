@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20350000,
+    "max_runtime_source_bytes": 20355000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "787",
+      "date": "2026-12-07",
+      "scope": "Private dependency scheduling review and conditional optimistic timing, no delivery commitment",
+      "measured_source_gate_run": 47864670475,
+      "measured_baseline_sha": "8dd7da0b3d01e944a953ea01da83b89fd8f1d317",
+      "measured_runtime_source_bytes": 20349198,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 1466
+        },
+        {
+          "path": "functions/api/admin/_lib/crossProjectCapacity.js",
+          "delta": 2904
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 1150
+        }
+      ],
+      "measured_additional_bytes": 5520,
+      "estimated_combined_runtime_source_bytes": 20354718,
+      "previous_limit_bytes": 20350000,
+      "new_limit_bytes": 20355000,
+      "delta_bytes": 5000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact Build786 CI baseline plus measured existing-file growth. No new files, schema or scheduling writes. All individual and inline gates retained."
+    },
     {
       "build": "786",
       "date": "2026-12-07",
