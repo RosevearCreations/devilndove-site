@@ -198,6 +198,8 @@ test('774 actual source plan SQL: project isolation, active bookings, approved r
  const sqlite=new DatabaseSync(':memory:');
  try{
  sqlite.exec(`CREATE TABLE creative_work_projects(creative_work_project_id INTEGER PRIMARY KEY,project_title,project_status,project_type);
+ CREATE TABLE creative_work_order_events(creative_work_project_id INTEGER,creative_project_operation_id INTEGER,creative_work_order_event_id INTEGER,event_kind TEXT,to_status TEXT);
+ CREATE TABLE creative_project_operation_dependencies(creative_project_operation_id INTEGER,predecessor_operation_id INTEGER,dependency_type TEXT);
  CREATE TABLE inventory_processes(inventory_process_id INTEGER PRIMARY KEY,process_name);
  CREATE TABLE creative_project_operations(creative_project_operation_id INTEGER PRIMARY KEY,creative_work_project_id,inventory_process_id,operation_order,operation_title,plan_status,planned_duration_minutes);
  CREATE TABLE creative_project_operation_resources(creative_project_operation_resource_id INTEGER PRIMARY KEY,creative_project_operation_id,resource_role,planned_quantity,planned_unit,site_item_inventory_id);
@@ -209,6 +211,8 @@ test('774 actual source plan SQL: project isolation, active bookings, approved r
  INSERT INTO creative_work_projects VALUES(17,'Private casting','in_progress','maker_project'),(18,'Other project','active','maker_project'),(19,'Archived','archived','research');
  INSERT INTO inventory_processes VALUES(1,'Casting'),(2,'Laser');
  INSERT INTO creative_project_operations VALUES(11,17,1,1,'Prepare mould','planned',45),(12,17,1,2,'Pour','blocked',NULL),(13,17,2,3,'Retired','retired',1),(21,18,2,1,'Other project operation','ready',5);
+ INSERT INTO creative_work_order_events VALUES(17,11,1,'transition','ready'),(18,11,2,'transition','completed');
+ INSERT INTO creative_project_operation_dependencies VALUES(12,11,'finish_to_start'),(12,21,'finish_to_start'),(21,11,'finish_to_start');
  INSERT INTO site_item_inventory VALUES(101,'Silver',1),(102,'Old fixture',0);
  INSERT INTO creative_project_operation_resources VALUES(1,11,'material',5,'g',101),(2,12,'fixture',NULL,NULL,102),(3,21,'tool',1,'unit',102),(4,13,'tool',1,'unit',102);
  INSERT INTO workshop_knowledge_entries VALUES(1,'Casting evidence','approved'),(2,'Related casting','approved'),(3,'Superseded','approved'),(4,'Hidden','draft'),(5,'Unrelated','approved');
@@ -260,7 +264,7 @@ test('774 actual source plan SQL: project isolation, active bookings, approved r
  assert.equal((await get('?view=planning&project_id=19')).status,404);
  const response=await get('?view=planning&project_id=17');assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'private,no-store');
  const plan=await response.json();
- assert.equal(plan.planning_build,774);assert.equal(plan.forecast_build,782);
+ assert.equal(plan.planning_build,774);assert.equal(plan.forecast_build,782);assert.equal(plan.scheduling_build,787);assert.equal(plan.schedule_review.pending[0].work_status,'ready');assert.equal(plan.schedule_review.pending[1].unmet_predecessors,1);assert.ok(plan.schedule_review.issues.includes('Missing, retired or foreign predecessor'));assert.equal(plan.schedule_review.optimistic_finish,null);assert.equal(plan.schedule_review.deadline_state,'OVERDUE / DUE NOW');
  const silver=plan.material_forecast.find(x=>x.site_item_inventory_id===101);assert.equal(silver.gross_stock_demand,10);assert.equal(silver.own_reserved,2);assert.equal(silver.available_for_project,5);assert.equal(silver.gross_shortfall,5);assert.equal(silver.indicative_shortfall_cost_cents,2500);assert.equal(silver.sample_count,1);assert.ok(Math.abs(silver.observed_days-5)<0.001);
  assert.equal(plan.material_forecast.find(x=>x.site_item_inventory_id===102).gross_shortfall,null);assert.equal(plan.material_forecast.find(x=>x.site_item_inventory_id===999).gross_shortfall,null);assert.deepEqual(plan.operations.map(o=>o.creative_project_operation_id),[11,12]);
  assert.deepEqual(plan.resources.map(o=>o.item_name),['Silver','Lathe','Old fixture','Laser','Unreviewed tool']);assert.deepEqual(plan.calendar.map(o=>o.title),['Active booking','Lathe booking']);
@@ -271,7 +275,7 @@ test('774 actual source plan SQL: project isolation, active bookings, approved r
  assert.equal(plan.physical_availability_verified,false);assert.equal(plan.automatic_recipe_application,false);
  for(let i=30;i<75;i++)sqlite.prepare('INSERT INTO creative_project_operations VALUES(?,?,?,?,?,?,?)').run(i,17,1,i,'More','planned',1);
  for(let i=1100;i<1141;i++)sqlite.prepare('INSERT INTO maker_project_bom_lines VALUES(?,?,?,?,?,?)').run(i,17,'planned',1,1,'g');
- const bounded=await (await get('?view=planning&project_id=17')).json();assert.equal(bounded.material_forecast.length,40);assert.equal(bounded.forecast_truncated,true);assert.equal(bounded.operations.length,40);assert.equal(bounded.truncated,true);
+ const bounded=await (await get('?view=planning&project_id=17')).json();assert.equal(bounded.material_forecast.length,40);assert.equal(bounded.forecast_truncated,true);assert.equal(bounded.operations.length,40);assert.equal(bounded.truncated,true);assert.ok(bounded.schedule_review.issues.includes('Operation or dependency scope truncated'));
  sqlite.exec('DROP TABLE workshop_knowledge_recipe_versions');
  assert.equal((await get('?view=planning&project_id=17')).status,503);
  }finally{sqlite.close();}

@@ -92,3 +92,35 @@ export function buildCapacityReport({projects=[],stations=[],storyLinks=[],requi
  const priority=open===0?'NO OPEN OPERATIONS':row.maintenance_conflicts>0||row.blocked_operations>0?'BLOCKER REVIEW':!valid?'DEADLINE UNKNOWN':parsed<=now?'OVERDUE / DUE NOW':parsed<=now+7*86400000?'DUE WITHIN 7 DAYS':'PLANNED DEADLINE';
  return {...row,priority,recorded_deadline:valid?deadline:null,open_estimates_complete:open!==null&&row.missing_open_estimates===0,actual_capacity_verified:false};
  }
+
+ // Build 787: dependency-only optimistic elapsed time, never a delivery promise.
+ export function dependencyForecast(ops,edges,deadline,now,truncated=false){
+ const map=new Map(ops.map(o=>[o.creative_project_operation_id,o])),parents=new Map(),issues=new Set(),visiting=new Set(),memo=new Map();
+ if(truncated)issues.add('Operation or dependency scope truncated');
+ if(!ops.length)issues.add('No active operation plans');
+ for(const e of edges){
+  const id=e.creative_project_operation_id,p=e.matched_predecessor_id;
+  if(!map.has(id)||!map.has(p)){issues.add('Missing, retired or foreign predecessor');continue;}
+  if(!parents.has(id))parents.set(id,[]);parents.get(id).push(p);
+ }
+ const open=ops.filter(o=>o.work_status!=='completed');
+ const pending=ops.map(o=>({operation_id:o.creative_project_operation_id,title:o.operation_title,work_status:o.work_status,unmet_predecessors:(parents.get(o.creative_project_operation_id)||[]).filter(p=>map.get(p).work_status!=='completed').length}));
+ for(const o of open){
+  if(!['not_started','ready'].includes(o.work_status)||o.plan_status==='blocked'||o.plan_status==='draft')issues.add('Blocked, draft, cancelled or partially executed operation requires review');
+  if(!Number.isFinite(o.planned_duration_minutes)||o.planned_duration_minutes<0)issues.add('Missing or invalid planned duration');
+ }
+ function visit(id){
+  if(visiting.has(id)){issues.add('Dependency cycle');return 0;}
+  if(memo.has(id))return memo.get(id);
+  visiting.add(id);const o=map.get(id),ps=parents.get(id)||[];
+  const before=Math.max(0,...ps.map(visit));visiting.delete(id);
+  if(o.work_status==='completed'&&ps.some(p=>map.get(p).work_status!=='completed'))issues.add('Completed operation has unfinished predecessor');
+  const value=o.work_status==='completed'?0:before+(Number.isFinite(o.planned_duration_minutes)?Math.max(0,o.planned_duration_minutes):0);
+  memo.set(id,value);return value;
+ }
+ const longest=Math.max(0,...ops.map(o=>visit(o.creative_project_operation_id)));
+ const validDeadline=typeof deadline==='string'&&Number.isFinite(Date.parse(deadline))&&new Date(deadline).toISOString().replace('.000Z','Z')===deadline;
+ const optimistic=issues.size?null:longest,possible=optimistic!==null&&Number.isFinite(now+optimistic*60000)&&Math.abs(now+optimistic*60000)<=8640000000000000;
+ const finish=possible&&open.length?new Date(now+optimistic*60000).toISOString():null;
+ return {pending,issues:[...issues],open_count:open.length,dependency_only_minutes:possible?optimistic:null,optimistic_finish:finish,recorded_deadline:validDeadline?deadline:null,deadline_state:!open.length&&ops.length&&!issues.size?'NO OPEN OPERATIONS':!validDeadline?'DEADLINE UNKNOWN':Date.parse(deadline)<=now?'OVERDUE / DUE NOW':!finish?'FORECAST UNAVAILABLE':Date.parse(finish)>Date.parse(deadline)?'PLAN EXCEEDS DEADLINE EVEN WITHOUT WAITING':'DEADLINE NOT PROVEN',delivery_verified:false};
+ }
