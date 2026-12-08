@@ -101,6 +101,12 @@ evidenceButton.addEventListener('click',async()=>{
   add(planningRoot,'a','Review finished quality & release').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
   add(planningRoot,'p','');add(planningRoot,'a','Open project costing & pricing').href='/admin/project-costs/?project_id='+encodeURIComponent(id);
+  if(p.delivery_build===788){
+   group('Commission delivery review — not shipment authorization',p.commission_delivery,r=>'Request #'+r.custom_request_id+' · '+r.review_state+' · review '+(r.decision||'none')+' · current proof '+qty(r.current_proof_id)+' / '+(r.proof_status||'unknown')+' · quality '+(r.latest_quality_decision||'unknown')+' · traveler '+r.completed_steps+'/'+r.total_steps+' · order '+qty(r.order_id)+' · packing '+r.packing_reviews+' · matching receipts '+r.matching_receipts+' · historical exceptions '+r.historical_exceptions+' · aftercare reviews '+r.aftercare_reviews+' · '+r.review_reasons.join('; '),'No current commission linked to this project.');
+   if(p.delivery_truncated)add(planningRoot,'p','Partial commission review — inspect original records.');
+   for(const r of p.commission_delivery){add(planningRoot,'a','Review commission #'+r.custom_request_id).href='/admin/commission-workbench/?request_id='+encodeURIComponent(r.custom_request_id);if(r.order_id)add(planningRoot,'a','Review delivery evidence for order #'+r.order_id).href='/admin/order-fulfillment-care/?order_id='+encodeURIComponent(r.order_id);}
+   add(planningRoot,'p','Historical exceptions are not cleared by a later receipt or aftercare note. A receipt is evidence, not proof of final delivery. Review original records; no shipment, refund or customer contact is initiated.');
+  }
   if(p.quality_trends_build===785){
    add(planningRoot,'h4','Quality trends & continuous improvement — recorded evidence');
    if(p.quality_trends_truncated)add(planningRoot,'p','Partial quality results — inspect original records before drawing conclusions.');

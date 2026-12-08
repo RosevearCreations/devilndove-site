@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20355000,
+    "max_runtime_source_bytes": 20362000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,33 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "788",
+      "date": "2026-12-08",
+      "scope": "Private commission delivery readiness, source-linked review and exception history",
+      "measured_source_gate_run": 47960345431,
+      "measured_baseline_sha": "babbcb62a4e531a7f671197ab5bf0ce9f626f7f6",
+      "measured_runtime_source_bytes": 20354718,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 4825
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 1395
+        }
+      ],
+      "measured_additional_bytes": 6220,
+      "estimated_combined_runtime_source_bytes": 20360938,
+      "previous_limit_bytes": 20355000,
+      "new_limit_bytes": 20362000,
+      "delta_bytes": 7000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact Build787 CI baseline plus measured existing-file growth. No new runtime files, schema or delivery writes. Individual and inline gates unchanged."
+    },
     {
       "build": "787",
       "date": "2026-12-07",
