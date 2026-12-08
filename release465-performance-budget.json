@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20362000,
+    "max_runtime_source_bytes": 20363000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,35 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "790",
+      "date": "2026-12-08",
+      "scope": "Private workshop receipt/audit reconciliation and source revision drift",
+      "measured_source_gate_run": 48087015308,
+      "measured_baseline_sha": "0034863fb78250e8fdb6914eb548a63c030651a5",
+      "measured_runtime_source_bytes": 20360938,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 1644
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 396
+        }
+      ],
+      "measured_additional_bytes": 2040,
+      "estimated_combined_runtime_source_bytes": 20362978,
+      "measured_candidate_sha": "fbd92d9560587543aafb0d093fb01be0aec80152",
+      "measured_candidate_gate_run": 48087541287,
+      "previous_limit_bytes": 20362000,
+      "new_limit_bytes": 20363000,
+      "delta_bytes": 1000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact candidate source gate measured 978 bytes above previous limit, matching independently measured existing-file growth. Minimal 1,000-byte total adjustment; no new runtime files, schema, audit mutation or individual/inline gate change. Retain all source and deployment checks."
+    },
     {
       "build": "788",
       "date": "2026-12-08",
