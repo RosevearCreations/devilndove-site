@@ -230,18 +230,52 @@ async function productionEvidence(db,id){
 }
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}
+const auditPath='/api/admin/workshop-production-657',repairAction='workshop_793_receipt_repair';
+const uuid793=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const validReceipt=(r,id)=>r.project_id===id&&uuid793.test(r.receipt_id)&&/^[a-f0-9]{64}$/.test(r.source_revision)&&/^[a-f0-9]{64}$/.test(r.payload_sha256)&&Number.isFinite(Date.parse(r.recorded_at))&&r.master_event_sent===false;
+function repairMatches(a,r){const d=a.details;return a.action_type===repairAction&&Number.isSafeInteger(a.actor_user_id)&&a.actor_user_id>0&&a.actor_user_id!==r.actor_user_id&&d.original_actor_user_id===r.actor_user_id&&d.original_action==='workshop_657_review_'+r.qa_decision&&d.source_revision===r.source_revision&&d.original_payload_sha256===r.payload_sha256&&d.original_recorded_at===r.recorded_at&&d.reconstructed_from_private_receipt===true&&d.independently_verified===false&&d.product_or_stock_changed===false&&d.owner_attested===false;}
 async function reconcileAudit(db,id,doc,revision){
  try{
  const result=await db.prepare(`SELECT actor_user_id,action_type,details_json FROM admin_action_audit WHERE target_type='creative_work_project' AND target_key=? AND request_method='POST' AND request_path='/api/admin/workshop-production-657' ORDER BY created_at DESC LIMIT 241`).bind(String(id)).all();
  if(result.success===false||!Array.isArray(result.results)||result.results.length>240)throw Error('Audit scope unavailable');
  const parsed=result.results.map(r=>({...r,details:JSON.parse(r.details_json)}));
+ if(parsed.some(a=>!a.details||typeof a.details!=='object'||!uuid793.test(a.details.receipt_id||'')))throw Error('Invalid audit evidence');
  const receipts=doc.receipts.map(r=>{
  const matches=parsed.filter(a=>a.details?.receipt_id===r.receipt_id);
  const exact=matches.filter(a=>a.actor_user_id===r.actor_user_id&&a.action_type==='workshop_657_review_'+r.qa_decision&&a.details.source_revision===r.source_revision&&a.details.owner_attested===true&&a.details.independently_verified===false&&a.details.product_or_stock_changed===false);
- return {receipt_id:r.receipt_id,state:matches.length===0?'MISSING':matches.length!==1?'DUPLICATE':exact.length!==1?'MISMATCH':'MATCHED'};
+ const repaired=matches.length===1&&validReceipt(r,id)&&repairMatches(matches[0],r);
+ return {receipt_id:r.receipt_id,original_actor_user_id:r.actor_user_id,repair_actor_user_id:repaired?matches[0].actor_user_id:null,state:matches.length===0?'MISSING':matches.length!==1?'DUPLICATE':repaired?'REPAIRED':exact.length!==1?'MISMATCH':'MATCHED'};
  });
- return {state:doc.version!==doc.receipts.length||receipts.some(r=>r.state!=='MATCHED')||parsed.length!==receipts.length?'REVIEW_REQUIRED':receipts.length?'MATCHED':'NO_RECORDS',receipts,unlinked:parsed.filter(a=>!doc.receipts.some(r=>r.receipt_id===a.details?.receipt_id)).length,current_source:doc.receipts[0]?doc.receipts[0].source_revision===revision:null};
+ return {state:doc.version!==doc.receipts.length||receipts.some(r=>!['MATCHED','REPAIRED'].includes(r.state))||parsed.length!==receipts.length?'REVIEW_REQUIRED':receipts.some(r=>r.state==='REPAIRED')?'RECONCILED_WITH_REPAIR':receipts.length?'MATCHED':'NO_RECORDS',receipts,unlinked:parsed.filter(a=>!doc.receipts.some(r=>r.receipt_id===a.details?.receipt_id)).length,current_source:doc.receipts[0]?doc.receipts[0].source_revision===revision:null};
  }catch{return {state:'UNAVAILABLE',receipts:[],unlinked:null,current_source:null};}
+}
+// Single conditional INSERT prevents a delayed original append duplicating a repair.
+async function appendReceiptAudit(db,id,actor,action,details,journal=null){
+ const sql=`INSERT INTO admin_action_audit
+ (actor_user_id,action_type,target_type,target_key,request_method,request_path,details_json,created_at)
+ SELECT ?,?,?,?,?,?,?,CURRENT_TIMESTAMP
+ WHERE NOT EXISTS(SELECT 1 FROM admin_action_audit WHERE target_type='creative_work_project' AND target_key=?
+ AND request_method='POST' AND request_path=? AND CASE WHEN json_valid(details_json) THEN
+ json_extract(details_json,'$.receipt_id')=? ELSE 1 END)`+
+ (journal===null?'':` AND EXISTS(SELECT 1 FROM app_settings WHERE setting_key=? AND is_public=0 AND setting_value=?)`);
+ return db.prepare(sql).bind(actor,action,'creative_work_project',String(id),'POST',auditPath,JSON.stringify(details),String(id),auditPath,details.receipt_id,...(journal===null?[]:[PREFIX+id,journal])).run();
+}
+async function repairReceipt(access,b){
+ if(Object.keys(b).sort().join(',')!=='action,confirm,expected_version,project_id,receipt_id'||b.confirm!==true||!Number.isSafeInteger(b.project_id)||!projectId(b.project_id)||!uuid793.test(b.receipt_id)||!Number.isSafeInteger(b.expected_version)||b.expected_version<1)return respond({ok:false,error:'Exact project, receipt, journal version and explicit repair confirmation required.'},400);
+ const id=b.project_id,{row,doc}=await readJournal(access.db,id);
+ const candidates=doc.receipts.filter(r=>r.receipt_id===b.receipt_id),r=candidates[0];
+ if(!row||candidates.length!==1||doc.version!==doc.receipts.length||!validReceipt(r,id)||new Set(doc.receipts.map(x=>x.receipt_id)).size!==doc.receipts.length)return respond({ok:false,error:'Original private receipt not uniquely supported.'},409);
+ if(access.admin.user_id===r.actor_user_id)return respond({ok:false,error:'A different authorized Admin must review this missing audit record.'},403);
+ if(doc.version!==b.expected_version)return respond({ok:false,error:'Journal changed. Reload original receipt.'},409);
+ const check=await reconcileAudit(access.db,id,doc,null),state=check.receipts.find(x=>x.receipt_id===r.receipt_id)?.state;
+ if(state==='REPAIRED')return respond({ok:true,replayed:true,repair_state:state});
+ if(state!=='MISSING'||check.unlinked!==0||check.receipts.some(x=>!['MISSING','MATCHED','REPAIRED'].includes(x.state)))return respond({ok:false,error:'Only an unambiguous missing audit record can be repaired; inspect other exceptions.'},409);
+ const details={receipt_id:r.receipt_id,source_revision:r.source_revision,original_actor_user_id:r.actor_user_id,original_action:'workshop_657_review_'+r.qa_decision,original_payload_sha256:r.payload_sha256,original_recorded_at:r.recorded_at,reconstructed_from_private_receipt:true,owner_attested:false,independently_verified:false,product_or_stock_changed:false};
+ const result=await appendReceiptAudit(access.db,id,access.admin.user_id,repairAction,details,row.setting_value);
+ const after=await readJournal(access.db,id),proof=await reconcileAudit(access.db,id,after.doc,null);
+ const matched=proof.receipts.find(x=>x.receipt_id===r.receipt_id);
+ if(matched?.state!=='REPAIRED')return respond({ok:false,error:'Repair not verified. Reload original receipt; do not blindly retry.'},409);
+ return respond({ok:true,repair_state:'REPAIRED',replayed:Number(result?.meta?.changes)!==1,repair_actor_user_id:matched.repair_actor_user_id,independently_verified:false});
 }
 function clientView(source,doc){return {ok:true,...source,version:doc.version,
   review_history:doc.receipts.slice(0,60),current_owner_review:currentReview(doc),
@@ -294,6 +328,7 @@ export async function onRequestPost(ctx){
  if(!ctx.request.headers.get('Content-Type')?.toLowerCase().includes('application/json'))
    return respond({ok:false,error:'JSON content type required.'},415);
  let body;try{body=await ctx.request.json();}catch{return respond({ok:false,error:'Valid exact JSON review required.'},400);}
+ if(body?.action==='repair_audit_receipt'){try{return await repairReceipt(access,body);}catch{return respond({ok:false,error:'Repair outcome unavailable; reload receipt history before any further action.'},503);}}
  let review;try{review=normalizeWorkshopReview(body);}catch(e){return respond({ok:false,error:e.message},400);}
  try{
    const source=await loadSource(access.db,review.project_id);
@@ -343,13 +378,9 @@ export async function onRequestPost(ctx){
    if(!persisted||persisted.doc.version!==next.version||persisted.doc.receipts[0]?.receipt_id!==receipt.receipt_id)
      return respond({ok:false,code:'SAVE_OUTCOME_UNKNOWN',error:'Source write outcome unknown; check original receipt key. No automatic retry.'},503);
    let audit_recorded=true;
-   try{await access.db.prepare(`INSERT INTO admin_action_audit
-     (actor_user_id,action_type,target_type,target_key,request_method,request_path,details_json,created_at)
-     VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`)
-     .bind(access.admin.user_id,'workshop_657_review_'+review.qa_decision,
-       'creative_work_project',String(review.project_id),'POST','/api/admin/workshop-production-657',
-       JSON.stringify({receipt_id:receipt.receipt_id,source_revision:source.source_revision,
-         owner_attested:true,independently_verified:false,product_or_stock_changed:false})).run();}
+   try{const audit=await appendReceiptAudit(access.db,review.project_id,access.admin.user_id,'workshop_657_review_'+review.qa_decision,
+       {receipt_id:receipt.receipt_id,source_revision:source.source_revision,owner_attested:true,independently_verified:false,product_or_stock_changed:false});
+       audit_recorded=Number(audit?.meta?.changes)===1;}
    catch{audit_recorded=false;}
    const refreshed=await loadSource(access.db,review.project_id).catch(()=>null);
    const source_current=Boolean(refreshed&&refreshed.source_revision===source.source_revision);

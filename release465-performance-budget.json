@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20364000,
+    "max_runtime_source_bytes": 20370000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,33 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "793",
+      "date": "2026-12-09",
+      "scope": "Private receipt audit reconstruction with distinct actor and atomic absence guard",
+      "measured_source_gate_run": 48224182071,
+      "measured_baseline_sha": "2f9e971108b18937841aa8c14d1ec7e727e00abd",
+      "measured_runtime_source_bytes": 20363528,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/workshop-production-657.js",
+          "delta": 4828
+        },
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 1029
+        }
+      ],
+      "measured_additional_bytes": 5857,
+      "estimated_combined_runtime_source_bytes": 20369385,
+      "previous_limit_bytes": 20364000,
+      "new_limit_bytes": 20370000,
+      "delta_bytes": 6000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured existing-file growth from exact Build 792 source gate; retain all individual and file limits and independent CI."
+    },
     {
       "build": "789",
       "date": "2026-12-08",
