@@ -49,7 +49,12 @@ assert.ok(js.includes('review=recovery735'));
 assert.ok(auth.includes("context.waitUntil(requestRecovery734(db,env,request,body).catch(()=>null))"));
 assert.ok(auth.includes("return Number(result?.meta?.changes)===1;"));
 // Historical Build 735 checks must accept the *current* rolling queue after later builds.
-assert.ok(queue.includes('755')&&queue.includes('Current Rolling 20-Build Queue'));
+const novQueue=readFileSync(new URL('../docs/architecture/ARCHIVED_NEXT_20_BUILDS_742_755.md',import.meta.url),'utf8');
+assert.ok(novQueue.includes('755')&&novQueue.includes('Current Rolling 20-Build Queue'),'Preserve original November queue');
+const proposed=[...queue.matchAll(/^\| (\d+) \|/gm)].map(m=>Number(m[1]));
+assert.deepEqual(proposed,Array.from({length:20},(_,i)=>793+i),'Current rolling queue must contain exactly 20 sequential new proposals');
+assert.match(queue,/Future proposals: \*\*20\*\*/);
+assert.match(queue,/not completed or automatically authorized releases/);
 assert.ok(!queue.includes('| 736 |'), 'Completed 736 cannot be an unstarted future proposal');
 const archive=readFileSync(new URL('../docs/architecture/ARCHIVED_NEXT_20_BUILDS_383_412.md',import.meta.url),'utf8');
 assert.ok(archive.includes('383–392')&&archive.includes('403–412'),'Prior executed queue is preserved');
