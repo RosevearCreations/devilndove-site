@@ -493,3 +493,35 @@ test('792 interrupted audit persistence: original receipt readback, replay safet
  source.audit[0][6]='{malformed';assert.equal((await current(source)).audit_reconciliation.state,'UNAVAILABLE');
  assert.equal(source.writes,2);
 });
+
+test('793 real SQLite repair custody: independent actor, exact journal, conditional insert and replay',async()=>{
+ const original=db(),initial=await current(original);
+ original.auditFailure=true;
+ const saved=await (await onRequestPost(ctx(original,{method:'POST',body:review(initial.source_revision)}))).json();
+ assert.equal(saved.audit_recorded,false);
+ const sqlite=new DatabaseSync(':memory:');
+ try{
+ sqlite.exec("CREATE TABLE app_settings(setting_key TEXT PRIMARY KEY,setting_value TEXT,is_public INTEGER); CREATE TABLE admin_action_audit(actor_user_id INTEGER,action_type TEXT,target_type TEXT,target_key TEXT,request_method TEXT,request_path TEXT,details_json TEXT,created_at TEXT)");
+ const key='site.admin.workshop_production.v657.17',packed=original.docs.get(key);
+ sqlite.prepare('INSERT INTO app_settings VALUES(?,?,0)').run(key,packed);
+ const adapter={prepare(sql){return {bind(...args){return {first:async()=>sqlite.prepare(sql).get(...args)||null,all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>({meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}})};}};}};
+ const request={action:'repair_audit_receipt',project_id:17,receipt_id:saved.receipt.receipt_id,expected_version:1,confirm:true};
+ const post=(patch={},actor=8,opts={})=>onRequestPost(ctx(adapter,{actor,method:'POST',body:{...request,...patch},...opts}));
+ assert.equal((await post({},7)).status,403);
+ assert.equal((await post({},8,{role:'customer'})).status,401);
+ assert.equal((await post({},8,{origin:false})).status,403);
+ assert.equal((await post({confirm:false})).status,400);
+ assert.equal((await post({expected_version:2})).status,409);
+ assert.equal((await post({project_id:18})).status,409);
+ const repaired=await (await post()).json();
+ assert.equal(repaired.repair_state,'REPAIRED');assert.equal(repaired.repair_actor_user_id,8);
+ const replay=await (await post()).json();assert.equal(replay.replayed,true);
+ const audit=sqlite.prepare('SELECT * FROM admin_action_audit').all();assert.equal(audit.length,1);
+ assert.equal(audit[0].actor_user_id,8);assert.equal(audit[0].action_type,'workshop_793_receipt_repair');
+ const details=JSON.parse(audit[0].details_json);assert.equal(details.original_actor_user_id,7);assert.equal(details.owner_attested,false);assert.equal(details.independently_verified,false);
+ assert.equal(sqlite.prepare('SELECT setting_value FROM app_settings').get().setting_value,packed);
+ sqlite.exec("UPDATE admin_action_audit SET details_json='{broken'");
+ assert.equal((await post()).status,409);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM admin_action_audit').get().n,1);
+ }finally{sqlite.close();}
+});

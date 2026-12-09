@@ -170,7 +170,13 @@ function showSource(data){clearSource();source=data;version=data.version;
     ' • '+h.stage+' • '+h.progress_percent+'% estimated • QA '+h.qa_decision+
     ' • event '+h.source_event_id+' • '+h.review_note);
   const audit=data.audit_reconciliation;
-  if(audit){add($('dd657History'),'li','Audit reconciliation: '+audit.state+' · unlinked audit rows '+(audit.unlinked??'unknown')+' · latest source '+(audit.current_source===true?'current':audit.current_source===false?'changed':'unknown')+' (local readback only)');for(const r of audit.receipts)add($('dd657History'),'li',r.receipt_id+' · '+r.state);}
+  if(audit){add($('dd657History'),'li','Audit reconciliation: '+audit.state+' · unlinked audit rows '+(audit.unlinked??'unknown')+' · latest source '+(audit.current_source===true?'current':audit.current_source===false?'changed':'unknown')+' (local readback only)');for(const r of audit.receipts){const li=add($('dd657History'),'li',r.receipt_id+' · '+r.state+(r.repair_actor_user_id?' · reconstructed by Admin #'+r.repair_actor_user_id:''));if(r.state==='MISSING'){const button=add(li,'button','Review missing audit / reconstruct');button.type='button';button.addEventListener('click',async()=>{
+    if(busy||pendingKey||source!==data||!window.confirm('Reconstruct the missing audit entry from this exact private receipt? A different Admin must confirm. This does not certify QA or change the original receipt.'))return;
+    busy=true;button.disabled=true;$('dd657Save').disabled=true;
+    try{const result=await call(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'repair_audit_receipt',project_id:Number(p.creative_work_project_id),receipt_id:r.receipt_id,expected_version:data.version,confirm:true})});status('Audit '+result.repair_state+'; reload source. Original receipt unchanged.','success');}
+    catch(e){status(e.message+' Reload the receipt before further action.','error');}
+    finally{clearSource();busy=false;}
+   });}}}
   $('dd657Save').disabled=false;
 }
 $('dd657LoadProjects').addEventListener('click',async()=>{

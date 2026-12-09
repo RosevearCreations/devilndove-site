@@ -1,0 +1,5 @@
+# Build 793 — Workshop Audit Exception Repair & Receipt Custody
+
+From a private workshop project review history, inspect the original receipt marked MISSING. A different authorized Admin must explicitly confirm reconstruction. The original journal is not edited. The new audit row is attributed to the repairing Admin at actual insertion time and records the original actor, action, recorded time, revision and payload fingerprint separately. It does not imply the repairing Admin observed the workshop event or certified QA. Reconciliation shows REPAIRED / RECONCILED_WITH_REPAIR, never an original MATCHED audit row. Malformed, ambiguous, duplicate or mismatched audit records and stale journal versions fail closed. A conditional SQL insert prevents duplicate repair and delayed original append. No inventory, customer, payment or project-state mutation.
+
+Run the mandatory workshop lifecycle regression including the isolated SQLite repair test. Real production repair requires the two authorized actors and an actual missing receipt; do not invent or mutate business records for deployment testing.
