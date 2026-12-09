@@ -97,6 +97,9 @@ evidenceButton.addEventListener('click',async()=>{
    add(planningRoot,'p','Order #'+h.order_id+' · '+h.order_status+' · payment '+h.payment_status+' · '+(eligible?'Canada/pickup policy candidate':'Shipping policy HOLD')+' · latest packing/fulfilment evidence: '+(h.latest_fulfillment_evidence||'none recorded'));
    add(planningRoot,'a','Review packing, pickup or shipping for order #'+h.order_id).href='/admin/order-fulfillment-care/?order_id='+encodeURIComponent(h.order_id);
   }
+  add(planningRoot,'h4','Workshop reporting — returned records only');
+  for(const [label,count] of [['Reviewed runs',p.runs.filter(r=>r.run_status==='reviewed').length],['QA exceptions',p.qa_checks.filter(q=>!['pass','not_applicable'].includes(q.qa_status)).length],['Material postings',p.postings.length],['Commission holds',(p.commission_delivery||[]).filter(r=>r.review_reasons.length).length]])add(planningRoot,'p',label+': '+count);
+  add(planningRoot,'p',p.truncated?'Partial reporting scope.':'Returned scope only; not financial totals.');
   add(planningRoot,'p','Review candidates are not permission to release, ship, book revenue or contact customers.');
   add(planningRoot,'a','Review finished quality & release').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';

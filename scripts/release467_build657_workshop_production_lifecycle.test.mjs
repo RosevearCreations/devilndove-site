@@ -455,3 +455,15 @@ test('790 reconciles private review and exact audit row without changing origina
  source.audit.push(original);source.project.updated_at='2026-12-08 12:00:00';assert.equal((await current(source)).audit_reconciliation.current_source,false);
  assert.equal(source.writes,writes);
 });
+
+test('791 offline workshop recovery rehearsal rejects drift, missing tables and same-file inputs',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const out=execFileSync('python',['scripts/build791_workshop_recovery.py','--self-test'],{cwd:root,encoding:'utf8'});
+ assert.match(out,/isolated fixture recovery checks passed/);
+});
+test('789 private workshop dashboard labels bounded reporting rather than financial totals',()=>{
+ const client=readFileSync(resolve(root,'public/js/admin-workshop-production-657.js'),'utf8');
+ assert.match(client,/Workshop reporting — returned records only/);
+ assert.match(client,/Partial reporting scope/);
+ assert.match(client,/not financial totals/);
+});

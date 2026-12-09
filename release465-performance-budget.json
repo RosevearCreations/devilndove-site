@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20363000,
+    "max_runtime_source_bytes": 20364000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,29 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "789",
+      "date": "2026-12-08",
+      "scope": "Consolidated workshop reporting: bounded source counts, no financial totals",
+      "measured_source_gate_run": 48087915520,
+      "measured_baseline_sha": "7d1f32bbdb2ca0c1e49c7b3751754c2194fc38dc",
+      "measured_runtime_source_bytes": 20362978,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "public/js/admin-workshop-production-657.js",
+          "delta": 550
+        }
+      ],
+      "measured_additional_bytes": 550,
+      "estimated_combined_runtime_source_bytes": 20363528,
+      "previous_limit_bytes": 20363000,
+      "new_limit_bytes": 20364000,
+      "delta_bytes": 1000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measure existing-file reporting growth; retain individual limits, 1890 file ceiling, and independent CI. Build 791 offline verification adds no runtime source."
+    },
     {
       "build": "790",
       "date": "2026-12-08",
