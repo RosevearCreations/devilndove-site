@@ -22,9 +22,9 @@ const events=[{creative_work_event_id:71,event_type:'result',event_title:'Actual
  occurred_at:'2026-11-09 10:30:00',entry_status:'active'}];
 const outputs=[{creative_work_output_id:11,output_key:'cast',output_label:'Sample cast',output_status:'planned',
  approval_status:'needs_review',updated_at:'2026-11-09 10:00:00'}];
-function db(){const docs=new Map(),audit=[];let writes=0,conflict=false;
+function db(){const docs=new Map(),audit=[];let writes=0,conflict=false,auditFailure=false;
  const state={project:{...proj},events:events.map(e=>({...e})),outputs:outputs.map(o=>({...o})),docs,audit,
-   get writes(){return writes},set conflict(v){conflict=v},prepare(sql){return{bind(...args){return{
+   get writes(){return writes},set conflict(v){conflict=v},set auditFailure(v){auditFailure=v},prepare(sql){return{bind(...args){return{
      async first(){
        if(sql.includes('FROM creative_work_projects')&&sql.includes('LIMIT 1'))
          return Number(args[0])===state.project.creative_work_project_id&&state.project.project_status!=='archived'?{...state.project}:null;
@@ -41,7 +41,7 @@ function db(){const docs=new Map(),audit=[];let writes=0,conflict=false;
        throw Error('Unmocked source all: '+sql.slice(0,80));
      },
      async run(){
-       if(sql.includes('INSERT INTO admin_action_audit')){audit.push(args);return {meta:{changes:1}};}
+       if(sql.includes('INSERT INTO admin_action_audit')){if(auditFailure)throw Error('Injected audit storage outage');audit.push(args);return {meta:{changes:1}};}
        writes++;if(conflict)return {meta:{changes:0}};
        if(sql.includes('INSERT INTO app_settings')){if(docs.has(args[0]))return {meta:{changes:0}};
          docs.set(args[0],args[1]);return {meta:{changes:1}};}
@@ -466,4 +466,30 @@ test('789 private workshop dashboard labels bounded reporting rather than financ
  assert.match(client,/Workshop reporting — returned records only/);
  assert.match(client,/Partial reporting scope/);
  assert.match(client,/not financial totals/);
+});
+
+test('792 interrupted audit persistence: original receipt readback, replay safety and private reconciliation',async()=>{
+ const source=db(),snapshot=await current(source),body=review(snapshot.source_revision);
+ source.auditFailure=true;
+ const response=await onRequestPost(ctx(source,{method:'POST',body})),saved=await response.json();
+ assert.equal(response.status,200);assert.equal(saved.saved,true);assert.equal(saved.audit_recorded,false);
+ assert.equal(source.writes,1);assert.equal(source.audit.length,0);assert.match(saved.warning,/audit insertion failed/);
+ const recovered=await (await onRequestGet(ctx(source,{query:'?project_id=17&request_key='+body.request_key}))).json();
+ assert.equal(recovered.found,true);assert.equal(recovered.receipt.receipt_id,saved.receipt.receipt_id);
+ assert.equal((await onRequestGet(ctx(source,{role:'customer',query:'?project_id=17&request_key='+body.request_key}))).status,401);
+ assert.equal((await current(source)).audit_reconciliation.state,'REVIEW_REQUIRED');
+ assert.equal((await current(source)).audit_reconciliation.receipts[0].state,'MISSING');
+ source.auditFailure=false;
+ const replay=await (await onRequestPost(ctx(source,{method:'POST',body}))).json();
+ assert.equal(replay.replayed,true);assert.equal(source.writes,1);assert.equal(source.audit.length,0);
+ const next=await current(source);
+ const second=await (await onRequestPost(ctx(source,{method:'POST',body:review(next.source_revision,{expected_version:1,stage:'rework',qa_decision:'rework_required',source_event_id:69,progress_percent:45})}))).json();
+ assert.equal(second.saved,true);assert.equal(second.audit_recorded,true);
+ const final=await current(source);
+ assert.equal(final.version,2);assert.deepEqual(final.audit_reconciliation.receipts.map(x=>x.state),['MATCHED','MISSING']);
+ assert.equal(final.audit_reconciliation.state,'REVIEW_REQUIRED');
+ assert.equal(source.writes,2);assert.equal(source.audit.length,1);assert.equal(source.project.project_status,snapshot.project.project_status);
+ assert.equal(source.project.product_id,null);assert.equal(final.independently_verified,false);
+ source.audit[0][6]='{malformed';assert.equal((await current(source)).audit_reconciliation.state,'UNAVAILABLE');
+ assert.equal(source.writes,2);
 });
