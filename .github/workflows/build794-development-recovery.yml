@@ -1,0 +1,46 @@
+name: Build 794 Development Recovery Rehearsal
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'scripts/build794_workshop_backup_freshness.py'
+      - 'scripts/build791_workshop_recovery.py'
+      - '.github/workflows/build794-development-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-development-export:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: c0d5bc25df16ae5b7d47c985c4b7b787
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Read-only Development export and isolated restore
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          grep -q '^DND_ENVIRONMENT = "development"$' wrangler.toml
+          grep -q '^database_id = "dbc1615b-dcbe-4951-973b-b47c99c73bfa"$' wrangler.toml
+          ! grep -q 'f34a741b-0000-45b0-9a96-6be08754d563' wrangler.toml
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          if ! npx --yes wrangler@4.128.0 d1 export devilndove-dev --remote --output "$work/export.sql" > "$work/export.log" 2>&1; then
+            echo 'Development export unavailable; raw provider output withheld.'
+            exit 1
+          fi
+          completed="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          python scripts/build794_workshop_backup_freshness.py --export "$work/export.sql" --started "$started" --completed "$completed"
+          echo "Exact Development SHA: $GITHUB_SHA"

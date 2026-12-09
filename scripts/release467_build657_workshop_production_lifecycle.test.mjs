@@ -525,3 +525,8 @@ test('793 real SQLite repair custody: independent actor, exact journal, conditio
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM admin_action_audit').get().n,1);
  }finally{sqlite.close();}
 });
+
+test('794 isolated timed backup export recovery and stale/tampered evidence fail closed',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ assert.match(execFileSync('python',['scripts/build794_workshop_backup_freshness.py','--self-test'],{cwd:root,encoding:'utf8'}),/timed recovery and freshness fixture checks passed/);
+});
