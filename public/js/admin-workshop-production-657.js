@@ -97,6 +97,9 @@ evidenceButton.addEventListener('click',async()=>{
    add(planningRoot,'p','Order #'+h.order_id+' · '+h.order_status+' · payment '+h.payment_status+' · '+(eligible?'Canada/pickup policy candidate':'Shipping policy HOLD')+' · latest packing/fulfilment evidence: '+(h.latest_fulfillment_evidence||'none recorded'));
    add(planningRoot,'a','Review packing, pickup or shipping for order #'+h.order_id).href='/admin/order-fulfillment-care/?order_id='+encodeURIComponent(h.order_id);
   }
+  add(planningRoot,'h4','Workshop reporting — returned records only');
+  for(const [label,count] of [['Reviewed runs',p.runs.filter(r=>r.run_status==='reviewed').length],['QA exceptions',p.qa_checks.filter(q=>!['pass','not_applicable'].includes(q.qa_status)).length],['Material postings',p.postings.length],['Commission holds',(p.commission_delivery||[]).filter(r=>r.review_reasons.length).length]])add(planningRoot,'p',label+': '+count);
+  add(planningRoot,'p',p.truncated?'Partial reporting scope.':'Returned scope only; not financial totals.');
   add(planningRoot,'p','Review candidates are not permission to release, ship, book revenue or contact customers.');
   add(planningRoot,'a','Review finished quality & release').href='/admin/finished-quality/?project_id='+encodeURIComponent(id);
   const link=add(planningRoot,'a','Open original production run evidence');link.href='/admin/custom-request/';
@@ -166,6 +169,8 @@ function showSource(data){clearSource();source=data;version=data.version;
   for(const h of history)add($('dd657History'),'li',h.recorded_at+' • #'+h.receipt_id+
     ' • '+h.stage+' • '+h.progress_percent+'% estimated • QA '+h.qa_decision+
     ' • event '+h.source_event_id+' • '+h.review_note);
+  const audit=data.audit_reconciliation;
+  if(audit){add($('dd657History'),'li','Audit reconciliation: '+audit.state+' · unlinked audit rows '+(audit.unlinked??'unknown')+' · latest source '+(audit.current_source===true?'current':audit.current_source===false?'changed':'unknown')+' (local readback only)');for(const r of audit.receipts)add($('dd657History'),'li',r.receipt_id+' · '+r.state);}
   $('dd657Save').disabled=false;
 }
 $('dd657LoadProjects').addEventListener('click',async()=>{

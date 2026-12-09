@@ -230,6 +230,19 @@ async function productionEvidence(db,id){
 }
 async function readJournal(db,id){const row=await db.prepare(`SELECT setting_value,is_public FROM app_settings
   WHERE setting_key=? LIMIT 1`).bind(PREFIX+id).first();return {row,doc:decodeJournal(row)};}
+async function reconcileAudit(db,id,doc,revision){
+ try{
+ const result=await db.prepare(`SELECT actor_user_id,action_type,details_json FROM admin_action_audit WHERE target_type='creative_work_project' AND target_key=? AND request_method='POST' AND request_path='/api/admin/workshop-production-657' ORDER BY created_at DESC LIMIT 241`).bind(String(id)).all();
+ if(result.success===false||!Array.isArray(result.results)||result.results.length>240)throw Error('Audit scope unavailable');
+ const parsed=result.results.map(r=>({...r,details:JSON.parse(r.details_json)}));
+ const receipts=doc.receipts.map(r=>{
+ const matches=parsed.filter(a=>a.details?.receipt_id===r.receipt_id);
+ const exact=matches.filter(a=>a.actor_user_id===r.actor_user_id&&a.action_type==='workshop_657_review_'+r.qa_decision&&a.details.source_revision===r.source_revision&&a.details.owner_attested===true&&a.details.independently_verified===false&&a.details.product_or_stock_changed===false);
+ return {receipt_id:r.receipt_id,state:matches.length===0?'MISSING':matches.length!==1?'DUPLICATE':exact.length!==1?'MISMATCH':'MATCHED'};
+ });
+ return {state:doc.version!==doc.receipts.length||receipts.some(r=>r.state!=='MATCHED')||parsed.length!==receipts.length?'REVIEW_REQUIRED':receipts.length?'MATCHED':'NO_RECORDS',receipts,unlinked:parsed.filter(a=>!doc.receipts.some(r=>r.receipt_id===a.details?.receipt_id)).length,current_source:doc.receipts[0]?doc.receipts[0].source_revision===revision:null};
+ }catch{return {state:'UNAVAILABLE',receipts:[],unlinked:null,current_source:null};}
+}
 function clientView(source,doc){return {ok:true,...source,version:doc.version,
   review_history:doc.receipts.slice(0,60),current_owner_review:currentReview(doc),
   allowed_stages:STAGES,allowed_qa:QA,allowed_purposes:PURPOSES,
@@ -270,7 +283,7 @@ export async function onRequestGet(ctx){
    const source=await loadSource(access.db,id);
    if(!source)return respond({ok:false,error:'Creative Project not found or archived.'},404);
    const {doc}=await readJournal(access.db,id);
-   return respond(clientView(source,doc));
+   return respond({...clientView(source,doc),audit_reconciliation:await reconcileAudit(access.db,id,doc,source.source_revision)});
  }catch{return respond({ok:false,error:'Original source or private workshop review unavailable. No cached approval returned.'},503);}
 }
 
