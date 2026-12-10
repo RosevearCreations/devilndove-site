@@ -1,6 +1,6 @@
 // Release 467 Build 449 — source-read-only project cost workbook + immutable pricing reviews.
 import {getAdminUserFromRequest,getDb,jsonResponse,auditAdminAction} from '../_lib/adminAudit.js';
-import {projectCostProjection} from './_lib/projectCosting.mjs';
+import {projectCostProjection,ledgerReviewSql,reconcileLedger} from './_lib/projectCosting.mjs';
 const rows=x=>Array.isArray(x?.results)?x.results:[];
 const validId=x=>Number.isSafeInteger(Number(x))&&Number(x)>0?Number(x):0;
 const clean=(x,n)=>String(x??'').trim().slice(0,n);
@@ -19,7 +19,7 @@ async function detail(db,projectId){
  const project=await db.prepare(`SELECT creative_work_project_id,project_key,project_title,project_type,project_status
   FROM creative_work_projects WHERE creative_work_project_id=?`).bind(projectId).first();
  if(!project)return null;
- const [history,planned,actual,time,production,quality,finance]=await Promise.all([
+ const [history,planned,actual,time,production,quality,finance,ledger]=await Promise.all([
   db.prepare(`SELECT * FROM maker_project_cost_reviews WHERE creative_work_project_id=? ORDER BY maker_project_cost_review_id DESC LIMIT 31`).bind(projectId).all(),
   db.prepare(`SELECT COUNT(*) line_count,
    SUM(CASE WHEN i.unit_cost_cents>0 AND l.usage_units_per_stock_unit_snapshot>0 THEN 1 ELSE 0 END) valued_lines,
@@ -48,11 +48,14 @@ async function detail(db,projectId){
   db.prepare(`SELECT COUNT(*) attempts,SUM(CASE WHEN outcome IN ('reject','scrap','salvage','abandoned') THEN 1 ELSE 0 END) failed_attempts
    FROM maker_quality_attempts WHERE creative_work_project_id=?`).bind(projectId).first(),
   db.prepare(`SELECT labour_rate_cents,packaging_cost_cents,overhead_cost_cents,revenue_cents
-   FROM creative_project_profitability WHERE creative_work_project_id=?`).bind(projectId).first()
+   FROM creative_project_profitability WHERE creative_work_project_id=?`).bind(projectId).first(),
+  db.prepare(ledgerReviewSql).bind(projectId).all()
  ]);
+ if(ledger?.success===false||!Array.isArray(ledger?.results))throw Error('Ledger read incomplete');
+ const reconciliation=reconcileLedger(ledger.results);
  const reviews=rows(history),latest=reviews[0]||null;
  return {project,reviews,reviews_truncated:reviews.length>30,current_review:latest,
-  source_summary:{planned,actual,time,production,quality,finance_reference:finance},
+  ledger_reconciliation:reconciliation,source_summary:{planned,actual,time,production,quality,finance_reference:finance},
   cost:projectCostProjection({review:latest||{},planned,actual,time,production,quality}),safety,
   note:'Actual Inventory costs use current item unit cost as an estimate. BOM planned values, Creative time and historical Finance views are comparisons, not additional expenses. The latest reviewed scenario is an estimate, never a sale or a ledger posting.'};
 }

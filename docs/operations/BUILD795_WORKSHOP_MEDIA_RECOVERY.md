@@ -1,0 +1,7 @@
+# Build 795 — Workshop Media Backup & Restoration Evidence
+
+The Development-only rehearsal lists up to 25 objects in each of the two fixed Development R2 buckets using the Cloudflare REST GET endpoints. It reads at most 8 MiB per object and 64 MiB per bucket per pass. It preserves content in a private temporary ZIP with an internal SHA-256 manifest, restores into a different local directory using safe opaque names, verifies original and restored bytes, then independently rereads source bytes and rechecks listing metadata. Raw media, keys and hashes are never logged or uploaded. No remote writes, Production access or new bucket are authorized. A truncated listing or budget skip is reported as incomplete scope. Empty buckets are explicitly reported, and zero verified objects fails the run. Local copies are removed at exit; this is recovery evidence, not durable off-site backup or full bucket, metadata, database-reference or production recovery certification. The 25-object and byte bounds are initial safety limits. Use a separately authorized durable private backup destination for full retention.
+
+Mandatory fixture test checks altered source, unsafe path handling and corrupted archive. Real Development provider proof is separate from fixture pass. Run the Development-only workflow after the exact dev merge and verify its aggregate receipt before production promotion.
+
+Provider contract: https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/objects/

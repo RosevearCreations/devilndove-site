@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildCapacityReport,workloadSql,workloadReview,dependencyForecast} from '../functions/api/admin/_lib/crossProjectCapacity.js';
+import {buildCapacityReport,workloadSql,workloadReview,dependencyForecast,portfolioRunsSql,portfolioSummary} from '../functions/api/admin/_lib/crossProjectCapacity.js';
 test('shared demand across two distinct projects is not time conflict or actual availability',()=>{
  const report=buildCapacityReport({
   projects:[{creative_work_project_id:5,project_title:'Project A'},{creative_work_project_id:9,project_title:'Project B'}],
@@ -63,4 +63,21 @@ test('787 dependency-only timing rejects cycles, foreign/retired, unfinished par
  assert.equal(dependencyForecast([op(1,45),op(2,30,'completed')],[edge(2,1)],deadline,now).optimistic_finish,null);
  assert.equal(dependencyForecast(ops,[],deadline,now,true).optimistic_finish,null);
  assert.equal(dependencyForecast([op(1,null)],[],deadline,now).optimistic_finish,null);
+});
+
+test('796 portfolio aggregates exact project page, reviewed runs, distinct units and unknown values',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+ db.exec(`CREATE TABLE creative_work_projects(creative_work_project_id INTEGER PRIMARY KEY,project_status TEXT);
+ CREATE TABLE creative_project_production_runs(creative_work_project_id INTEGER,run_status TEXT,quantity_unit TEXT,actual_quantity,accepted_quantity);
+ INSERT INTO creative_work_projects VALUES(1,'active'),(2,'planning'),(3,'archived'),(4,'active');
+ INSERT INTO creative_project_production_runs VALUES(1,'reviewed','pieces',10,8),(2,'reviewed','pieces',NULL,2),(2,'reviewed','grams',500,400),(2,'reviewed',NULL,20,10),(1,'void','pieces',999,999),(3,'reviewed','pieces',999,999),(4,'reviewed','pieces',999,999);`);
+ const units=db.prepare(portfolioRunsSql).all(0,3);
+ const projects=[{project_status:'active'},{project_status:'planning'}],work=[{operation_count:2,blocked_operations:1,recorded_minutes:20,known_open_planned_minutes:60,open_estimates_complete:true},{operation_count:null,recorded_minutes:null,open_estimates_complete:false}];
+ const p=portfolioSummary(projects,work,units,{total:3,hasMore:true});
+ assert.equal(p.full_project_scope,false);assert.equal(p.blocked_projects,1);assert.equal(p.unknown_operation_projects,1);assert.equal(p.recorded_labour_minutes.value,20);assert.equal(p.recorded_labour_minutes.missing_projects,1);
+ assert.deepEqual(p.reviewed_run_quantities.find(x=>x.unit==='pieces'),{unit:'pieces',run_count:2,known_actual:10,known_accepted:10,missing_actual:1,missing_accepted:0});
+ assert.equal(p.reviewed_run_quantities.find(x=>x.unit==='grams').known_actual,500);assert.equal(p.reviewed_run_quantities.find(x=>x.unit===null).known_actual,null);assert.equal(p.financial_totals_verified,false);
+ assert.equal(portfolioSummary([],[],[],{total:0}).recorded_labour_minutes.value,null);
+ }finally{db.close();}
 });

@@ -1,0 +1,5 @@
+# Build 796 — Workshop Project Dashboard & Portfolio Reporting
+
+Existing authenticated Project Capacity Planner includes a bounded portfolio section. Count non-archived projects, recorded blockers, unknown operation records, incomplete estimates, recorded labour and known planned minutes. Group reviewed production quantities by recorded unit, exclude archived, void and out-of-page runs, expose missing values, cap unit groups and label partial pages. Unknown units have no quantity totals. These are not financial, machine capacity or physical completion totals. No mutation, new route, schema or new runtime file. Existing tests plus actual SQLite fixture enforce scope.
+
+Build 795 follow-up: Development R2 GET rehearsal returned 403 with standard deployment token. Use existing recovery authorization already used in prior R2 recovery workflows; keep explicit Development buckets, GET-only code, byte bounds and no raw logs or artifacts. Verify actual readback before production; if 403 persists, request a scoped read credential or review existing approved recovery path. Do not bypass proof.

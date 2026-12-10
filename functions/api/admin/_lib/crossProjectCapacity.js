@@ -124,3 +124,30 @@ export function buildCapacityReport({projects=[],stations=[],storyLinks=[],requi
  const finish=possible&&open.length?new Date(now+optimistic*60000).toISOString():null;
  return {pending,issues:[...issues],open_count:open.length,dependency_only_minutes:possible?optimistic:null,optimistic_finish:finish,recorded_deadline:validDeadline?deadline:null,deadline_state:!open.length&&ops.length&&!issues.size?'NO OPEN OPERATIONS':!validDeadline?'DEADLINE UNKNOWN':Date.parse(deadline)<=now?'OVERDUE / DUE NOW':!finish?'FORECAST UNAVAILABLE':Date.parse(finish)>Date.parse(deadline)?'PLAN EXCEEDS DEADLINE EVEN WITHOUT WAITING':'DEADLINE NOT PROVEN',delivery_verified:false};
  }
+
+// Build 796: bounded page portfolio, no unit conversion or financial inference.
+export const portfolioRunsSql=`SELECT TRIM(COALESCE(r.quantity_unit,'')) unit,COUNT(*) run_count,
+ SUM(CASE WHEN typeof(r.actual_quantity) IN ('integer','real') AND r.actual_quantity>=0 THEN r.actual_quantity END) known_actual,
+ SUM(CASE WHEN typeof(r.accepted_quantity) IN ('integer','real') AND r.accepted_quantity>=0 THEN r.accepted_quantity END) known_accepted,
+ SUM(CASE WHEN typeof(r.actual_quantity) IN ('integer','real') AND r.actual_quantity>=0 THEN 0 ELSE 1 END) missing_actual,
+ SUM(CASE WHEN typeof(r.accepted_quantity) IN ('integer','real') AND r.accepted_quantity>=0 THEN 0 ELSE 1 END) missing_accepted
+ FROM creative_project_production_runs r JOIN creative_work_projects p ON p.creative_work_project_id=r.creative_work_project_id
+ WHERE r.creative_work_project_id>? AND r.creative_work_project_id<=? AND COALESCE(p.project_status,'active')<>'archived' AND r.run_status='reviewed'
+ GROUP BY TRIM(COALESCE(r.quantity_unit,'')) ORDER BY unit LIMIT 101`;
+export function portfolioSummary(projects,workload,units,{cursor=0,hasMore=false,total=0}={}){
+ const statuses=new Map();
+ for(const p of projects){const status=p.project_status||'unknown';statuses.set(status,(statuses.get(status)||0)+1);}
+ const sumKnown=key=>{const known=workload.filter(r=>Number.isFinite(r[key])&&r[key]>=0);return {value:known.length?known.reduce((n,r)=>n+r[key],0):null,missing_projects:workload.length-known.length};};
+ const quantities=units.slice(0,100).map(r=>({unit:r.unit||null,run_count:r.run_count,
+ known_actual:r.unit?r.known_actual:null,known_accepted:r.unit?r.known_accepted:null,
+ missing_actual:r.missing_actual,missing_accepted:r.missing_accepted}));
+ return {build:796,scope:'LOADED_PROJECT_PAGE',loaded_projects:projects.length,total_non_archived_projects:total,
+ full_project_scope:cursor===0&&!hasMore&&projects.length===total,
+ status_counts:[...statuses].map(([status,count])=>({status,count})),
+ blocked_projects:workload.filter(r=>r.blocked_operations>0||r.maintenance_conflicts>0).length,
+ unknown_operation_projects:workload.filter(r=>r.operation_count==null).length,
+ recorded_labour_minutes:sumKnown('recorded_minutes'),known_open_plan_minutes:sumKnown('known_open_planned_minutes'),
+ projects_with_incomplete_open_estimates:workload.filter(r=>!r.open_estimates_complete).length,
+ reviewed_run_quantities:quantities,unit_groups_truncated:units.length>100,
+ financial_totals_verified:false,physical_completion_verified:false};
+}
