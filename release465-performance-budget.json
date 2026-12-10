@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20375000,
+    "max_runtime_source_bytes": 20381000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "797",
+      "date": "2026-12-10",
+      "scope": "Private workshop posting, unit, reversal and cost evidence reconciliation",
+      "measured_source_gate_run": 48451965226,
+      "measured_baseline_sha": "9cfdf4268480b97df049fe7593b6b415ec90b1b5",
+      "measured_runtime_source_bytes": 20374254,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/project-costs.js",
+          "delta": 284
+        },
+        {
+          "path": "functions/api/admin/_lib/projectCosting.mjs",
+          "delta": 5107
+        },
+        {
+          "path": "public/js/admin-project-costs.js",
+          "delta": 1225
+        }
+      ],
+      "measured_additional_bytes": 6616,
+      "estimated_combined_runtime_source_bytes": 20380870,
+      "previous_limit_bytes": 20375000,
+      "new_limit_bytes": 20381000,
+      "delta_bytes": 6000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact measured prior source plus existing-file growth; no new runtime files or individual limit change."
+    },
     {
       "build": "796",
       "date": "2026-12-09",
