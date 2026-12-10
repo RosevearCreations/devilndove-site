@@ -53,6 +53,8 @@ class Provider:
             raise ValueError("Incomplete listing")
         return result["result"],info["is_truncated"]
     def get(self,bucket,key,size):
+        if any(part in (".","..") for part in key.split("/")):
+            raise ValueError("Ambiguous remote path refused")
         return self.request(bucket,"/"+urllib.parse.quote(key,safe="/"),size)
 
 def inventory(provider,bucket):
@@ -82,7 +84,7 @@ def capture(provider,bucket,folder):
             if len(data)!=size or received_etag!=etag:
                 raise ValueError("Source changed or incomplete read")
             name=sha(key.encode("utf-8"))
-            manifest[name]={"size":size,"sha256":sha(data)}
+            manifest[name]={"key":key,"size":size,"sha256":sha(data)}
             archive.writestr(name,data)
             total+=size
         archive.writestr("manifest.json",json.dumps(manifest,sort_keys=True))
@@ -116,7 +118,7 @@ def verify_restore(backup,restored,expected):
         if json.loads(archive.read("manifest.json"))!=expected:
             raise ValueError("Manifest mismatch")
         for name,record in expected.items():
-            if not re.fullmatch("[0-9a-f]{64}",name) or archive.getinfo(name).file_size!=record["size"]:
+            if not re.fullmatch("[0-9a-f]{64}",name) or sha(record["key"].encode("utf-8"))!=name or archive.getinfo(name).file_size!=record["size"]:
                 raise ValueError("Invalid archive entry")
             data=archive.read(name)
             if sha(data)!=record["sha256"]: raise ValueError("Backup checksum mismatch")
@@ -154,12 +156,17 @@ def self_test():
     else: raise RuntimeError("Changed source accepted")
     with tempfile.TemporaryDirectory() as d:
         root=Path(d); backup=root/"backup.zip"; restored=root/"restored";restored.mkdir()
-        name=sha(b"key");expected={name:{"size":3,"sha256":sha(b"abc")}}
+        name=sha(b"key");expected={name:{"key":"key","size":3,"sha256":sha(b"abc")}}
         with zipfile.ZipFile(backup,"w") as a:
             a.writestr("manifest.json",json.dumps(expected));a.writestr(name,b"bad")
         try: verify_restore(backup,restored,expected)
         except ValueError: pass
         else: raise RuntimeError("Tampered backup accepted")
+        with zipfile.ZipFile(backup,"w") as a:
+            a.writestr("manifest.json",json.dumps(expected))
+        try: verify_restore(backup,restored,expected)
+        except ValueError: pass
+        else: raise RuntimeError("Missing backup entry accepted")
     print("BUILD 795: isolated media restoration and drift checks passed")
 
 def main():
