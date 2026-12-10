@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20381000,
+    "max_runtime_source_bytes": 20386000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "798",
+      "date": "2026-12-10",
+      "scope": "Version-bound commission quote response and deposit review",
+      "measured_source_gate_run": 48561183533,
+      "measured_baseline_sha": "48de39366f2bf06797b62cc56842eb2e300c42d9",
+      "measured_runtime_source_bytes": 20380870,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/custom-request-quote.js",
+          "delta": 3852
+        },
+        {
+          "path": "public/js/custom-request-quote-preview.js",
+          "delta": 636
+        },
+        {
+          "path": "functions/api/_lib/customRequestCommerceSchemaReadiness.js",
+          "delta": 17
+        }
+      ],
+      "measured_additional_bytes": 4505,
+      "estimated_combined_runtime_source_bytes": 20385375,
+      "previous_limit_bytes": 20381000,
+      "new_limit_bytes": 20386000,
+      "delta_bytes": 5000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured exact prior baseline; existing files only."
+    },
     {
       "build": "797",
       "date": "2026-12-10",

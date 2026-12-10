@@ -553,3 +553,15 @@ test('795 expiring binding denies unauthorized requests and unlisted keys, never
  const valid=await module.onRequestPost({request:req(token,{bucket:'product',action:'get',key:'fixture',size:3}),env});
  assert.equal(valid.status,200);assert.deepEqual([...new Uint8Array(await valid.arrayBuffer())],[1,2,3]);assert.equal(reads,1);
 });
+
+test('798 deposit candidates never invent or exceed amount and expiry uses earliest valid source',async()=>{
+ const {depositPlan,expiryOf}=await import('../functions/api/custom-request-quote.js');
+ const base={link:{quote_total_cents:1000,expires_at:'2027-02-01T00:00:00Z'},batch_terms:{expires_at:'2027-01-01T00:00:00Z'},payment_candidates:[]};
+ const candidate={candidate_type:'deposit',currency:'CAD',candidate_status:'draft',amount_cents:500,source_payload_json:'{"quoted_total_cents":1000}'};
+ assert.equal(depositPlan(base).deposit_cents,null);
+ assert.equal(depositPlan({...base,payment_candidates:[candidate]}).remaining_planned_cents,500);
+ for(const c of [{...candidate,amount_cents:1200},{...candidate,currency:'USD'},{...candidate,source_payload_json:'{"quoted_total_cents":900}'}])assert.equal(depositPlan({...base,payment_candidates:[c]}).deposit_cents,null);
+ assert.equal(depositPlan({...base,payment_candidates:[candidate,candidate]}).deposit_cents,null);
+ assert.equal(expiryOf(base),'2027-01-01T00:00:00.000Z');
+ assert.equal(expiryOf({...base,batch_terms:{expires_at:'invalid'}}),null);
+});
