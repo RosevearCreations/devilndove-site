@@ -29,6 +29,14 @@ document.addEventListener('DOMContentLoaded',()=>{
       (p.unmapped_equipment.map(x=>esc(x.name)).join(', ')||'None in loaded requirements')+
       '</td><td><a href="'+esc(link(p.id))+'">Creative Process</a></td></tr>').join('')||
      '<tr><td colspan="4">No active projects on this page.</td></tr>')+'</tbody></table></div>';
+  if(data.portfolio?.build===796){
+   const p=data.portfolio,stat=x=>x.value==null?'Unknown':esc(x.value)+' ('+esc(x.missing_projects)+' projects without values)';
+   root.innerHTML+='<h2>Workshop portfolio reporting</h2><p>Loaded '+esc(p.loaded_projects)+' of '+esc(p.total_non_archived_projects)+' non-archived projects. '+(p.full_project_scope?'All projects in this read.':'Partial page — not business-wide totals.')+' Filters do not change these page totals.</p>'+
+    '<p>'+p.status_counts.map(x=>esc(x.status)+': '+esc(x.count)).join(' · ')+'</p><p>Projects with recorded blockers: '+esc(p.blocked_projects)+'; unknown operation records: '+esc(p.unknown_operation_projects)+'; incomplete open estimates: '+esc(p.projects_with_incomplete_open_estimates)+'.</p><p>Recorded labour minutes: '+stat(p.recorded_labour_minutes)+'; known open planned minutes: '+stat(p.known_open_plan_minutes)+'. Not machine hours or remaining time.</p>'+
+    '<div class="admin-table-wrap"><table><thead><tr><th>Reviewed run unit</th><th>Runs</th><th>Known actual</th><th>Known accepted</th><th>Missing actual / accepted</th></tr></thead><tbody>'+
+    (p.reviewed_run_quantities.map(x=>'<tr><td>'+esc(x.unit||'Unknown unit')+'</td><td>'+esc(x.run_count)+'</td><td>'+esc(x.known_actual??'Unknown')+'</td><td>'+esc(x.known_accepted??'Unknown')+'</td><td>'+esc(x.missing_actual)+' / '+esc(x.missing_accepted)+'</td></tr>').join('')||'<tr><td colspan="5">No reviewed production runs in this page.</td></tr>')+'</tbody></table></div>'+
+    '<p>Quantities are grouped by recorded unit; never combine unlike units. '+(p.unit_groups_truncated?'Unit groups truncated. ':'')+'Not financial totals, verified physical completion or a delivery promise. <a href="/admin/project-costs/">Review original project costs</a> · <a href="/admin/workshop-readiness/">Workshop readiness</a></p>';
+  }
   if(data.workload_build===786){
    const val=v=>v==null?'Unknown':esc(v),names=new Map(data.projects.map(p=>[p.id,p.title]));
    const list=(data.workload||[]).filter(r=>!q||String(names.get(r.creative_work_project_id)||'').toLowerCase().includes(q)).slice().sort((a,b)=>(a.recorded_deadline||'9999').localeCompare(b.recorded_deadline||'9999'));

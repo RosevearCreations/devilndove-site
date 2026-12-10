@@ -22,7 +22,7 @@ jobs:
           python-version: '3.12'
       - name: Restore bounded Development R2 media in private temporary storage
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_EDIT }}
         run: |
           set -euo pipefail
           grep -q '^DND_ENVIRONMENT = "development"$' wrangler.toml
