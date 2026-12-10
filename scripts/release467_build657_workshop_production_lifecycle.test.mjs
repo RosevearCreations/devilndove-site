@@ -530,3 +530,8 @@ test('794 isolated timed backup export recovery and stale/tampered evidence fail
  const {execFileSync}=await import('node:child_process');
  assert.match(execFileSync('python',['scripts/build794_workshop_backup_freshness.py','--self-test'],{cwd:root,encoding:'utf8'}),/timed recovery and freshness fixture checks passed/);
 });
+
+test('795 isolated media backup restore, checksum and independent source drift regression',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ assert.match(execFileSync('python',['scripts/build795_workshop_media_recovery.py','--self-test'],{cwd:root,encoding:'utf8'}),/isolated media restoration and drift checks passed/);
+});
