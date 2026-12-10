@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20370000,
+    "max_runtime_source_bytes": 20375000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "796",
+      "date": "2026-12-09",
+      "scope": "Private page-scoped workshop portfolio reporting and reviewed units",
+      "measured_source_gate_run": 48371272247,
+      "measured_baseline_sha": "e9b0bf71a198f40924b3df044ca63906dd31b59d",
+      "measured_runtime_source_bytes": 20369385,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/project-capacity-planner.js",
+          "delta": 478
+        },
+        {
+          "path": "public/js/admin-project-capacity-planner.js",
+          "delta": 1865
+        },
+        {
+          "path": "functions/api/admin/_lib/crossProjectCapacity.js",
+          "delta": 2526
+        }
+      ],
+      "measured_additional_bytes": 4869,
+      "estimated_combined_runtime_source_bytes": 20374254,
+      "previous_limit_bytes": 20370000,
+      "new_limit_bytes": 20375000,
+      "delta_bytes": 5000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured baseline Build 794; Build 795 scripts only. Existing-file growth, no individual limit or file-count change."
+    },
     {
       "build": "793",
       "date": "2026-12-09",
