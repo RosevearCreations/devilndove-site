@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectCostProjection} from '../functions/api/admin/_lib/projectCosting.mjs';
+import {projectCostProjection,ledgerReviewSql,reconcileLedger} from '../functions/api/admin/_lib/projectCosting.mjs';
 const extras={packaging_cents:300,consumables_cents:100,rework_cents:0,finishing_cents:0,outside_service_cents:0};
 
 test('good one-off compares reviewed plan, real materials, labour and machine with optional CAD margin',()=>{
@@ -84,4 +84,27 @@ test('780 canonical SQL excludes reversals and keeps missing inventory price or 
  assert.equal(actual.post_count,2);assert.equal(actual.valued_posts,1);assert.equal(actual.actual_cents,1000);assert.equal(actual.scrap_cents,250);
  assert.equal(projectCostProjection({planned:plan,actual}).material_variance_cents,null);
  }finally{db.close();}
+});
+
+test('797 ledger evidence preserves original unit, validates reversals and isolates project scope',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+ db.exec(`CREATE TABLE creative_project_inventory_posts(creative_project_inventory_post_id INTEGER PRIMARY KEY,creative_work_project_id,site_item_inventory_id,posting_status,stock_quantity_consumed,previous_on_hand_quantity,new_on_hand_quantity);
+ CREATE TABLE site_item_inventory(site_item_inventory_id INTEGER PRIMARY KEY,item_name,stock_unit_label,unit_cost_cents);
+ CREATE TABLE creative_project_inventory_reversals(creative_project_inventory_post_id,creative_work_project_id,site_item_inventory_id,stock_quantity_restored,previous_on_hand_quantity,new_on_hand_quantity);
+ CREATE TABLE creative_project_inventory_usage_details(creative_project_inventory_post_id,stock_quantity_consumed,usage_quantity_consumed,usage_unit_label,stock_unit_label);
+ CREATE TABLE maker_project_bom_actual_links(creative_project_inventory_post_id,maker_project_bom_line_id);
+ CREATE TABLE maker_project_bom_lines(maker_project_bom_line_id,creative_work_project_id,site_item_inventory_id,inventory_purchase_lot_id);
+ CREATE TABLE inventory_purchase_lots(inventory_purchase_lot_id,site_item_inventory_id);
+ INSERT INTO site_item_inventory VALUES(1,'Fixture','bottle',500);
+ INSERT INTO creative_project_inventory_posts VALUES(1,17,1,'posted',2,10,8),(2,17,1,'reversed',2,8,6),(3,17,1,'reversed',2,6,4),(4,18,1,'posted',9,10,1),(5,17,1,'posted',2,4,2);
+ INSERT INTO creative_project_inventory_usage_details VALUES(1,2,20,'ml','bottle'),(2,2,20,'ml','bottle'),(3,2,20,'ml','bottle'),(5,2,20,'ml','kg');
+ INSERT INTO creative_project_inventory_reversals VALUES(2,17,1,2,6,8),(3,18,1,2,4,6);
+ INSERT INTO maker_project_bom_actual_links VALUES(1,11);
+ INSERT INTO maker_project_bom_lines VALUES(11,17,1,20);
+ INSERT INTO inventory_purchase_lots VALUES(20,1);`);
+ const result=reconcileLedger(db.prepare(ledgerReviewSql).all(17)),by=id=>result.entries.find(x=>x.post_id===id);
+ assert.equal(result.entries.length,4);assert.equal(result.exceptions,2);assert.equal(by(1).current_cost_estimate_cents,1000);assert.equal(by(1).planned_lot_id,20);assert.equal(by(2).state,'REVERSED_HISTORY');assert.equal(by(2).current_cost_estimate_cents,null);assert.ok(by(3).reasons.includes('REVERSAL_MISMATCH'));assert.ok(by(5).reasons.includes('STOCK_UNIT_OR_ITEM_CHANGED'));assert.equal(result.financial_ledger_verified,false);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM creative_project_inventory_posts').get().n,5);
+ }finally{db.close()}
 });

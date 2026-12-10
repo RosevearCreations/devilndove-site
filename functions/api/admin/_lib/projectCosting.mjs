@@ -57,3 +57,36 @@ export function projectCostProjection({review={},planned={},actual={},time={},pr
   pricing_does_not_book_revenue:true,no_journal_no_payroll_no_inventory_no_provider_actions:true,
   overlapping_work_order_and_creative_time_not_added:true,scrap_is_in_materials_not_additive:true};
 }
+
+// Build 797: one source row per post; scalar counts avoid multiplicative joins.
+export const ledgerReviewSql=`SELECT p.creative_project_inventory_post_id AS post_id,p.site_item_inventory_id AS item_id,
+ p.posting_status,p.stock_quantity_consumed,p.previous_on_hand_quantity,p.new_on_hand_quantity,
+ i.item_name,i.stock_unit_label AS current_stock_unit,i.unit_cost_cents AS current_unit_cost_cents,
+ (SELECT COUNT(*) FROM creative_project_inventory_reversals v WHERE v.creative_project_inventory_post_id=p.creative_project_inventory_post_id) reversal_count,
+ (SELECT COUNT(*) FROM creative_project_inventory_reversals v WHERE v.creative_project_inventory_post_id=p.creative_project_inventory_post_id AND v.creative_work_project_id=p.creative_work_project_id AND v.site_item_inventory_id=p.site_item_inventory_id AND ABS(v.stock_quantity_restored-p.stock_quantity_consumed)<0.000000001 AND ABS(v.new_on_hand_quantity-v.previous_on_hand_quantity-v.stock_quantity_restored)<0.000000001) matching_reversals,
+ (SELECT COUNT(*) FROM creative_project_inventory_usage_details u WHERE u.creative_project_inventory_post_id=p.creative_project_inventory_post_id) usage_count,
+ (SELECT COUNT(*) FROM creative_project_inventory_usage_details u WHERE u.creative_project_inventory_post_id=p.creative_project_inventory_post_id AND ABS(u.stock_quantity_consumed-p.stock_quantity_consumed)<0.000000001 AND u.usage_quantity_consumed>0 AND LENGTH(TRIM(COALESCE(u.usage_unit_label,'')))>0 AND LENGTH(TRIM(COALESCE(u.stock_unit_label,'')))>0) matching_usage,
+ (SELECT u.stock_unit_label FROM creative_project_inventory_usage_details u WHERE u.creative_project_inventory_post_id=p.creative_project_inventory_post_id LIMIT 1) posted_stock_unit,
+ (SELECT COUNT(*) FROM maker_project_bom_actual_links a WHERE a.creative_project_inventory_post_id=p.creative_project_inventory_post_id) bom_count,
+ (SELECT COUNT(*) FROM maker_project_bom_actual_links a JOIN maker_project_bom_lines b ON b.maker_project_bom_line_id=a.maker_project_bom_line_id AND b.creative_work_project_id=p.creative_work_project_id AND b.site_item_inventory_id=p.site_item_inventory_id WHERE a.creative_project_inventory_post_id=p.creative_project_inventory_post_id) matching_bom,
+ (SELECT l.inventory_purchase_lot_id FROM maker_project_bom_actual_links a JOIN maker_project_bom_lines b ON b.maker_project_bom_line_id=a.maker_project_bom_line_id AND b.creative_work_project_id=p.creative_work_project_id AND b.site_item_inventory_id=p.site_item_inventory_id JOIN inventory_purchase_lots l ON l.inventory_purchase_lot_id=b.inventory_purchase_lot_id AND l.site_item_inventory_id=p.site_item_inventory_id WHERE a.creative_project_inventory_post_id=p.creative_project_inventory_post_id LIMIT 1) planned_lot_id
+ FROM creative_project_inventory_posts p LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id WHERE p.creative_work_project_id=? ORDER BY p.creative_project_inventory_post_id DESC LIMIT 101`;
+export function reconcileLedger(rows){
+ const entries=rows.slice(0,100).map(r=>{
+ const reasons=[],q=r.stock_quantity_consumed,valid=n=>typeof n==='number'&&Number.isFinite(n),equal=(a,b)=>valid(a)&&valid(b)&&Math.abs(a-b)<1e-9;
+ if(!valid(q)||q<=0||!valid(r.previous_on_hand_quantity)||!valid(r.new_on_hand_quantity)||!equal(r.previous_on_hand_quantity-r.new_on_hand_quantity,q))reasons.push('POST_QUANTITY_MISMATCH');
+ if(!['posted','reversed'].includes(r.posting_status))reasons.push('UNKNOWN_POST_STATUS');
+ if(r.reversal_count>1||r.reversal_count!==r.matching_reversals||((r.posting_status==='reversed')!==(r.reversal_count===1)))reasons.push('REVERSAL_MISMATCH');
+ if(r.usage_count!==1||r.matching_usage!==1)reasons.push('USAGE_EVIDENCE_MISSING_OR_MISMATCH');
+ if(r.bom_count!==r.matching_bom||r.bom_count>1)reasons.push('BOM_LINK_MISMATCH');
+ if(!r.item_name||!r.posted_stock_unit||r.posted_stock_unit!==r.current_stock_unit)reasons.push('STOCK_UNIT_OR_ITEM_CHANGED');
+ const price=r.current_unit_cost_cents,estimate=valid(price)&&price>0&&valid(q)&&q>0&&Number.isSafeInteger(Math.round(q*price))&&r.posted_stock_unit&&r.posted_stock_unit===r.current_stock_unit?Math.round(q*price):null;
+ if(r.posting_status==='posted'&&estimate===null)reasons.push('CURRENT_PRICE_UNKNOWN');
+ return {post_id:r.post_id,item_id:r.item_id,item_name:r.item_name,posted_stock_unit:r.usage_count===1?r.posted_stock_unit:null,quantity:valid(q)?q:null,
+ reversal_count:r.reversal_count,planned_lot_id:r.bom_count===1&&r.matching_bom===1?r.planned_lot_id:null,
+ state:reasons.length?'REVIEW_REQUIRED':r.posting_status==='reversed'?'REVERSED_HISTORY':'MATCHED_LOCAL_FIELDS',reasons,
+ current_cost_estimate_cents:r.posting_status==='posted'&&!reasons.length?estimate:null};
+ });
+ const truncated=rows.length>100,exceptions=entries.filter(e=>e.state==='REVIEW_REQUIRED').length;
+ return {build:797,state:truncated||exceptions?'REVIEW_REQUIRED':entries.length?'MATCHED_LOCAL_FIELDS':'NO_POSTS',truncated,exceptions,entries,actual_lot_verified:false,original_movement_verified:false,financial_ledger_verified:false,immutable_purchase_cost_verified:false};
+}
