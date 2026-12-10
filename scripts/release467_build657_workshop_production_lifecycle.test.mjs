@@ -565,3 +565,31 @@ test('798 deposit candidates never invent or exceed amount and expiry uses earli
  assert.equal(expiryOf(base),'2027-01-01T00:00:00.000Z');
  assert.equal(expiryOf({...base,batch_terms:{expires_at:'invalid'}}),null);
 });
+
+test('798 guarded quote response rejects changed tier, foreign draft and duplicate response using real SQLite',async()=>{
+ const {DatabaseSync:Sqlite}=await import('node:sqlite');
+ const {quoteSnapshotSql,quoteResponseSql}=await import('../functions/api/custom-request-quote.js');
+ const db=new Sqlite(':memory:');
+ try{
+ db.exec(`CREATE TABLE custom_requests(custom_request_id INTEGER PRIMARY KEY,request_key,request_type,product_interest,deadline_date,status);
+ CREATE TABLE custom_request_quote_share_links(custom_request_quote_share_link_id INTEGER PRIMARY KEY,custom_request_id,quote_draft_id,version_number,share_status,quote_total_cents,scope_summary,payment_summary_json,expires_at,voided_at,expired_at,updated_at,title,customer_name,accepted_at,declined_at,customer_response_note,lifecycle_note);
+ CREATE TABLE custom_request_quote_drafts(custom_request_quote_draft_id INTEGER PRIMARY KEY,custom_request_id,quote_status,quote_total_cents,estimated_budget_cents,scope_notes,updated_at,material_cost_cents,labor_cost_cents,pickup_shipping_cents,tax_estimate_cents);
+ CREATE TABLE custom_request_quote_line_items(custom_request_quote_line_item_id INTEGER PRIMARY KEY,custom_request_id,quote_draft_id,line_label,line_type,quantity,unit_amount_cents,line_amount_cents,is_taxable,line_status,sort_order);
+ CREATE TABLE custom_request_payment_candidates(custom_request_payment_candidate_id INTEGER PRIMARY KEY,custom_request_id,quote_draft_id,candidate_type,amount_cents,currency,due_date,description,candidate_status,source_payload_json);
+ CREATE TABLE custom_request_quote_revisions(custom_request_quote_revision_id INTEGER PRIMARY KEY,custom_request_id);
+ CREATE TABLE custom_request_quote_batch_terms(custom_request_quote_batch_terms_id,expires_at,updated_at,requested_quantity,quote_quantity,unit_assumption_mode,setup_charge_cents,prototype_sample_charge_cents,packaging_choice,packaging_charge_cents,personalization_scope,personalization_notes,unit_assumption_note,lead_time_min_days,lead_time_max_days,lead_time_assumption,handoff_method,handoff_notes,corporate_event_context,production_cost_state,production_cost_note,quote_draft_id);
+ CREATE TABLE custom_request_quote_quantity_tiers(custom_request_quote_quantity_tier_id INTEGER PRIMARY KEY,custom_request_quote_batch_terms_id,tier_label,min_quantity,max_quantity,unit_amount_cents,is_selected,assumption_note,sort_order);
+ INSERT INTO custom_requests VALUES(1,'r','commission','fixture',NULL,'quoted');
+ INSERT INTO custom_request_quote_drafts VALUES(10,1,'shared',1000,1000,'scope','now',400,500,0,100),(11,2,'shared',1000,1000,'scope','now',400,500,0,100);
+ INSERT INTO custom_request_quote_share_links(custom_request_quote_share_link_id,custom_request_id,quote_draft_id,version_number,share_status,quote_total_cents) VALUES(1,1,10,1,'active',1000),(2,2,10,1,'active',1000);
+ INSERT INTO custom_request_quote_batch_terms(custom_request_quote_batch_terms_id,quote_draft_id) VALUES(3,10);
+ INSERT INTO custom_request_quote_quantity_tiers VALUES(1,3,'tier',1,10,1000,1,NULL,1);`);
+ const snapshot=()=>db.prepare(quoteSnapshotSql).get(1).snapshot;
+ assert.equal(db.prepare(quoteSnapshotSql).get(2),undefined);
+ const before=snapshot();
+ db.exec('UPDATE custom_request_quote_quantity_tiers SET unit_amount_cents=900');
+ const respond=value=>db.prepare(quoteResponseSql).run('accepted','accepted','accepted','fixture','marker',1,1,value).changes;
+ assert.equal(respond(before),0);const current=snapshot();assert.equal(respond(current),1);assert.equal(respond(current),0);
+ assert.equal(db.prepare('SELECT share_status FROM custom_request_quote_share_links WHERE custom_request_quote_share_link_id=1').get().share_status,'accepted');
+ }finally{db.close()}
+});

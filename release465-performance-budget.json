@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20386000,
+    "max_runtime_source_bytes": 20388000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -44,22 +44,22 @@
       "measured_changed_runtime_files": [
         {
           "path": "functions/api/custom-request-quote.js",
-          "delta": 3852
+          "delta": 5774
         },
         {
           "path": "public/js/custom-request-quote-preview.js",
-          "delta": 636
+          "delta": 997
         },
         {
           "path": "functions/api/_lib/customRequestCommerceSchemaReadiness.js",
           "delta": 17
         }
       ],
-      "measured_additional_bytes": 4505,
-      "estimated_combined_runtime_source_bytes": 20385375,
+      "measured_additional_bytes": 6788,
+      "estimated_combined_runtime_source_bytes": 20387658,
       "previous_limit_bytes": 20381000,
-      "new_limit_bytes": 20386000,
-      "delta_bytes": 5000,
+      "new_limit_bytes": 20388000,
+      "delta_bytes": 7000,
       "runtime_file_limit_unchanged": 1890,
       "independent_ci_measurement_required": true,
       "review_reason": "Measured exact prior baseline; existing files only."
