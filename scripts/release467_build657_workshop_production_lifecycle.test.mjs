@@ -535,3 +535,21 @@ test('795 isolated media backup restore, checksum and independent source drift r
  const {execFileSync}=await import('node:child_process');
  assert.match(execFileSync('python',['scripts/build795_workshop_media_recovery.py','--self-test'],{cwd:root,encoding:'utf8'}),/isolated media restoration and drift checks passed/);
 });
+
+test('795 expiring binding denies unauthorized requests and unlisted keys, never writes',async()=>{
+ const {createHash}=await import('node:crypto');
+ const token='a'.repeat(64),digest=createHash('sha256').update(token).digest('hex');
+ const template=readFileSync(resolve(root,'scripts/recovery/build795-dev-binding-template.js'),'utf8');
+ const load=async expires=>import('data:text/javascript;base64,'+Buffer.from(template.replace('__TOKEN_HASH__',digest).replace('__EXPIRES__',String(expires))).toString('base64'));
+ const module=await load(Date.now()+60000),expired=await load(Date.now()-1000);
+ let reads=0;
+ const env={PRODUCT_DEV:{list:async()=>({objects:[{key:'fixture',size:3,etag:'test'}],truncated:false}),get:async()=>{reads++;return {body:new Uint8Array([1,2,3]),size:3,etag:'test',httpEtag:'"test"'};}}};
+ const req=(key,body)=>new Request('https://temporary.example/api/read',{method:'POST',headers:{'x-recovery-token':key,'content-type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await module.onRequestPost({request:req('b'.repeat(64),{bucket:'product',action:'list'}),env})).status,403);
+ assert.equal((await expired.onRequestPost({request:req(token,{bucket:'product',action:'list'}),env})).status,410);
+ assert.equal((await module.onRequestPost({request:req(token,{bucket:'production',action:'list'}),env})).status,400);
+ assert.equal((await module.onRequestPost({request:req(token,{bucket:'product',action:'get',key:'unlisted',size:3}),env})).status,409);
+ assert.equal(reads,0);
+ const valid=await module.onRequestPost({request:req(token,{bucket:'product',action:'get',key:'fixture',size:3}),env});
+ assert.equal(valid.status,200);assert.deepEqual([...new Uint8Array(await valid.arrayBuffer())],[1,2,3]);assert.equal(reads,1);
+});

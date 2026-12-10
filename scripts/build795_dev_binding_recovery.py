@@ -66,11 +66,11 @@ def main():
         token=secrets.token_hex(32)
         template=Path("scripts/recovery/build795-dev-binding-template.js").read_text()
         with tempfile.TemporaryDirectory(prefix="dnd795-bridge-") as tmp:
-            root=Path(tmp); target=root/"functions"/"api";target.mkdir(parents=True)
+            root=Path(tmp)/"site"; target=root/"functions"/"api";target.mkdir(parents=True)
             target.joinpath("read.js").write_text(template.replace("__TOKEN_HASH__",hashlib.sha256(token.encode()).hexdigest()).replace("__EXPIRES__",str(int(time.time()*1000)+12*60*1000)))
             root.joinpath("index.html").write_text("<!doctype html><title>Temporary recovery</title>")
             root.joinpath("wrangler.toml").write_text('name = "'+name+'"\ncompatibility_date = "2026-04-08"\npages_build_output_dir = "."\n'+''.join('\n[[r2_buckets]]\nbinding = "'+binding+'"\nbucket_name = "'+bucket+'"\npreview_bucket_name = "'+bucket+'"\n' for binding,bucket in zip(("PRODUCT_DEV","PRIVATE_DEV"),BUCKETS)))
-            with root.joinpath("deploy.log").open("wb") as log:
+            with Path(tmp).joinpath("deploy.log").open("wb") as log:
                 subprocess.run(["npx","--yes","wrangler@4.129.0","pages","deploy",".","--project-name",name,"--branch","main"],cwd=root,stdout=log,stderr=log,check=True,timeout=300)
             provider=BoundProvider("https://"+name+".pages.dev/api/read",token)
             for attempt in range(12):
