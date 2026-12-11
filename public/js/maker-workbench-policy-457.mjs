@@ -82,3 +82,16 @@ export function nextMakerAction(route,focus='overview'){
  if(focus==='overview')return gap?{...gap,key:'project'}:{title:'Review original evidence and human decisions',explanation:'The basic linked-source counters are present. Their completeness, media rights, quality and owner acceptance are not inferred.',key:'project'};
  return {title:'Next for '+stage.title,explanation:stage.description+' '+(gap?'Source overview also shows a gap: '+gap.title+'.':'This route does not assert this stage is complete.'),key:stage.key};
 }
+
+/* Build 802 — explicit tab URL only; no private scenario, title, notes or record snapshot. */
+export function resumePoint(params){
+ const id=projectId(params.get('project_id'));
+ const phase=MAKER_PHASES.some(s=>s.key===params.get('phase'))?params.get('phase'):'overview';
+ return {id,phase,flexible:params.get('mw_flexible')==='1',saved:params.get('mw_resume')==='1'&&id>0};
+}
+export function resumeQuery(id,phase,flexible){
+ if(!projectId(id)||!MAKER_PHASES.some(s=>s.key===phase))return null;
+ const p=new URLSearchParams({project_id:String(projectId(id)),phase,mw_resume:'1'});
+ if(flexible)p.set('mw_flexible','1');
+ return p;
+}
