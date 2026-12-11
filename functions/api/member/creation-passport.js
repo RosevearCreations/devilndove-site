@@ -22,9 +22,9 @@ const VALID='EXISTS(SELECT 1 '+SOURCE+' AND p.maker_finished_piece_id=creation_p
 export async function onRequestGet(ctx){
  try{
   const m=await member(ctx);if(!m)return reply({ok:false,error:'Member sign-in required.'},401);
-  const owned=await m.db.prepare(`SELECT x.passport_id,x.owner_version,p.serial_code,p.variant_label,p.edition_label FROM creation_passport_ownership x JOIN maker_finished_pieces p ON p.maker_finished_piece_id=x.passport_id WHERE x.owner_user_id=? AND EXISTS(SELECT 1 ${SOURCE} AND p.maker_finished_piece_id=x.passport_id AND oi.order_item_id=x.original_order_item_id) ORDER BY x.passport_id DESC LIMIT 100`).bind(m.uid).all();
+  const owned=await m.db.prepare(`SELECT x.passport_id,x.owner_version,CASE WHEN x.transfer_hash IS NOT NULL AND x.transfer_expires_ms>CAST(strftime('%s','now') AS INTEGER)*1000 THEN x.transfer_expires_ms ELSE NULL END AS pending_offer_expires_ms,p.serial_code,p.variant_label,p.edition_label FROM creation_passport_ownership x JOIN maker_finished_pieces p ON p.maker_finished_piece_id=x.passport_id WHERE x.owner_user_id=? AND EXISTS(SELECT 1 ${SOURCE} AND p.maker_finished_piece_id=x.passport_id AND oi.order_item_id=x.original_order_item_id) ORDER BY x.passport_id DESC LIMIT 100`).bind(m.uid).all();
   const eligible=await m.db.prepare(`SELECT p.maker_finished_piece_id AS passport_id,p.serial_code ${SOURCE} AND o.user_id=? AND NOT EXISTS(SELECT 1 FROM creation_passport_ownership x WHERE x.passport_id=p.maker_finished_piece_id) ORDER BY p.maker_finished_piece_id DESC LIMIT 100`).bind(m.uid).all();
-  return reply({ok:true,build:764,owned:owned.results||[],eligible:eligible.results||[],member_reference:m.uid,public_authenticity_available:false});
+  return reply({ok:true,build:804,owned:owned.results||[],eligible:eligible.results||[],member_reference:m.uid,public_authenticity_available:false});
  }catch{return reply({ok:false,error:'Passport records temporarily unavailable.'},503);}
 }
 export async function onRequestPost(ctx){
@@ -39,18 +39,20 @@ export async function onRequestPost(ctx){
   }else{
    if(!positive(b.owner_version))return reply({ok:false,error:'Refresh the passport version.'},400);
    const v=b.owner_version;
+   if((b.action==='offer'||b.action==='accept')&&b.transfer_consent!==true)return reply({ok:false,error:'Explicit private care-transfer consent is required.'},400);
    if(b.action==='offer'){
     if(!positive(b.recipient_reference)||b.recipient_reference===uid)return reply({ok:false,error:'Choose a different member reference.'},400);
     token=makeCareTransferToken();const hash=await hashCareTransferToken(token);
-    result=await db.prepare(`UPDATE creation_passport_ownership SET transfer_hash=?,transfer_expires_ms=?,transfer_recipient_user_id=? WHERE passport_id=? AND owner_user_id=? AND owner_version=? AND ${VALID}`).bind(hash,now+86400000,b.recipient_reference,p,uid,v).run();
+    result=await db.prepare(`UPDATE creation_passport_ownership SET transfer_hash=?,transfer_expires_ms=?,transfer_recipient_user_id=? WHERE passport_id=? AND owner_user_id=? AND owner_version=? AND (transfer_hash IS NULL OR transfer_expires_ms<=?) AND ${VALID}`).bind(hash,now+86400000,b.recipient_reference,p,uid,v,now).run();
    }else if(b.action==='revoke'){
-    result=await db.prepare("UPDATE creation_passport_ownership SET transfer_hash=NULL,transfer_expires_ms=NULL,transfer_recipient_user_id=NULL WHERE passport_id=? AND owner_user_id=? AND owner_version=? AND transfer_hash IS NOT NULL").bind(p,uid,v).run();
+    if(!positive(b.expected_offer_expires_ms))return reply({ok:false,error:'Refresh the current transfer offer before revoking.'},400);
+    result=await db.prepare("UPDATE creation_passport_ownership SET transfer_hash=NULL,transfer_expires_ms=NULL,transfer_recipient_user_id=NULL WHERE passport_id=? AND owner_user_id=? AND owner_version=? AND transfer_hash IS NOT NULL AND transfer_expires_ms=?").bind(p,uid,v,b.expected_offer_expires_ms).run();
    }else if(b.action==='accept'){
     let hash;try{hash=await hashCareTransferToken(b.token);}catch{return reply({ok:false,error:'Invalid transfer.'},400);}
     result=await db.prepare(`UPDATE creation_passport_ownership SET owner_user_id=?,owner_version=owner_version+1,transfer_hash=NULL,transfer_expires_ms=NULL,transfer_recipient_user_id=NULL WHERE passport_id=? AND transfer_recipient_user_id=? AND transfer_hash=? AND transfer_expires_ms>? AND owner_version=? AND ${VALID}`).bind(uid,p,uid,hash,now,v).run();
    }else return reply({ok:false,error:'Unsupported passport action.'},400);
   }
   if(Number(result?.meta?.changes)!==1)return reply({ok:false,error:'Passport action not confirmed. Check eligibility or refresh.'},409);
-  return reply({ok:true,action:b.action,passport_id:p,...(token?{transfer_token:token,expires_ms:now+86400000,owner_version:b.owner_version}:{})});
+  return reply({ok:true,build:804,action:b.action,passport_id:p,...(token?{transfer_token:token,expires_ms:now+86400000,owner_version:b.owner_version}:{})});
  }catch{return reply({ok:false,error:'Passport action not confirmed.'},409);}
 }
