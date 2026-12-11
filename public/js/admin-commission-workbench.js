@@ -7,6 +7,12 @@ document.addEventListener('DOMContentLoaded',()=>{
  const stages=['request_received','design_review','quote_in_review','production_planning','production_in_progress','quality_review','fulfillment_preparation'];
  let current=null,requestKey=null;
  const opts=(rows,id,label)=>'<option value="">Not linked</option>'+rows.map(r=>'<option value="'+Number(r[id])+'">'+esc(label(r))+'</option>').join('');
+ function scheduleHtml(s,id){
+  if(s?.build!==799)return '<p>Schedule evidence unavailable.</p>';
+  return '<h3>Commission schedule &amp; customer promise review</h3><p><strong>Review required — no delivery promise verified.</strong> Requested date: '+esc(s.requested_date||'Unknown')+' · Workshop deadline (UTC): '+esc(s.workshop_deadline_utc||'Unknown')+' · Latest quote version: '+esc(s.quote_version??'Unknown')+'</p>'+
+   '<p>Optimistic dependency-only minutes: '+esc(s.optimistic_dependency_minutes??'Unknown')+' · Open operations: '+esc(s.open_operations??'Unknown')+' · Without a recorded future booking: '+esc(s.open_operations_without_recorded_future_booking??'Unknown')+'</p><p>Calendar window (UTC): '+esc(s.window.from)+' to '+esc(s.window.to)+'. '+(s.truncated?'Bounded source incomplete. ':'')+'Recorded slots are not actual machine or staff availability.</p><ul>'+s.holds.map(x=>'<li>'+esc(x.replaceAll('_',' ').toLowerCase())+'</li>').join('')+'</ul>'+ (s.dependency_issues.length?'<p>'+esc(s.dependency_issues.join('; '))+'</p>':'')+
+   '<div class="admin-table-wrap"><table><thead><tr><th>Booking</th><th>Resource / operation</th><th>Recorded UTC window</th><th>Overlaps</th></tr></thead><tbody>'+(s.bookings.map(b=>'<tr><td>#'+esc(b.booking_id)+'</td><td>'+esc(b.resource_id??'Unknown')+' / '+esc(b.operation_id??'Unknown')+(b.source_matched?'':' (review source)')+'</td><td>'+esc(b.starts_at_utc)+' – '+esc(b.ends_at_utc)+'</td><td>'+esc(b.overlap_count)+'</td></tr>').join('')||'<tr><td colspan="4">No matching bookings in this window.</td></tr>')+'</tbody></table></div><p><a href="/admin/project-resource-calendar/">Review calendar</a> · <a href="/admin/project-capacity-planner/">Capacity planner</a>'+(id?' · <a href="/admin/project-work-orders/?project_id='+encodeURIComponent(id)+'">Project work orders</a>':'')+'</p>';
+ }
  function paint(){
   if(!current)return;
   const d=current,links=d.existing_customer_order_links||[],q=d.quote,proof=d.proof_versions||[];
@@ -19,6 +25,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    ' (payment status not inferred) · Active customer order-status links: '+links.length+
    ' · Recorded manufacturing evidence: '+Number(d.production_evidence_count||0)+'</p>'+
    (d.history_truncated?'<p>Older history exceeds this bounded view; source record is not fully shown.</p>':'')+
+   scheduleHtml(d.schedule_review,d.manufacturing?.creative_work_project_id)+
    '<h3>Record an operator decision</h3>'+
    '<label>Review event <select id="commissionKind">'+events.map(x=>'<option value="'+x+'">'+esc(x.replaceAll('_',' '))+'</option>').join('')+'</select></label>'+
    '<label>Source quote <select id="commissionQuote">'+opts(q?[q]:[],'custom_request_quote_draft_id',x=>x.quote_key+' ('+x.quote_status+')')+'</select></label>'+
