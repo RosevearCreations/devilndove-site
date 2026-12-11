@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname} from 'node:path';
-import {MAKER_LINKS,MAKER_PHASES,TRIAL_SCENARIOS,nextMakerAction,projectId,workbenchUrl} from '../public/js/maker-workbench-policy-457.mjs';
+import {MAKER_LINKS,MAKER_PHASES,TRIAL_SCENARIOS,nextMakerAction,projectId,workbenchUrl,resumePoint,resumeQuery} from '../public/js/maker-workbench-policy-457.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const file=p=>readFileSync(resolve(root,p),'utf8');
 
@@ -82,7 +82,25 @@ test('Build 769 flexible workshop mode is opt-in, keyboard-native and does not p
  assert.match(html,/safely stop physical equipment using its own controls/);
  assert.match(script,/projectId\(p.get\('project_id'\)\)/);
  assert.match(script,/history\.replaceState\(null,'',location.pathname/);
- assert.match(script,/mw_resume:'1'/);
+ assert.match(file('public/js/maker-workbench-policy-457.mjs'),/mw_resume:'1'/);
  assert.match(script,/mwSaveSession'\)\.disabled=!route/);
  assert.doesNotMatch(script,/localStorage|sessionStorage|method:\s*'POST'|setInterval|innerHTML/);
+});
+
+test('802 saved resume is exact, allowlisted and contains no private trial scenario or notes',()=>{
+ const q=resumeQuery(932,'materials',true);
+ assert.equal(q.toString(),'project_id=932&phase=materials&mw_resume=1&mw_flexible=1');
+ assert.deepEqual(resumePoint(q),{id:932,phase:'materials',flexible:true,saved:true});
+ assert.equal(resumeQuery('1/../','materials',true),null);
+ assert.equal(resumeQuery(932,'private_note',true),null);
+ assert.deepEqual(resumePoint(new URLSearchParams('project_id=9&phase=bad&scenario=private_therapeutic&mw_resume=1')), {id:9,phase:'overview',flexible:false,saved:true});
+ assert.equal(resumePoint(new URLSearchParams('project_id=0&mw_resume=1')).saved,false);
+ const ui=file('public/js/admin-maker-workbench-457.js'),html=file('admin/maker-workbench/index.html');
+ assert.match(ui,/loadPage\(0,initialProject,initialProject\)/);
+ assert.match(ui,/data.exact_project!==exact/);
+ assert.match(ui,/projectSelect.disabled=true/);
+ assert.match(ui,/aria-busy/);
+ assert.match(html,/id="mwReturnList" type="button" hidden/);
+ assert.match(html,/\[hidden\]\{display:none!important\}/);
+ assert.match(html,/tabindex="-1"/);
 });

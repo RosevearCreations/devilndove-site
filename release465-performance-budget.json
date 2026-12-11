@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20417000,
+    "max_runtime_source_bytes": 20422000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,41 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "802",
+      "date": "2026-12-11",
+      "scope": "Accessible exact-project resume and focused mobile workshop controls",
+      "measured_source_gate_run": 48786497578,
+      "measured_baseline_sha": "fd50c4ea786e9909510ef99bfa38edc32524ffa9",
+      "measured_runtime_source_bytes": 20416272,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/project-workflow-routing.js",
+          "delta": 891
+        },
+        {
+          "path": "public/js/maker-workbench-policy-457.mjs",
+          "delta": 638
+        },
+        {
+          "path": "public/js/admin-maker-workbench-457.js",
+          "delta": 2556
+        },
+        {
+          "path": "admin/maker-workbench/index.html",
+          "delta": 847
+        }
+      ],
+      "measured_additional_bytes": 4932,
+      "estimated_combined_runtime_source_bytes": 20421204,
+      "previous_limit_bytes": 20417000,
+      "new_limit_bytes": 20422000,
+      "delta_bytes": 5000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured previous source; existing files only."
+    },
     {
       "build": "801",
       "date": "2026-12-11",
