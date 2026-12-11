@@ -118,17 +118,38 @@ export function screenRepeatMaterials(lines){
  const items=[...grouped.values()].map(x=>({...x,shortage:Math.max(0,x.required_stock-x.available_stock)}));
  return {state:items.some(x=>x.shortage>1e-9)?'shortage':'materials_available',items};
 }
+// Build 803: only currently approved, exact-source recipe versions are eligible for reference.
+// This is not permission to run machinery, a stock reservation, or an approval of a new project.
+export const repeatRecipesSql=ids=>`WITH ranked AS (
+ SELECT v.source_creative_work_project_id project_id,v.workshop_knowledge_entry_id entry_id,
+ v.workshop_knowledge_recipe_version_id recipe_version_id,v.version_number,v.generalization_status,
+ v.confidence_status,v.observed_result,v.failure_notes,k.title,
+ ROW_NUMBER() OVER(PARTITION BY v.source_creative_work_project_id ORDER BY v.approved_at DESC,v.workshop_knowledge_recipe_version_id DESC) row_rank
+ FROM workshop_knowledge_recipe_versions v JOIN workshop_knowledge_entries k ON k.workshop_knowledge_entry_id=v.workshop_knowledge_entry_id
+ WHERE v.source_creative_work_project_id IN (${ids.map(()=>'?').join(',')})
+ AND k.source_creative_work_project_id=v.source_creative_work_project_id AND k.review_status='reviewed'
+ AND v.recipe_state='approved' AND v.approved_at IS NOT NULL
+ AND v.version_number=(SELECT MAX(n.version_number) FROM workshop_knowledge_recipe_versions n WHERE n.workshop_knowledge_entry_id=v.workshop_knowledge_entry_id)
+ AND EXISTS(SELECT 1 FROM creative_project_knowledge_summaries s WHERE s.creative_work_project_id=v.source_creative_work_project_id
+ AND s.summary_type='lessons_learned' AND s.review_status='approved')
+ ) SELECT * FROM ranked WHERE row_rank<=6 ORDER BY project_id,row_rank`;
+export function repeatRecipeReferences(projectId,recipeRows){
+ const matches=recipeRows.filter(v=>Number(v.project_id)===projectId&&Number.isSafeInteger(Number(v.entry_id))&&Number(v.entry_id)>0&&Number.isSafeInteger(Number(v.recipe_version_id))&&Number(v.recipe_version_id)>0&&Number.isSafeInteger(Number(v.version_number))&&Number(v.version_number)>0);
+ return {recipes:matches.slice(0,5).map(v=>({entry_id:Number(v.entry_id),recipe_version_id:Number(v.recipe_version_id),version_number:Number(v.version_number),title:clean(v.title,200),observed_result:clean(v.observed_result,1200),failure_notes:clean(v.failure_notes,1200),confidence_status:clean(v.confidence_status,40),generalization_status:clean(v.generalization_status,40)})),recipes_truncated:matches.length>5};
+}
 async function repeatDiscovery(db){
  const projects=rows(await db.prepare(`SELECT p.creative_work_project_id,p.project_title FROM creative_work_projects p
  WHERE COALESCE(p.project_status,'active')<>'archived' AND EXISTS (SELECT 1 FROM maker_project_bom_lines l WHERE l.creative_work_project_id=p.creative_work_project_id AND l.line_status='planned')
  ORDER BY p.creative_work_project_id DESC LIMIT 21`).all());
  const results=[];
+ const ids=projects.slice(0,20).map(p=>Number(p.creative_work_project_id));
+ const recipeRows=ids.length?rows(await db.prepare(repeatRecipesSql(ids)).bind(...ids).all()):[];
  for(const p of projects.slice(0,20)){
   const lines=rows(await db.prepare(`SELECT l.*,i.item_name,i.on_hand_quantity,i.reserved_quantity,i.stock_unit_label,i.usage_unit_label,i.usage_units_per_stock_unit,i.is_active,i.source_type FROM maker_project_bom_lines l LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=l.site_item_inventory_id WHERE l.creative_work_project_id=? AND l.line_status='planned' LIMIT 151`).bind(p.creative_work_project_id).all());
-  results.push({project_id:p.creative_work_project_id,title:p.project_title,...screenRepeatMaterials(lines),tool_readiness:'not_verified'});
+  results.push({project_id:p.creative_work_project_id,title:p.project_title,...screenRepeatMaterials(lines),...repeatRecipeReferences(Number(p.creative_work_project_id),recipeRows),tool_readiness:'not_verified'});
  }
  const rank={materials_available:0,shortage:1,unknown:2};
- return {ok:true,build:766,projects:results.sort((a,b)=>rank[a.state]-rank[b.state]),truncated:projects.length>20,read_only:true,note:'Repeat-project material estimate only. Lot-specific plans, unknown units and incomplete records require review. No reservation, purchase or machine authorization.'};
+ return {ok:true,build:803,projects:results.sort((a,b)=>rank[a.state]-rank[b.state]),truncated:projects.length>20,read_only:true,note:'Repeat-project material estimate only. Lot-specific plans, unknown units and incomplete records require review. Reviewed recipe references are historical observations, not instructions certified for reuse. No reservation, purchase or machine authorization.'};
 }
 
 export async function onRequestGet(ctx){const a=await access(ctx);if(a.response)return a.response;

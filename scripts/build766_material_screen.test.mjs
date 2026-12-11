@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {screenRepeatMaterials} from '../functions/api/admin/project-bom.js';
+import {screenRepeatMaterials,repeatRecipeReferences,repeatRecipesSql} from '../functions/api/admin/project-bom.js';
 const line={site_item_inventory_id:1,item_name:'Fixture resin',planned_usage_quantity:200,usage_units_per_stock_unit_snapshot:1000,usage_units_per_stock_unit:1000,on_hand_quantity:1,reserved_quantity:0.5,is_active:1,source_type:'supply',stock_unit_label:'bottle',stock_unit_label_snapshot:'bottle',usage_unit_label:'gram',usage_unit_label_snapshot:'gram'};
 assert.equal(screenRepeatMaterials([line,line]).state,'materials_available');
 assert.equal(screenRepeatMaterials([line,line,line]).state,'shortage');
@@ -85,3 +85,23 @@ console.log('Build 767 actual-client fixture: private experiment filtering, draf
   assert.equal(frames.size,0);
   console.log('Build 768 actual camera functions: stale permission, detection, failure and fresh scan fixture PASS');
  }
+
+// Build 803: exact version identity, bounded per-project reference selection, and source query guard.
+{
+ const v={project_id:14,entry_id:2,recipe_version_id:31,version_number:3,title:'Observed resin test',observed_result:'One successful trial',failure_notes:'One failed trial',confidence_status:'single_observation',generalization_status:'worked_once'};
+ const result=repeatRecipeReferences(14,[v,{...v,project_id:15},{...v,recipe_version_id:0}]);
+ assert.equal(result.recipes.length,1);assert.equal(result.recipes[0].recipe_version_id,31);
+ assert.equal(result.recipes[0].generalization_status,'worked_once');
+ assert.equal(result.recipes[0].failure_notes,'One failed trial');
+ assert.equal(repeatRecipeReferences(99,[v]).recipes.length,0);
+ assert.equal(repeatRecipeReferences(14,Array.from({length:6},(_,i)=>({...v,recipe_version_id:i+1}))).recipes_truncated,true);
+ const sql=repeatRecipesSql([14,15]);assert.match(sql,/IN \(\?,\?\)/);assert.match(sql,/recipe_state='approved'/);assert.match(sql,/review_status='reviewed'/);assert.match(sql,/MAX\(n.version_number\)/);assert.match(sql,/s.review_status='approved'/);
+ const client=readFileSync(new URL('../public/js/admin-project-bom.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../admin/project-bom/index.html',import.meta.url),'utf8');
+ assert.match(html,/bomRepeatRefresh/);assert.match(html,/bomRepeatResults/);assert.match(html,/467b803/);
+ const begin=client.indexOf(' const repeatPreview=async()=>'),end=client.indexOf(' const init=async()=>',begin);
+ const segment=client.slice(begin,end);
+ assert.ok(begin>=0&&end>begin);assert.match(segment,/discovery=repeat/);assert.match(segment,/note.value=next/);
+ assert.doesNotMatch(segment,/method:\s*['"]POST|send\(/);assert.match(segment,/No stock or recipe was changed/);
+ console.log('Build 803: reviewed exact-version reference, source boundary, bounded candidates and explicit unsaved draft handoff PASS');
+}

@@ -46,6 +46,37 @@
    if(action==='link_actual'){el('bomScrap').value='0';el('bomActualReason').value='';}
   }catch(e){message(`${e.message}. Refresh before retrying if a write outcome is uncertain.`,true);}finally{if(button)button.disabled=false;}
  };
+ // Build 803 — explicit reviewed-reference handoff to the current BOM draft; never save or reserve automatically.
+ const repeatPreview=async()=>{
+  const mount=el('bomRepeatResults'),button=el('bomRepeatRefresh');
+  button.disabled=true;mount.textContent='Checking current material availability and reviewed recipe versions…';
+  try{
+   const data=await fetchJSON('/api/admin/project-bom?discovery=repeat');
+   const projects=Array.isArray(data.projects)?data.projects:[],refs=new Map();
+   mount.innerHTML=(data.truncated?'<p>Showing a bounded selection of the latest 20 planned projects.</p>':'')+
+    (projects.length?projects.map(p=>{
+     const pid=Number(p.project_id),status=({materials_available:'Materials estimate available',shortage:'Supply shortage',unknown:'Needs material review'})[p.state]||'Needs material review';
+     const recipes=(p.recipes||[]).map(v=>{const rid=Number(v.recipe_version_id),eid=Number(v.entry_id),ver=Number(v.version_number);
+      if(![pid,rid,eid,ver].every(x=>Number.isSafeInteger(x)&&x>0))return '';
+      refs.set(rid,{pid,rid,eid,ver});
+      return '<article><strong>'+esc(v.title)+' — v'+ver+'</strong><p>Observed result: '+esc(v.observed_result||'Not recorded')+'</p><p>Confidence: '+esc(v.confidence_status)+' · Generalization: '+esc(v.generalization_status)+'</p>'+(v.failure_notes?'<p>Known failures: '+esc(v.failure_notes)+'</p>':'')+'<p>Reference #'+eid+' / version record #'+rid+'</p><button type="button" data-repeat-recipe="'+rid+'">Prepare recipe reference in selected BOM draft</button></article>';
+     }).join('');
+     return '<details><summary>'+esc(p.title)+' — '+esc(status)+'</summary><p>Source project #'+pid+' · equipment and safety not verified.</p>'+
+     ((p.items||[]).map(i=>'<p>'+esc(i.item_name)+': '+format(i.required_stock)+' '+esc(i.stock_unit)+' required; '+format(i.available_stock)+' free; '+format(i.shortage)+' short.</p>').join('')||'<p>No reliable material quantities to display.</p>')+
+     (recipes||'<p>No current approved recipe reference found for this exact project.</p>')+(p.recipes_truncated?'<p>Additional recipe versions exist; review Workshop Knowledge for full history.</p>':'')+'</details>';
+    }).join(''):'<p>No planned projects were returned. Add an actual BOM before screening.</p>');
+   mount.querySelectorAll('[data-repeat-recipe]').forEach(b=>b.addEventListener('click',()=>{
+    const v=refs.get(Number(b.dataset.repeatRecipe)),target=state.project;
+    if(!v||!target||Number(el('bomProject').value)!==target){message('Choose the target Creative Project first.',true);return;}
+    const note=el('bomPlanReason'),reference='Reviewed recipe reference: source project #'+v.pid+'; knowledge #'+v.eid+'; version '+v.ver+' (record #'+v.rid+'). Review applicability, materials and safety before use.';
+    if(note.value.includes(reference)){message('That exact recipe reference is already in this draft.');return;}
+    const next=(note.value.trim()?note.value+'\n':'')+reference;
+    if(next.length>800){message('The draft note is too long to append this reference; no text was changed.',true);return;}
+    note.value=next;note.focus();message('Reference prepared in the selected BOM draft only. Review it and explicitly save a planning line if appropriate. No stock or recipe was changed.');
+   }));
+  }catch(e){mount.textContent='Repeat-project review unavailable: '+e.message;}finally{button.disabled=false;}
+ };
+ el('bomRepeatRefresh')?.addEventListener('click',repeatPreview);
  const init=async()=>{try{const data=await fetchJSON('/api/admin/project-bom');fill('bomProject',data.projects||[],'Select our project…',p=>p.creative_work_project_id,p=>`#${p.creative_work_project_id} ${p.project_title}`);message('Select the Creative Project whose material usage we want to review.');
   const fromUrl=new URLSearchParams(location.search).get('project_id');if(/^[1-9]\d{0,9}$/.test(fromUrl||'')&&(data.projects||[]).some(p=>String(p.creative_work_project_id)===fromUrl)){el('bomProject').value=fromUrl;state.project=Number(fromUrl);await load();message('Opened selected Creative Project BOM; no stock was changed.');}
  }catch(e){message('Sign in to Devil n Dove Admin first: '+e.message,true);}};
