@@ -41,5 +41,26 @@ q(p.get('build',0)>=377 and p.get('state')=='DEVELOPMENT_GREEN','Current pointer
 if p.get('build')==377:q(p.get('next_build')==378 and str(p.get('promotion_state','')).endswith('_CANDIDATE_NOT_YET_VERIFIED'),'Build 378 queued')
 for path in ('functions/api/admin/project-workflow-routing.js','public/js/admin-project-workflow-routing.js','scripts/release467_build377_verify_routing.mjs','functions/api/_lib/currentReliability.js','functions/api/admin/current-deployment-preflight.js','functions/api/admin/it-operations-control-tower.js'):
  r=subprocess.run(['node','--check',str(R/path)],cwd=R,text=True,capture_output=True);q(r.returncode==0,'Syntax '+path+': '+r.stderr[-650:])
+# Build802: execute the actual routing SQL with exact and pagination predicates.
+import sqlite3
+with sqlite3.connect(':memory:') as db:
+ db.executescript("""
+ CREATE TABLE creative_work_projects(creative_work_project_id INTEGER PRIMARY KEY,project_key,project_title,project_status);
+ CREATE TABLE creative_project_maker_story_profiles(creative_work_project_id,story_review_status);
+ CREATE TABLE creative_projects(source_type,source_id,project_status);
+ CREATE TABLE creative_work_events(creative_work_project_id,entry_status);
+ CREATE TABLE creative_project_evidence_selections(creative_work_project_id,selected);
+ INSERT INTO creative_work_projects VALUES(1,'a','First','active'),(932,'b','Older selected','active'),(933,'c','Archived','archived'),(934,'d','Next','active');
+ INSERT INTO creative_work_events VALUES(932,'active'),(932,'void'),(934,'active');
+ """)
+ source_query=api.split('const statement=db.prepare(`',1)[1].split('`);',1)[0]
+ marker="${exact===null?' AND w.creative_work_project_id>?':exactProjectPredicate}"
+ exact_query=source_query.replace(marker,' AND w.creative_work_project_id=?')
+ page_query=source_query.replace(marker,' AND w.creative_work_project_id>?')
+ selected=db.execute(exact_query,(932,1)).fetchall()
+ q(len(selected)==1 and selected[0][0]==932 and selected[0][7]==1,'802 exact project current evidence')
+ q(db.execute(exact_query,(933,1)).fetchall()==[],'802 archived project excluded')
+ q(db.execute(exact_query,(999,1)).fetchall()==[],'802 missing project never falls back')
+ q([r[0] for r in db.execute(page_query,(1,2))]==[932,934],'802 bounded cursor preserved')
 print('RELEASE467_BUILD377_REGRESSION='+('FAIL' if F else 'GREEN'))
 if F:[print('-',msg) for msg in F];sys.exit(1)
