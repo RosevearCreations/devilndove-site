@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {EVENTS,STAGES,eventGuard,positive} from '../functions/api/admin/_lib/commissionRules.js';
+import {EVENTS,STAGES,eventGuard,positive,commissionBookingsSql,commissionScheduleReview} from '../functions/api/admin/_lib/commissionRules.js';
 test('all source-owned lifecycle decisions have explicit gated requirements',()=>{
  assert.equal(EVENTS.length,7);assert.equal(STAGES.includes('production_in_progress'),true);
  assert.equal(eventGuard('quote_review',{}),'SOURCE_QUOTE_REQUIRED');
@@ -77,4 +77,32 @@ test('Build 765 real SQL and customer renderer: bounded approved history, privat
   db.exec('DROP TABLE custom_request_commission_events');
   const degraded=await (await call(orderGet,'order_fixturealpha_765')).json();assert.equal(degraded.commission_progress_history_available,false);assert.deepEqual(degraded.commission_progress_history,[]);assert.equal(degraded.creation_timeline.available,false);
  }finally{db.close();}
+});
+
+test('799 actual calendar joins identify overlapping bookings and exclude cancelled, foreign and adjacent entries',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+ db.exec(`CREATE TABLE site_item_inventory(site_item_inventory_id INTEGER PRIMARY KEY,is_active,source_type);
+ CREATE TABLE creative_project_operations(creative_project_operation_id INTEGER PRIMARY KEY,creative_work_project_id,plan_status);
+ CREATE TABLE creative_resource_calendar_entries(creative_resource_calendar_entry_id INTEGER PRIMARY KEY,resource_site_item_inventory_id,creative_project_operation_id,creative_work_project_id,entry_kind,entry_status,starts_at_utc,ends_at_utc);
+ INSERT INTO site_item_inventory VALUES(5,1,'tool'),(6,0,'tool');
+ INSERT INTO creative_project_operations VALUES(11,1,'planned'),(22,2,'planned');
+ INSERT INTO creative_resource_calendar_entries VALUES
+ (1,5,11,1,'project_booking','active','2027-01-01T10:00:00Z','2027-01-01T12:00:00Z'),
+ (2,5,22,2,'project_booking','active','2027-01-01T11:00:00Z','2027-01-01T13:00:00Z'),
+ (3,5,NULL,NULL,'maintenance','active','2027-01-01T11:30:00Z','2027-01-01T12:30:00Z'),
+ (4,5,NULL,NULL,'resource_hold','cancelled','2027-01-01T11:30:00Z','2027-01-01T12:30:00Z'),
+ (5,5,22,2,'project_booking','active','2027-01-01T12:00:00Z','2027-01-01T13:00:00Z'),
+ (6,6,22,1,'project_booking','active','2027-01-02T10:00:00Z','2027-01-02T12:00:00Z');`);
+ const bookings=db.prepare(commissionBookingsSql).all(1,'2027-03-01T00:00:00Z','2027-01-01T00:00:00Z');
+ assert.equal(bookings.length,2);assert.equal(bookings[0].overlap_count,2);assert.equal(bookings[1].resource_active,0);assert.equal(bookings[1].operation_matched,0);
+ const base={request:{deadline_date:'2027-02-01'},quote:{custom_request_quote_draft_id:10,quote_status:'accepted',quote_total_cents:1000},shares:[{quote_draft_id:10,version_number:2,share_status:'accepted',accepted_at:'2026-12-10',quote_total_cents:1000}],proofs:[{proof_status:'approved'}],job:{source_quote_draft_id:10},project:{project_status:'active'},forecast:{recorded_deadline:'2027-02-01T00:00:00Z',open_count:1,pending:[{operation_id:11,work_status:'ready'}],issues:[],dependency_only_minutes:60},now:Date.parse('2027-01-01T00:00:00Z')};
+ const review=commissionScheduleReview({...base,bookings});
+ assert.ok(review.holds.includes('BOOKING_OVERLAP_REVIEW'));assert.ok(review.holds.includes('BOOKING_SOURCE_REVIEW'));assert.equal(review.open_operations_without_recorded_future_booking,1);assert.equal(review.customer_promise_verified,false);
+ const clean=commissionScheduleReview({...base,bookings:[{...bookings[0],overlap_count:0}]});
+ assert.equal(clean.open_operations_without_recorded_future_booking,0);assert.deepEqual(clean.holds,['PHYSICAL_CAPACITY_AND_CUSTOMER_PROMISE_UNVERIFIED']);
+ assert.ok(commissionScheduleReview({...base,revisions:[{revision_type:'customer_change_requested',custom_request_quote_revision_id:12},{revision_type:'quote_accepted',custom_request_quote_revision_id:11}]}).holds.includes('CHANGE_REQUEST_REVIEW'));
+ assert.ok(commissionScheduleReview({...base,request:{deadline_date:'2027-02-30'}}).holds.includes('REQUESTED_DATE_UNKNOWN'));
+ assert.ok(commissionScheduleReview({...base,shares:[{...base.shares[0],quote_total_cents:900}]}).holds.includes('CURRENT_QUOTE_ACCEPTANCE_UNVERIFIED'));
+ }finally{db.close()}
 });

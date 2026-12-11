@@ -1,10 +1,10 @@
 # Devil n Dove — Rolling roadmap after Build 792
 
-Updated 2026-12-08. Build 792 is the owner-authorized workshop acceptance candidate, not a claim of production closure. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
+Updated 2026-12-10. Builds 793–798 are production deployed; exact main 49f74f9a0fef4c6d03386d5edb67252c401ca2ed, production workflow 48598246706. Build 799 is the current owner-authorized candidate, not yet production certified. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
 
-## Next 20 proposed builds — 793–812
+## Rolling build history and proposals — 793–812
 
-These are proposals for review, not completed or automatically authorized releases. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
+Rows 793–798 are production software releases; 799 is the active candidate, and 800–812 are future proposals, not automatically authorized releases. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
 
 | Build | Proposed work | Acceptance focus |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ These are proposals for review, not completed or automatically authorized releas
 
 ## Queue accounting
 
-- Next proposed: **793 — Workshop Audit Exception Repair & Receipt Custody**.
-- Future proposals: **20** (793–812), separate from the candidate release and existing draft PRs.
-- Prior open drafts for 764, 766, 768–773 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
+- Current candidate: **799 — Commission Schedule, Capacity & Customer Promise Review**. Next proposed: **800 — Workshop Inventory Receiving & Material Identity**.
+- Future proposals: **13** (800–812); 14 remaining including active 799. Zero preceding numbered production backlog; historical PRs separate.
+- Prior open drafts for 764, 766, 768–769 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
 - Software release GREEN requires exact-head Development and Production deployment evidence. Physical workshop, signed peer, provider and real disaster-recovery acceptance require separately observed originals.

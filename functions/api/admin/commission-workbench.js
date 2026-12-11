@@ -1,7 +1,8 @@
 // Release 467 Build 382: human-reviewed cross-authority commission lifecycle evidence.
 // All quotes, payments, orders, proof approvals and manufacturing projects remain source-owned.
 import {getAdminUserFromRequest,getDb,jsonResponse,auditAdminAction} from '../_lib/adminAudit.js';
-import {EVENTS,STAGES,eventGuard,positive} from './_lib/commissionRules.js';
+import {EVENTS,STAGES,eventGuard,positive,commissionBookingsSql,commissionScheduleReview} from './_lib/commissionRules.js';
+import {dependencyForecast} from './_lib/crossProjectCapacity.js';
 import {payloadHash,readReceiptState,receiptInsert,atomicWriteReceipt} from './_lib/writeReceipts.js';
 const list=r=>Array.isArray(r?.results)?r.results:[];
 const out=(d,s=200)=>jsonResponse({build:382,...d},s,{'Cache-Control':'no-store'});
@@ -17,7 +18,7 @@ async function commission(db,requestId){
  const req=await db.prepare(`SELECT custom_request_id,request_key,name,email,request_type,product_interest,status,
   quantity,project_intent,deadline_date,budget_cents,created_at,updated_at FROM custom_requests WHERE custom_request_id=? LIMIT 1`).bind(requestId).first();
  if(!req)return null;
- const [q,rv,pay,proof,job,lifecycle,links,history]=await Promise.all([
+ const [q,rv,pay,proof,job,lifecycle,links,history,shareResult]=await Promise.all([
   db.prepare(`SELECT custom_request_quote_draft_id,quote_key,quote_status,quote_total_cents,updated_at FROM custom_request_quote_drafts WHERE custom_request_id=? LIMIT 1`).bind(requestId).first(),
   db.prepare(`SELECT custom_request_quote_revision_id,quote_draft_id,revision_status,revision_type,revision_notes,created_at FROM custom_request_quote_revisions
    WHERE custom_request_id=? ORDER BY custom_request_quote_revision_id DESC LIMIT 21`).bind(requestId).all(),
@@ -26,7 +27,7 @@ async function commission(db,requestId){
   db.prepare(`SELECT custom_request_proof_version_id,version_number,proof_status,internal_production_approval_required,internal_production_approval_status,updated_at
    FROM custom_request_proof_versions WHERE custom_request_id=? ORDER BY version_number DESC LIMIT 21`).bind(requestId).all(),
   db.prepare(`SELECT custom_request_job_draft_id,job_key,job_status,source_quote_draft_id,created_at FROM custom_request_job_drafts WHERE custom_request_id=? LIMIT 1`).bind(requestId).first(),
-  db.prepare(`SELECT l.creative_project_manufacturing_lifecycle_id,l.creative_work_project_id,l.current_stage,p.project_title
+  db.prepare(`SELECT l.creative_project_manufacturing_lifecycle_id,l.creative_work_project_id,l.current_stage,p.project_title,p.project_status
    FROM creative_project_manufacturing_lifecycles l LEFT JOIN creative_work_projects p ON p.creative_work_project_id=l.creative_work_project_id
    WHERE l.custom_request_id=? LIMIT 1`).bind(requestId).first(),
   db.prepare(`SELECT custom_request_order_status_link_id,link_status,order_id,created_at FROM custom_request_order_status_links
@@ -35,17 +36,32 @@ async function commission(db,requestId){
   db.prepare(`SELECT custom_request_commission_event_id,event_kind,source_quote_draft_id,source_quote_revision_id,source_payment_request_draft_id,
     source_proof_version_id,source_job_draft_id,source_creative_project_id,progress_stage,customer_visible,public_progress_message,
     internal_note,actor_user_id,created_at FROM custom_request_commission_events WHERE custom_request_id=?
-    ORDER BY custom_request_commission_event_id DESC LIMIT 101`).bind(requestId).all()
+    ORDER BY custom_request_commission_event_id DESC LIMIT 101`).bind(requestId).all(),
+  db.prepare(`SELECT custom_request_quote_share_link_id,quote_draft_id,version_number,share_status,quote_total_cents,accepted_at,voided_at,expired_at FROM custom_request_quote_share_links WHERE custom_request_id=? ORDER BY version_number DESC,custom_request_quote_share_link_id DESC LIMIT 2`).bind(requestId).all()
  ]);
- let evidenceCount=0;
+ if([rv,pay,proof,links,history,shareResult].some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete commission source');
+ let evidenceCount=0,forecast=null,bookings=[],scheduleTruncated=false;
+ const now=Date.now(),utc=t=>new Date(t).toISOString().replace(/\.\d{3}Z$/,'Z'),from=utc(now),to=utc(now+60*86400000);
  if(lifecycle?.creative_work_project_id){
   const id=positive(lifecycle.creative_work_project_id);
   const record=await db.prepare(`SELECT
    (SELECT COUNT(*) FROM creative_work_order_events WHERE creative_work_project_id=? AND event_kind IN ('time','milestone'))+
    (SELECT COUNT(*) FROM creative_project_production_cost_evidence WHERE creative_work_project_id=? AND evidence_status='active') AS count`).bind(id,id).first();
   evidenceCount=Number(record?.count||0);
+  if(lifecycle.project_title&&lifecycle.project_status!=='archived'){
+   const [ops,deps,deadline,bookingRows]=await Promise.all([
+    db.prepare(`SELECT o.creative_project_operation_id,o.operation_title,o.plan_status,o.planned_duration_minutes,COALESCE((SELECT e.to_status FROM creative_work_order_events e WHERE e.creative_work_project_id=o.creative_work_project_id AND e.creative_project_operation_id=o.creative_project_operation_id AND e.event_kind='transition' ORDER BY e.creative_work_order_event_id DESC LIMIT 1),'not_started') work_status FROM creative_project_operations o WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY o.creative_project_operation_id LIMIT 41`).bind(id).all(),
+    db.prepare(`SELECT d.creative_project_operation_id,p.creative_project_operation_id matched_predecessor_id FROM creative_project_operation_dependencies d JOIN creative_project_operations o ON o.creative_project_operation_id=d.creative_project_operation_id LEFT JOIN creative_project_operations p ON p.creative_project_operation_id=d.predecessor_operation_id AND p.creative_work_project_id=o.creative_work_project_id AND p.plan_status<>'retired' WHERE o.creative_work_project_id=? AND o.plan_status<>'retired' ORDER BY d.creative_project_operation_id,d.predecessor_operation_id LIMIT 301`).bind(id).all(),
+    db.prepare(`SELECT MIN(ends_at_utc) recorded_deadline FROM creative_resource_calendar_entries WHERE creative_work_project_id=? AND entry_kind='project_deadline' AND entry_status='active'`).bind(id).first(),
+    db.prepare(commissionBookingsSql).bind(id,to,from).all()
+   ]);
+   if([ops,deps,bookingRows].some(x=>x?.success===false||!Array.isArray(x?.results))||!deadline)throw Error('Incomplete schedule source');
+   scheduleTruncated=ops.results.length>40||deps.results.length>300||bookingRows.results.length>100;
+   forecast=dependencyForecast(ops.results.slice(0,40),deps.results.slice(0,300),deadline.recorded_deadline,now,scheduleTruncated);bookings=bookingRows.results;
+  }
  }
- return {request:req,quote:q,revisions:list(rv),payment_request_drafts:list(pay),proof_versions:list(proof),job_draft:job,
+ const schedule_review=commissionScheduleReview({request:req,quote:q,shares:list(shareResult),proofs:list(proof),revisions:list(rv),job,project:lifecycle?.project_title?lifecycle:null,forecast,bookings,from,to,now,truncated:scheduleTruncated||list(rv).length>20||list(proof).length>20});
+ return {schedule_review,request:req,quote:q,revisions:list(rv),payment_request_drafts:list(pay),proof_versions:list(proof),job_draft:job,
   manufacturing:lifecycle,existing_customer_order_links:list(links),history:list(history).slice(0,100),
   history_truncated:list(history).length>100,production_evidence_count:evidenceCount,
   public_progress_gate:'EXPLICIT_ADMIN_APPROVAL_WITH_ACTIVE_CUSTOMER_ORDER_LINK',source_payment_status:'SOURCE_ONLY_NO_SETTLEMENT_INFERENCE'};
