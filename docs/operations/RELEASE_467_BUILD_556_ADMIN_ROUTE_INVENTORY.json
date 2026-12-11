@@ -930,7 +930,7 @@
       "reference_screen": "Inventory & Stock",
       "reason": "Inventory Ops has its own prior workflow work; inspect its live layout before authorizing any visual change.",
       "evidence": {
-        "byte_length": 12224,
+        "byte_length": 12220,
         "stylesheets": 14,
         "scripts": 36,
         "forms": 0,
@@ -2325,7 +2325,7 @@
       "reference_screen": "Unassigned / contextual module",
       "reason": "Not individually approved for a revamp; inspect actual signed-in UI and owner acceptance before changing.",
       "evidence": {
-        "byte_length": 8685,
+        "byte_length": 8889,
         "stylesheets": 2,
         "scripts": 7,
         "forms": 0,
