@@ -634,3 +634,25 @@ test('800 mixed-letter stock identifiers never collapse into unrelated numeric c
  await assert.rejects(()=>resolveInventoryByIdentifier({prepare:()=>({bind:()=>({all:async()=>({success:false})})})},'AB-123'),/source unavailable/);
  }finally{db.close()}
 });
+
+test('801 yield separates units and incomplete classifications, never turns historical returns into stock',async()=>{
+ const {summarizeRecovery}=await import('../functions/api/admin/finished-quality.js');
+ const runs=[
+ {quantity_unit:'piece',actual_quantity:5,accepted_quantity:2,rework_quantity:1,scrap_quantity:1},
+ {quantity_unit:'piece',actual_quantity:5,accepted_quantity:3,rework_quantity:0,scrap_quantity:2},
+ {quantity_unit:'g',actual_quantity:500,accepted_quantity:250,rework_quantity:100,scrap_quantity:100},
+ {quantity_unit:'',actual_quantity:3,accepted_quantity:2,rework_quantity:0,scrap_quantity:0},
+ {quantity_unit:'piece',actual_quantity:2,accepted_quantity:3,rework_quantity:0,scrap_quantity:0},
+ {quantity_unit:'g',actual_quantity:null,accepted_quantity:1,rework_quantity:0,scrap_quantity:0}];
+ const receipt={creative_project_inventory_reversal_id:801,stock_quantity_restored:0.25,matched_fields:1,usage_count:1,original_stock_unit:'bottle',current_stock_unit:'bottle'};
+ const result=summarizeRecovery(runs,[receipt,{...receipt,creative_project_inventory_reversal_id:802,current_stock_unit:'ml'},{...receipt,creative_project_inventory_reversal_id:803,matched_fields:0}],[{outcome:'salvage'}]);
+ assert.equal(result.invalid_runs,3);
+ assert.deepEqual(result.yield_by_unit.find(x=>x.unit==='piece'),{unit:'piece',runs:2,actual:10,accepted:5,rework:1,scrap:3,unclassified:1,accepted_share:50});
+ assert.equal(result.yield_by_unit.find(x=>x.unit==='g').actual,500);
+ assert.equal(result.historical_returns[0].state,'HISTORICAL_RETURN_FIELDS_MATCHED');
+ assert.equal(result.historical_returns[1].quantity_label,'bottle');
+ assert.ok(result.historical_returns[1].reasons.includes('STOCK_UNIT_CHANGED'));
+ assert.ok(result.historical_returns[2].reasons.includes('RETURN_SOURCE_MISMATCH'));
+ assert.equal(result.stock_added,false);assert.equal(result.material_reuse_verified,false);assert.equal(result.physical_mass_balance_verified,false);
+ assert.equal(summarizeRecovery(Array(101).fill(runs[0]),[],[]).truncated,true);
+});
