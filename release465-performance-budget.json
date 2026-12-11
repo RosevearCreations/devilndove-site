@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20422000,
+    "max_runtime_source_bytes": 20428000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "803",
+      "date": "2026-12-11",
+      "scope": "Bounded repeat-project material and reviewed recipe reference discovery",
+      "measured_source_gate_run": 48811183531,
+      "measured_baseline_sha": "789e8c07272c0d4c3d1e16b6b5fd940a39e1f053",
+      "measured_runtime_source_bytes": 20421292,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/project-bom.js",
+          "delta": 2583
+        },
+        {
+          "path": "public/js/admin-project-bom.js",
+          "delta": 3493
+        },
+        {
+          "path": "admin/project-bom/index.html",
+          "delta": 596
+        }
+      ],
+      "measured_additional_bytes": 6672,
+      "estimated_combined_runtime_source_bytes": 20427964,
+      "previous_limit_bytes": 20422000,
+      "new_limit_bytes": 20428000,
+      "delta_bytes": 6000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact Build 802 source gate measurement plus byte-counted growth in existing files only. All per-file, inline and count gates unchanged; no automatic stock, approval or machine action. Independent CI required."
+    },
     {
       "build": "802",
       "date": "2026-12-11",
