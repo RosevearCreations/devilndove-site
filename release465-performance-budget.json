@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20428000,
+    "max_runtime_source_bytes": 20431000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,33 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "804",
+      "date": "2026-12-11",
+      "scope": "Private passport transfer consent, pending-offer status and single-use token privacy",
+      "measured_source_gate_run": 48811500183,
+      "measured_baseline_sha": "dafeab5294a62cec79ae21a68ac7daac62312530",
+      "measured_runtime_source_bytes": 20427964,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/member/creation-passport.js",
+          "delta": 599
+        },
+        {
+          "path": "public/js/members.js",
+          "delta": 1700
+        }
+      ],
+      "measured_additional_bytes": 2299,
+      "estimated_combined_runtime_source_bytes": 20430263,
+      "previous_limit_bytes": 20428000,
+      "new_limit_bytes": 20431000,
+      "delta_bytes": 3000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact prior candidate source gate measured; later 803 changes are test-only. Existing runtime files only; no new schema or other limit change. Independent CI required."
+    },
     {
       "build": "803",
       "date": "2026-12-11",
