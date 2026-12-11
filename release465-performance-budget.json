@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20398000,
+    "max_runtime_source_bytes": 20407000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "800",
+      "date": "2026-12-10",
+      "scope": "Receiving identity, unit and stable receipt recovery",
+      "measured_source_gate_run": 48693683372,
+      "measured_baseline_sha": "7f1ad5feb7000dd37ed51f7eac19f7b5034a6e74",
+      "measured_runtime_source_bytes": 20397999,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/_lib/inventoryReceiving.js",
+          "delta": 2199
+        },
+        {
+          "path": "functions/api/admin/inventory-receiving.js",
+          "delta": 734
+        },
+        {
+          "path": "public/js/admin-inventory-receiving.js",
+          "delta": 5399
+        }
+      ],
+      "measured_additional_bytes": 8332,
+      "estimated_combined_runtime_source_bytes": 20406331,
+      "previous_limit_bytes": 20398000,
+      "new_limit_bytes": 20407000,
+      "delta_bytes": 9000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact prior source baseline, existing file growth only."
+    },
     {
       "build": "799",
       "date": "2026-12-10",

@@ -593,3 +593,25 @@ test('798 guarded quote response rejects changed tier, foreign draft and duplica
  assert.equal(db.prepare('SELECT share_status FROM custom_request_quote_share_links WHERE custom_request_quote_share_link_id=1').get().share_status,'accepted');
  }finally{db.close()}
 });
+
+test('800 receiving identity guard and exact receipt lookup reject stale unit, wrong actor and foreign identity',async()=>{
+ const {receivingIdentityGuard,receivingReceiptLookupSql}=await import('../functions/api/_lib/inventoryReceiving.js');
+ const {DatabaseSync}=await import('node:sqlite');
+ const item={site_item_inventory_id:7,is_active:1,source_type:'supply',stock_unit_label:'bottle'};
+ const raw={expected_stock_unit:'bottle',identifier:'123',bind_identifier:0,expected_actor_id:1};
+ assert.equal(receivingIdentityGuard(item,raw,{resolved:{site_item_inventory_id:7}},1),null);
+ assert.equal(receivingIdentityGuard(item,raw,{resolved:{site_item_inventory_id:7}},2),'RECEIVING_ACTOR_CHANGED');
+ assert.equal(receivingIdentityGuard(item,{...raw,expected_stock_unit:'ml'},{resolved:{site_item_inventory_id:7}},1),'STOCK_UNIT_CHANGED');
+ assert.equal(receivingIdentityGuard(item,raw,{resolved:{site_item_inventory_id:8}},1),'IDENTIFIER_ITEM_CHANGED');
+ assert.equal(receivingIdentityGuard(item,raw,{ambiguous:true},1),'IDENTIFIER_REVIEW_REQUIRED');
+ assert.equal(receivingIdentityGuard(item,raw,{truncated:true},1),'IDENTIFIER_REVIEW_REQUIRED');
+ assert.equal(receivingIdentityGuard(item,raw,{resolved:null},1),'UNKNOWN_IDENTIFIER_REQUIRES_EXPLICIT_BIND');
+ assert.equal(receivingIdentityGuard(item,{...raw,bind_identifier:1},{resolved:null},1),null);
+ assert.equal(receivingIdentityGuard({...item,source_type:'product'},raw,null,1),'ITEM_NOT_RECEIVABLE');
+ const db=new DatabaseSync(':memory:');
+ try{db.exec("CREATE TABLE inventory_receiving_claims(inventory_receiving_claim_id INTEGER PRIMARY KEY,site_item_inventory_id,quantity_received,claim_status,inventory_purchase_lot_id,receive_key,received_by_user_id);INSERT INTO inventory_receiving_claims VALUES(10,7,2,'completed',3,'fixture',1)");
+ assert.equal(db.prepare(receivingReceiptLookupSql).get('fixture',1).inventory_receiving_claim_id,10);
+ assert.equal(db.prepare(receivingReceiptLookupSql).get('fixture',2),undefined);
+ assert.equal(db.prepare(receivingReceiptLookupSql).get('absent',1),undefined);
+ }finally{db.close();}
+});
