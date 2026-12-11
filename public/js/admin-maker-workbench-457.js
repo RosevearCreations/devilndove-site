@@ -4,7 +4,7 @@ import {MAKER_LINKS,MAKER_PHASES,TRIAL_SCENARIOS,nextMakerAction,projectId,workb
 const byId=id=>document.getElementById(id);
 const projectSelect=byId('mwProject'),focusSelect=byId('mwFocus'),trialSelect=byId('mwTrial');
 const status=byId('mwStatus'),next=byId('mwNext'),previous=byId('mwPrevious'),refresh=byId('mwRefresh');
-let currentPage={projects:[],has_more:false,next_cursor:null,total_active_projects:0},cursor=0,older=[],selected=null,busy=false,exactMode=false;
+let currentPage={projects:[],has_more:false,next_cursor:null,total_active_projects:0},cursor=0,older=[],selected=null,busy=false,exactMode=false,exactId=0;
 
 const option=(value,label)=>new Option(String(label),String(value));
 function say(message,error=false){status.textContent=message;status.className='mw-status'+(error?' mw-error':'');}
@@ -40,6 +40,7 @@ function paint(){
   summary.textContent='ⓘ How this step works';help.textContent=item.help;
   details.append(summary,help);card.append(title,description,link,details);cards.append(card);
  }
+ updateFocusStatus();
  if(activeKey){const replacement=Array.from(cards.children).find(x=>x.dataset.workspaceKey===activeKey);if(replacement&&!(byId('mwFlexible').checked&&replacement.dataset.current==='false'))replacement.querySelector(activeTag==='SUMMARY'?'summary':'a')?.focus();else focusSelect.focus();}
 }
 async function loadPage(targetCursor=cursor,keepSelection=0,exact=0){
@@ -53,7 +54,7 @@ async function loadPage(targetCursor=cursor,keepSelection=0,exact=0){
   const data=await response.json().catch(()=>({error:'Invalid response'}));
   if(!response.ok||!data.ok||!Array.isArray(data.projects))throw Error(data.error||'Authenticated Creative Project list unavailable.');
   if(exact&&(data.exact_project!==exact||data.projects.length!==1||projectId(data.projects[0].creative_work_project_id)!==exact))throw Error('Exact saved project not confirmed');
-  currentPage=data;cursor=targetCursor;exactMode=Boolean(exact);
+  currentPage=data;cursor=targetCursor;exactMode=Boolean(exact);exactId=exact;
   projectSelect.replaceChildren(option('','Choose an existing Creative Project'),...data.projects.map(p=>option(p.creative_work_project_id,`#${p.creative_work_project_id} · ${p.project_title} (${p.project_status})`)));
   if(keepSelection&&data.projects.some(p=>projectId(p.creative_work_project_id)===keepSelection))projectSelect.value=String(keepSelection);
   selected=selectedRoute();
@@ -61,7 +62,7 @@ async function loadPage(targetCursor=cursor,keepSelection=0,exact=0){
   say(exactMode?'Saved project reopened from current authorized evidence.':data.projects.length?'Choose a real Creative Project, then a workshop phase.':'No projects on this page. Create original records in Creative Process.');
   paint();return true;
  }catch(error){
-  if(exact){currentPage={projects:[],has_more:false};exactMode=true;projectSelect.replaceChildren(option('','Saved project unavailable'));paint();}
+  if(exact){currentPage={projects:[],has_more:false};exactMode=true;exactId=exact;projectSelect.replaceChildren(option('','Saved project unavailable'));paint();}
   say('HOLD — '+error.message+'. Try Admin sign-in or refresh; no record was changed.',true);
   return false;
  }finally{busy=false;refresh.disabled=false;projectSelect.disabled=false;byId('mwReturnList').disabled=false;byId('mwSaveSession').disabled=!selectedRoute();next.disabled=exactMode||!currentPage.has_more;previous.disabled=exactMode||!older.length;byId('mwStatus').removeAttribute('aria-busy');}
@@ -69,7 +70,7 @@ async function loadPage(targetCursor=cursor,keepSelection=0,exact=0){
 for(const stage of MAKER_PHASES.slice(1))focusSelect.add(option(stage.key,stage.label));
 projectSelect.addEventListener('change',()=>{selected=selectedRoute();paint();});
 focusSelect.addEventListener('change',paint);trialSelect.addEventListener('change',paint);
-refresh.addEventListener('click',()=>{const exact=exactMode?(selectedId()||resumePoint(new URLSearchParams(location.search)).id):0;loadPage(cursor,selectedId()||exact,exact);});
+refresh.addEventListener('click',()=>{const exact=exactMode?exactId:0;loadPage(cursor,selectedId()||exact,exact);});
 byId('mwReturnList').addEventListener('click',async()=>{older=[];if(await loadPage(0))projectSelect.focus();});
 next.addEventListener('click',async()=>{
  if(!currentPage.has_more||!projectId(currentPage.next_cursor))return;
@@ -84,7 +85,7 @@ previous.addEventListener('click',async()=>{
  previous.disabled=!older.length;
 });
 
-// An explicit project URL opens the matching first page if present, without fetching private records in the background.
+// An explicit project URL opens only its current authorized record, even on older pages.
 const params=new URLSearchParams(location.search),initialProject=projectId(params.get('project_id'));
 const point=resumePoint(params);focusSelect.value=point.phase;byId('mwFlexible').checked=point.flexible;
 if(TRIAL_SCENARIOS.includes(params.get('scenario')))trialSelect.value=params.get('scenario');
@@ -104,5 +105,6 @@ byId('mwClearSession').addEventListener('click',()=>{history.replaceState(null,'
 showResume();
 
 resume.addEventListener('click',async event=>{event.preventDefault();if(busy)return;const saved=resumePoint(new URLSearchParams(location.search));if(!saved.saved)return;focusSelect.value=saved.phase;byId('mwFlexible').checked=saved.flexible;older=[];if(await loadPage(0,saved.id,saved.id))projectSelect.focus();});
-byId('mwFlexible').addEventListener('change',()=>{const count=Array.from(byId('mwWorkspaces').children).filter(x=>x.dataset.current==='true').length;byId('mwFocusStatus').textContent=byId('mwFlexible').checked?'Focused view: '+count+' relevant workspace(s). Uncheck to show all.':'All workspaces shown.';});
+function updateFocusStatus(){const count=Array.from(byId('mwWorkspaces').children).filter(x=>x.dataset.current==='true').length;byId('mwFocusStatus').textContent=byId('mwFlexible').checked?'Focused view: '+count+' relevant workspace(s). Uncheck to show all.':'All workspaces shown.';}
+byId('mwFlexible').addEventListener('change',updateFocusStatus);
 paint();loadPage(0,initialProject,initialProject);

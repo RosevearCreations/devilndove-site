@@ -182,7 +182,7 @@ assert.equal(recoveryBudget?.independent_ci_measurement_required,true);
 const focusBudget=budget.budget_reviews.find(x=>x.build==='802');
 assert.equal(focusBudget?.previous_limit_bytes,recoveryBudget.new_limit_bytes);
 assert.equal(focusBudget?.measured_source_gate_run,48786497578);
-assert.equal(focusBudget?.measured_additional_bytes,4932);
+assert.equal(focusBudget?.measured_additional_bytes,5020);
 assert.equal(focusBudget?.new_limit_bytes,20422000);
 assert.equal(focusBudget?.independent_ci_measurement_required,true);
 assert.equal(budget.limits.max_runtime_source_bytes,focusBudget.new_limit_bytes);

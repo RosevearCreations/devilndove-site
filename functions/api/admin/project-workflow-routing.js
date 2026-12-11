@@ -37,15 +37,16 @@ export async function onRequestGet(context){
  const exact=requested!==null?Number(requested):null;
  if(!Number.isSafeInteger(cursor)||limit<1||limit>50)return json({ok:false,error:'Pagination out of bounds.',code:'INVALID_PAGINATION'},400);
  try {
-  const [result,total]=await Promise.all([
-   db.prepare(`SELECT w.creative_work_project_id,w.project_key,w.project_title,w.project_status,
+  const statement=db.prepare(`SELECT w.creative_work_project_id,w.project_key,w.project_title,w.project_status,
     (SELECT COUNT(*) FROM creative_project_maker_story_profiles m WHERE m.creative_work_project_id=w.creative_work_project_id) maker_story_profiles,
     COALESCE((SELECT MAX(m.story_review_status) FROM creative_project_maker_story_profiles m WHERE m.creative_work_project_id=w.creative_work_project_id),'') story_review_status,
     (SELECT COUNT(*) FROM creative_projects cp WHERE cp.source_type='creative_work_project' AND cp.source_id=CAST(w.creative_work_project_id AS TEXT) AND cp.project_status<>'archived') caip_workspaces,
     (SELECT COUNT(*) FROM creative_work_events e WHERE e.creative_work_project_id=w.creative_work_project_id AND COALESCE(e.entry_status,'active')='active') active_events,
     (SELECT COUNT(*) FROM creative_project_evidence_selections es WHERE es.creative_work_project_id=w.creative_work_project_id AND es.selected=1) selected_evidence_rows
     FROM creative_work_projects w WHERE COALESCE(w.project_status,'active')<>'archived' ${exact===null?' AND w.creative_work_project_id>?':exactProjectPredicate}
-    ORDER BY w.creative_work_project_id LIMIT ?`).bind(exact===null?cursor:exact,exact===null?limit+1:1).all(),
+    ORDER BY w.creative_work_project_id LIMIT ?`);
+  const [result,total]=await Promise.all([
+   (exact===null?statement.bind(cursor,limit+1):statement.bind(exact,1)).all(),
    db.prepare("SELECT COUNT(*) active_projects FROM creative_work_projects WHERE COALESCE(project_status,'active')<>'archived'").first()
   ]);
   if(result?.success===false||!Array.isArray(result?.results)||!Number.isFinite(Number(total?.active_projects)))throw Error('Incomplete routing source');
