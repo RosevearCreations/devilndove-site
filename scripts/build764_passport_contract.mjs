@@ -23,6 +23,10 @@ for(const action of ['offer','accept']){
 }
 assert.equal((await post({action:'revoke',passport_id:1,owner_version:2})).status,400);
 assert.equal((await post({action:'offer',passport_id:1,owner_version:2,recipient_reference:20,transfer_consent:true},'https://other.invalid')).status,403);
+assert.equal((await post({action:'accept',passport_id:1,owner_version:2,token:'invalid',transfer_consent:true})).status,400);
+assert.equal((await post({action:'offer',passport_id:1,owner_version:2,recipient_reference:10,transfer_consent:true})).status,400);
+const anonymous=await onRequestPost({env:{DB:db},request:new Request('https://devilndove.com/api/member/creation-passport',{method:'POST',headers:{Origin:'https://devilndove.com'},body:'{}'})});
+assert.equal(anonymous.status,401);
 assert.equal(writes,0);
 const response=await post({action:'offer',passport_id:1,owner_version:2,recipient_reference:20,transfer_consent:true});
 assert.equal(response.status,200);assert.equal(writes,1);
