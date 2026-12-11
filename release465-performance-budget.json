@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20431000,
+    "max_runtime_source_bytes": 20438000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,49 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "805",
+      "date": "2026-12-11",
+      "scope": "Source-scoped supplier and tool purchasing evidence and screenshot-reported Shop/Inventory visual corrections",
+      "measured_source_gate_run": 48901704332,
+      "measured_baseline_sha": "4c0be5f6e1e3bbb619f0dfc61d1719d4d2050af9",
+      "measured_runtime_source_bytes": 20430263,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/inventory-vendor-reviews.js",
+          "delta": 1174
+        },
+        {
+          "path": "public/js/admin-vendor-reviews.js",
+          "delta": 3377
+        },
+        {
+          "path": "admin/vendor-reviews/index.html",
+          "delta": 204
+        },
+        {
+          "path": "css/styles.css",
+          "delta": 2385
+        },
+        {
+          "path": "shop/index.html",
+          "delta": 0
+        },
+        {
+          "path": "admin/inventory-operations/index.html",
+          "delta": -4
+        }
+      ],
+      "measured_additional_bytes": 7136,
+      "estimated_combined_runtime_source_bytes": 20437399,
+      "previous_limit_bytes": 20431000,
+      "new_limit_bytes": 20438000,
+      "delta_bytes": 7000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured exact prior source gate; existing runtime files only. Retain every other limit and CI check. No purchase, stock mutation or live visual acceptance inferred."
+    },
     {
       "build": "804",
       "date": "2026-12-11",
