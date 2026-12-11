@@ -19,6 +19,7 @@
     cameraFrame: 0,
     cameraEpoch: 0,
     identityEpoch: 0,
+    searchEpoch: 0,
     actor: 0,
     pending: null,
   };
@@ -207,7 +208,7 @@
           </div>
           <label>Receiving note<textarea class="input" id="inventoryReceiveNotes" rows="2" placeholder="Shipment, condition, invoice, batch or receiving note"></textarea></label>
           <div class="inventory-receiving-checks">
-            <label><input type="checkbox" id="inventoryReceiveClearIncoming" checked /> Clear matching incoming quantity</label>
+            <label><input type="checkbox" id="inventoryReceiveClearIncoming" /> Clear matching incoming quantity</label>
             <label><input type="checkbox" id="inventoryReceiveBindCode" disabled /> Bind scanned code to this Inventory item</label>
             <label><input type="checkbox" id="inventoryReceivePreferredSource" /> Make this the preferred source</label>
             <label><input type="checkbox" id="inventoryReceiveVerifySource" /> Mark source details reviewed</label>
@@ -234,7 +235,10 @@
     state.selected = state.context = null;
     state.identifierKnown = false;
     document.getElementById('inventoryReceivePost').disabled = true;
-    for (const id of ['inventoryReceiveSupplier','inventoryReceiveSupplierSku','inventoryReceiveSourceUrl','inventoryReceiveUnitCost','inventoryReceiveLotCode']) document.getElementById(id).value = '';
+    for (const id of ['inventoryReceiveSupplier','inventoryReceiveSupplierSku','inventoryReceiveSourceUrl','inventoryReceiveUnitCost','inventoryReceiveLotCode','inventoryReceiveNotes','inventoryReceiveStorage','inventoryReceiveExpiry','inventoryReceivePurchaseDate']) document.getElementById(id).value = '';
+    document.getElementById('inventoryReceiveQuantity').value='1';
+    for(const id of ['inventoryReceiveShipping','inventoryReceiveTax'])document.getElementById(id).value='0';
+    for(const id of ['inventoryReceiveClearIncoming','inventoryReceiveBindCode','inventoryReceivePreferredSource','inventoryReceiveVerifySource'])document.getElementById(id).checked=false;
     renderSelected();
   }
   async function loadItem(itemId) {
@@ -275,7 +279,7 @@
         state.context = null;
         renderSelected();
         document.getElementById('inventoryReceivePost').disabled = true;
-        return setMessage('That code matches multiple Inventory items. Choose the correct item before receiving.', true);
+        return setMessage('That code has ambiguous identity. Clear it and use manual Inventory search for this receipt; review the identifier separately.', true);
       }
       if (resolution.resolved) {
         state.identifierKnown = true;
@@ -290,7 +294,7 @@
       state.context = null;
       renderSelected();
       document.getElementById('inventoryReceivePost').disabled = true;
-      setMessage('Code is not linked yet. Search Inventory, select the correct item, then keep “Bind scanned code” checked when receiving.', true);
+      setMessage('Code is not linked yet. Search Inventory, select the correct item, then explicitly check “Bind scanned code” after reviewing it.', true);
       document.getElementById('inventoryReceiveSearch')?.focus();
     } catch (error) {
       setMessage(error.message || 'Inventory code lookup failed.', true);
@@ -299,13 +303,13 @@
 
   async function searchInventory() {
     if(state.busy||state.pending)return;
-    const epoch=state.identityEpoch;
+    const epoch=state.identityEpoch,searchEpoch=++state.searchEpoch;
     const q = String(document.getElementById('inventoryReceiveSearch')?.value || '').trim();
     if (!q) return setMessage('Enter an Inventory search term.', true);
     setMessage('Searching Tool/Supply Inventory…');
     try {
       const data = await window.DDAuth.apiJson(`/api/admin/inventory-receiving?q=${encodeURIComponent(q)}`, { method: 'GET' }, { fallbackMessage: 'Inventory search failed.', cacheTtlMs: 0, staleOnError: false });
-      if(epoch!==state.identityEpoch||state.pending||state.busy)return;
+      if(epoch!==state.identityEpoch||searchEpoch!==state.searchEpoch||state.pending||state.busy)return;
       state.candidates = Array.isArray(data.candidates) ? data.candidates : [];
       renderSearchResults();
       setMessage(state.candidates.length ? `${state.candidates.length} matching Inventory item(s).` : 'No matching Tool/Supply Inventory items found.', !state.candidates.length);
@@ -382,6 +386,7 @@
       }
       if(data.claim?.claim_status!=='completed'||Number(data.claim.site_item_inventory_id)!==payload.site_item_inventory_id||Number(data.claim.quantity_received)!==payload.quantity_received)throw Error('Original receipt not confirmed.');
       clearPending();
+      if(!initial){state.busy=false;resetForm();setMessage('Original receipt #'+data.claim.inventory_receiving_claim_id+' confirmed. No duplicate receipt created.');await loadRecent();return;}
       state.context = data.context || data.receipts?.[0]?.context || null;
       state.selected = state.context?.item || data.item || state.selected;
       state.identifierKnown = Boolean(payload.identifier&&payload.bind_identifier&&!(data.warnings||[]).length)||state.identifierKnown;
@@ -426,7 +431,7 @@
     document.getElementById('inventoryReceiveExpiry').value = '';
     document.getElementById('inventoryReceivePurchaseDate').value = '';
     document.getElementById('inventoryReceiveNotes').value = '';
-    document.getElementById('inventoryReceiveClearIncoming').checked = true;
+    document.getElementById('inventoryReceiveClearIncoming').checked = false;
     document.getElementById('inventoryReceiveBindCode').checked = false;
     document.getElementById('inventoryReceiveBindCode').disabled = true;
     document.getElementById('inventoryReceivePreferredSource').checked = false;

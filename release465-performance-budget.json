@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20407000,
+    "max_runtime_source_bytes": 20408000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -44,7 +44,7 @@
       "measured_changed_runtime_files": [
         {
           "path": "functions/api/_lib/inventoryReceiving.js",
-          "delta": 2199
+          "delta": 2953
         },
         {
           "path": "functions/api/admin/inventory-receiving.js",
@@ -52,14 +52,14 @@
         },
         {
           "path": "public/js/admin-inventory-receiving.js",
-          "delta": 5399
+          "delta": 6191
         }
       ],
-      "measured_additional_bytes": 8332,
-      "estimated_combined_runtime_source_bytes": 20406331,
+      "measured_additional_bytes": 9878,
+      "estimated_combined_runtime_source_bytes": 20407877,
       "previous_limit_bytes": 20398000,
-      "new_limit_bytes": 20407000,
-      "delta_bytes": 9000,
+      "new_limit_bytes": 20408000,
+      "delta_bytes": 10000,
       "runtime_file_limit_unchanged": 1890,
       "independent_ci_measurement_required": true,
       "review_reason": "Exact prior source baseline, existing file growth only."

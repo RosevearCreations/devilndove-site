@@ -54,6 +54,7 @@ export function normalizeIdentifierValue(value, type = '') {
   const raw = cleanText(value, 180);
   const kind = lowerText(type);
   if (BARCODE_TYPES.has(kind)) {
+    if(/[A-Za-z]/.test(raw))return raw.toUpperCase().replace(/\s+/g,'');
     const digits = raw.replace(/\D/g, '');
     return digits || raw.toUpperCase().replace(/\s+/g, '');
   }
@@ -119,7 +120,10 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
   if (!raw) return { resolved: null, ambiguous: false, candidates: [], identifier_type: '', normalized_value: '' };
   const identifierType = inferIdentifierType(raw, typeHint);
   const normalized = normalizeIdentifierValue(raw, identifierType);
-  let matches = resultRows(await db.prepare(`
+  // Older mixed-letter codes could have been stored as digits only. Inspect the original value, never infer a match from those digits.
+  const legacy=BARCODE_TYPES.has(identifierType)&&/[A-Za-z]/.test(raw)?raw.replace(/\D/g,'')||normalized:normalized;
+  const checkedRows=r=>{if(r?.success===false||!Array.isArray(r?.results))throw errorWith('Inventory identifier source unavailable.',503,'inventory_receiving_identity_unavailable');return r.results;};
+  let matches = checkedRows(await db.prepare(`
     SELECT ii.site_item_inventory_id,ii.identifier_type,ii.identifier_value,ii.verification_status,
            sii.source_type,sii.external_key,sii.item_name,sii.category,
            COALESCE(sii.on_hand_quantity,0) on_hand_quantity,COALESCE(sii.reserved_quantity,0) reserved_quantity,
@@ -129,14 +133,16 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
            sii.source_url,sii.amazon_url,COALESCE(sii.is_active,1) is_active,sii.updated_at
     FROM inventory_item_identifiers ii
     INNER JOIN site_item_inventory sii ON sii.site_item_inventory_id=ii.site_item_inventory_id
-    WHERE ii.normalized_value=? AND ii.verification_status<>'rejected' AND COALESCE(sii.is_active,1)=1
+    WHERE ii.normalized_value IN (?,?) AND ii.verification_status<>'rejected' AND COALESCE(sii.is_active,1)=1
     ORDER BY CASE WHEN ii.identifier_type=? THEN 0 ELSE 1 END,
              CASE WHEN ii.verification_status='verified' THEN 0 ELSE 1 END,ii.is_primary DESC,ii.inventory_item_identifier_id
     LIMIT 21
-  `).bind(normalized, identifierType).all());
+  `).bind(normalized,legacy,identifierType).all());
+  const directTruncated=matches.length>=21;
+  matches=matches.filter(row=>normalizeIdentifierValue(raw,row.identifier_type)===normalizeIdentifierValue(row.identifier_value,row.identifier_type));
 
   {
-    const fallback = resultRows(await db.prepare(`
+    const fallback = checkedRows(await db.prepare(`
       SELECT site_item_inventory_id,source_type,external_key,item_name,category,
              COALESCE(on_hand_quantity,0) on_hand_quantity,COALESCE(reserved_quantity,0) reserved_quantity,
              COALESCE(incoming_quantity,0) incoming_quantity,COALESCE(reorder_level,0) reorder_level,
@@ -157,7 +163,7 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
     const item = shapeItem(row);
     if (item?.site_item_inventory_id && !unique.has(item.site_item_inventory_id)) unique.set(item.site_item_inventory_id, item);
   }
-  const candidates = [...unique.values()],truncated=matches.length>=21;
+  const candidates = [...unique.values()],truncated=directTruncated||matches.length>=21;
   return { resolved: !truncated&&candidates.length === 1 ? candidates[0] : null, ambiguous: truncated||candidates.length > 1, candidates:candidates.slice(0,20), truncated, identifier_type: identifierType, normalized_value: normalized };
 }
 

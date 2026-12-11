@@ -615,3 +615,22 @@ test('800 receiving identity guard and exact receipt lookup reject stale unit, w
  assert.equal(db.prepare(receivingReceiptLookupSql).get('absent',1),undefined);
  }finally{db.close();}
 });
+
+test('800 mixed-letter stock identifiers never collapse into unrelated numeric codes',async()=>{
+ const {normalizeIdentifierValue,resolveInventoryByIdentifier}=await import('../functions/api/_lib/inventoryReceiving.js');
+ assert.equal(normalizeIdentifierValue('AB-123','barcode'),'AB-123');
+ assert.notEqual(normalizeIdentifierValue('AB-123','barcode'),normalizeIdentifierValue('CD-123','barcode'));
+ const {DatabaseSync}=await import('node:sqlite'),db=new DatabaseSync(':memory:');
+ try{
+ db.exec(`CREATE TABLE site_item_inventory(site_item_inventory_id INTEGER PRIMARY KEY,source_type,external_key,item_name,category,on_hand_quantity,reserved_quantity,incoming_quantity,reorder_level,unit_cost_cents,stock_unit_label,usage_unit_label,supplier_name,supplier_sku,supplier_contact,source_url,amazon_url,is_active,updated_at);
+ CREATE TABLE inventory_item_identifiers(inventory_item_identifier_id INTEGER PRIMARY KEY,site_item_inventory_id,identifier_type,identifier_value,normalized_value,verification_status,is_primary);
+ INSERT INTO site_item_inventory(site_item_inventory_id,source_type,item_name,is_active) VALUES(1,'supply','Legacy mixed',1),(2,'supply','Numeric',1),(3,'supply','Other mixed',1);
+ INSERT INTO inventory_item_identifiers VALUES(1,1,'barcode','AB-123','123','verified',1),(2,2,'barcode','123','123','verified',1),(3,3,'barcode','CD-123','123','verified',1);`);
+ const adapter={prepare(sql){return {bind:(...args)=>({all:async()=>({success:true,results:db.prepare(sql).all(...args)})})}}};
+ assert.equal((await resolveInventoryByIdentifier(adapter,'AB-123')).resolved.site_item_inventory_id,1);
+ assert.equal((await resolveInventoryByIdentifier(adapter,'123')).resolved.site_item_inventory_id,2);
+ assert.equal((await resolveInventoryByIdentifier(adapter,'CD-123')).resolved.site_item_inventory_id,3);
+ assert.equal((await resolveInventoryByIdentifier(adapter,'EF-123')).resolved,null);
+ await assert.rejects(()=>resolveInventoryByIdentifier({prepare:()=>({bind:()=>({all:async()=>({success:false})})})},'AB-123'),/source unavailable/);
+ }finally{db.close()}
+});
