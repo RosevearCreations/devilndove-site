@@ -106,3 +106,37 @@ assert db.execute(queries[0],(20,)).fetchall()==[]
 assert db.execute(queries[1],(20,)).fetchall()==[]
 assert db.execute("SELECT on_hand_quantity FROM site_item_inventory WHERE site_item_inventory_id=501").fetchone()[0]==10.5
 print('BUILD770_RECOVERY_SOURCE_QUERIES=GREEN; historical receipt separated from unconfirmed attempts; no stock movement')
+
+# Build 801 actual read SQL against project-scoped fixture. No live stock or mass balance inference.
+db.executescript("""
+ALTER TABLE creative_project_production_runs ADD COLUMN run_identifier TEXT;
+ALTER TABLE creative_project_production_runs ADD COLUMN quantity_unit TEXT;
+ALTER TABLE creative_project_production_runs ADD COLUMN actual_quantity REAL;
+ALTER TABLE creative_project_production_runs ADD COLUMN rework_quantity REAL;
+ALTER TABLE creative_project_production_runs ADD COLUMN scrap_quantity REAL;
+UPDATE creative_project_production_runs SET run_identifier='fixture-pieces',quantity_unit='piece',actual_quantity=5,rework_quantity=1,scrap_quantity=1 WHERE creative_project_production_run_id=100;
+INSERT INTO creative_project_production_runs VALUES(101,10,'reviewed',250,'fixture-grams','g',500,100,100),(102,10,'void',999,'void','piece',999,0,0),(103,20,'reviewed',999,'foreign','piece',999,0,0);
+ALTER TABLE creative_project_inventory_posts ADD COLUMN posting_status TEXT;
+ALTER TABLE creative_project_inventory_posts ADD COLUMN stock_quantity_consumed REAL;
+ALTER TABLE creative_project_inventory_reversals ADD COLUMN creative_work_project_id INTEGER;
+ALTER TABLE creative_project_inventory_reversals ADD COLUMN site_item_inventory_id INTEGER;
+ALTER TABLE creative_project_inventory_reversals ADD COLUMN previous_on_hand_quantity REAL;
+ALTER TABLE creative_project_inventory_reversals ADD COLUMN new_on_hand_quantity REAL;
+UPDATE creative_project_inventory_posts SET posting_status='reversed',stock_quantity_consumed=0.25 WHERE creative_project_inventory_post_id=901;
+UPDATE creative_project_inventory_reversals SET creative_work_project_id=10,site_item_inventory_id=501,previous_on_hand_quantity=10.25,new_on_hand_quantity=10.5 WHERE creative_project_inventory_reversal_id=801;
+CREATE TABLE creative_project_inventory_usage_details(creative_project_inventory_post_id INTEGER,stock_unit_label TEXT);
+INSERT INTO creative_project_inventory_usage_details VALUES(901,'bottle');
+""")
+def source_sql(name):
+    return source.split('export const '+name+'=`',1)[1].split('`;',1)[0]
+run_rows=db.execute(source_sql('yieldRunsSql'),(10,)).fetchall()
+assert {x[0] for x in run_rows}=={100,101}
+assert {x[2] for x in run_rows}=={'piece','g'}
+return_rows=db.execute(source_sql('recoveryReceiptsSql'),(10,)).fetchall()
+assert len(return_rows)==1 and return_rows[0][4]==801 and return_rows[0][-1]==1 and return_rows[0][-2]=='bottle'
+db.execute("UPDATE creative_project_inventory_reversals SET site_item_inventory_id=502 WHERE creative_project_inventory_reversal_id=801")
+assert db.execute(source_sql('recoveryReceiptsSql'),(10,)).fetchone()[-1]==0
+assert db.execute(source_sql('recoveryReceiptsSql'),(20,)).fetchall()==[]
+assert {x[0] for x in db.execute(source_sql('recoveryCandidatesSql'),(10,))}=={failed,learning,salvage}
+assert db.execute("SELECT on_hand_quantity FROM site_item_inventory WHERE site_item_inventory_id=501").fetchone()[0]==10.5
+print('BUILD801_YIELD_RECOVERY_SQL=GREEN; unit-separated source, void and foreign excluded, mismatched reversal flagged, zero stock changes')
