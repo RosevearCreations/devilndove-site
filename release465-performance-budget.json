@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20388000,
+    "max_runtime_source_bytes": 20398000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,37 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "799",
+      "date": "2026-12-10",
+      "scope": "Private commission schedule and customer promise evidence review",
+      "measured_source_gate_run": 48568749133,
+      "measured_baseline_sha": "1b1355be05df99299faec12a81271bf2f20092bf",
+      "measured_runtime_source_bytes": 20387658,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/commission-workbench.js",
+          "delta": 3084
+        },
+        {
+          "path": "functions/api/admin/_lib/commissionRules.js",
+          "delta": 5318
+        },
+        {
+          "path": "public/js/admin-commission-workbench.js",
+          "delta": 1939
+        }
+      ],
+      "measured_additional_bytes": 10341,
+      "estimated_combined_runtime_source_bytes": 20397999,
+      "previous_limit_bytes": 20388000,
+      "new_limit_bytes": 20398000,
+      "delta_bytes": 10000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact measured prior source, existing-file growth only, independent CI measurement required."
+    },
     {
       "build": "798",
       "date": "2026-12-10",
