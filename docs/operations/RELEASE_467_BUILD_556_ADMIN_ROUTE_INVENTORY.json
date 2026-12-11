@@ -1695,7 +1695,7 @@
       "reference_screen": "Unassigned / contextual module",
       "reason": "Not individually approved for a revamp; inspect actual signed-in UI and owner acceptance before changing.",
       "evidence": {
-        "byte_length": 6562,
+        "byte_length": 7158,
         "stylesheets": 1,
         "scripts": 2,
         "forms": 0,
