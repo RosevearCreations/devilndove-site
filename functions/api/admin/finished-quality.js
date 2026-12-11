@@ -92,6 +92,52 @@ async function insert(a,action,body,actor,key,hash){
 }
 
 
+// Build 801: reviewed output and historical return evidence are separate units and authorities.
+export const yieldRunsSql=`SELECT creative_project_production_run_id,run_identifier,quantity_unit,actual_quantity,accepted_quantity,rework_quantity,scrap_quantity
+ FROM creative_project_production_runs WHERE creative_work_project_id=? AND run_status='reviewed' ORDER BY creative_project_production_run_id DESC LIMIT 101`;
+export const recoveryReceiptsSql=`SELECT l.maker_quality_recovery_link_id,l.maker_quality_attempt_id,a.outcome,a.safety_state,
+ v.creative_project_inventory_reversal_id,v.stock_quantity_restored,v.authorized_at,p.creative_project_inventory_post_id,p.posting_status,
+ i.site_item_inventory_id,i.item_name,i.stock_unit_label current_stock_unit,
+ (SELECT COUNT(*) FROM creative_project_inventory_usage_details u WHERE u.creative_project_inventory_post_id=p.creative_project_inventory_post_id) usage_count,
+ (SELECT u.stock_unit_label FROM creative_project_inventory_usage_details u WHERE u.creative_project_inventory_post_id=p.creative_project_inventory_post_id LIMIT 1) original_stock_unit,
+ CASE WHEN v.creative_work_project_id=a.creative_work_project_id AND p.creative_work_project_id=a.creative_work_project_id AND v.site_item_inventory_id=p.site_item_inventory_id AND v.stock_quantity_restored>0 AND ABS(v.stock_quantity_restored-p.stock_quantity_consumed)<0.000000001 AND ABS(v.new_on_hand_quantity-v.previous_on_hand_quantity-v.stock_quantity_restored)<0.000000001 AND v.authorized_at IS NOT NULL AND p.posting_status='reversed' THEN 1 ELSE 0 END matched_fields
+ FROM maker_quality_recovery_links l JOIN maker_quality_attempts a ON a.maker_quality_attempt_id=l.maker_quality_attempt_id
+ LEFT JOIN creative_project_inventory_reversals v ON v.creative_project_inventory_reversal_id=l.creative_project_inventory_reversal_id
+ LEFT JOIN creative_project_inventory_posts p ON p.creative_project_inventory_post_id=v.creative_project_inventory_post_id
+ LEFT JOIN site_item_inventory i ON i.site_item_inventory_id=p.site_item_inventory_id WHERE a.creative_work_project_id=? ORDER BY l.maker_quality_recovery_link_id DESC LIMIT 101`;
+export const recoveryCandidatesSql=`SELECT a.maker_quality_attempt_id,a.attempt_key,a.outcome,a.safety_state,a.parent_attempt_id,
+ (SELECT COUNT(*) FROM maker_quality_recovery_links l WHERE l.maker_quality_attempt_id=a.maker_quality_attempt_id) linked_returns
+ FROM maker_quality_attempts a WHERE a.creative_work_project_id=? AND a.outcome IN ('scrap','salvage','reject','learning_only','abandoned') ORDER BY a.maker_quality_attempt_id DESC LIMIT 101`;
+export function summarizeRecovery(runs,receipts,candidates){
+ const units=new Map(),number=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+ let invalid=0;
+ for(const r of runs.slice(0,100)){
+  const unit=typeof r.quantity_unit==='string'?r.quantity_unit.trim():'',q=[r.actual_quantity,r.accepted_quantity,r.rework_quantity,r.scrap_quantity];
+  if(!unit||!q.every(number)||q[1]+q[2]+q[3]>q[0]+1e-9){invalid++;continue;}
+  const row=units.get(unit)||{unit,runs:0,actual:0,accepted:0,rework:0,scrap:0,unclassified:0};
+  row.runs++;row.actual+=q[0];row.accepted+=q[1];row.rework+=q[2];row.scrap+=q[3];row.unclassified+=Math.max(0,q[0]-q[1]-q[2]-q[3]);units.set(unit,row);
+ }
+ const seen=new Set(),returns=receipts.slice(0,100).map(r=>{
+  const reasons=[];
+  if(r.matched_fields!==1)reasons.push('RETURN_SOURCE_MISMATCH');
+  if(!r.creative_project_inventory_reversal_id||seen.has(r.creative_project_inventory_reversal_id))reasons.push('DUPLICATE_OR_MISSING_REVERSAL');
+  seen.add(r.creative_project_inventory_reversal_id);
+  if(r.usage_count!==1||!r.original_stock_unit)reasons.push('ORIGINAL_STOCK_UNIT_UNVERIFIED');
+  else if(r.original_stock_unit!==r.current_stock_unit)reasons.push('STOCK_UNIT_CHANGED');
+  return {...r,quantity_label:r.usage_count===1&&r.original_stock_unit?r.original_stock_unit:null,state:reasons.length?'REVIEW_REQUIRED':'HISTORICAL_RETURN_FIELDS_MATCHED',reasons,reuse_approved:false};
+ });
+ const truncated=[runs,receipts,candidates].some(x=>x.length>100);
+ return {build:801,scope:'LATEST_100_REVIEWED_RUNS_AND_RETURN_LINKS',reviewed_runs:runs.length>100?100:runs.length,invalid_runs:invalid,truncated,
+  yield_by_unit:[...units.values()].map(r=>({...r,accepted_share:r.actual>0?100*r.accepted/r.actual:null})),
+  historical_returns:returns,recovery_attempts:candidates.slice(0,100),stock_added:false,material_reuse_verified:false,physical_mass_balance_verified:false,original_movement_verified:false};
+}
+async function yieldReview(db,projectId){
+ const p=await db.prepare('SELECT creative_work_project_id FROM creative_work_projects WHERE creative_work_project_id=?').bind(projectId).first();
+ if(!p)return null;
+ const data=await Promise.all([yieldRunsSql,recoveryReceiptsSql,recoveryCandidatesSql].map(sql=>db.prepare(sql).bind(projectId).all()));
+ if(data.some(x=>x?.success===false||!Array.isArray(x?.results)))throw Error('Incomplete recovery sources');
+ return summarizeRecovery(...data.map(x=>x.results));
+}
 // Build 770: private recovery evidence, never a new stock ledger.
 async function recoveryReview(db,projectId){
  const recovered=rows(await db.prepare(`SELECT l.maker_quality_recovery_link_id,a.maker_quality_attempt_id,a.outcome,
@@ -112,7 +158,7 @@ async function recoveryReview(db,projectId){
 }
 export async function onRequestGet(context){
  const a=await access(context);if(a.error)return a.error;
- try{const params=new URL(context.request.url).searchParams,p=id(params.get('project_id'));if(params.get('recovery')==='review'){if(!p)return reply({ok:false,error:'Select an existing project.'},400);return reply(await recoveryReview(a.db,p));}return reply(await getData(a.db,p))}
+ try{const params=new URL(context.request.url).searchParams,p=id(params.get('project_id'));if(params.get('recovery')==='review'){if(!p)return reply({ok:false,error:'Select an existing project.'},400);return reply(await recoveryReview(a.db,p));}if(params.get('recovery')==='yield'){if(!p)return reply({ok:false,error:'Select an existing project.'},400);const review=await yieldReview(a.db,p);return review?reply({ok:true,review,boundary}):reply({ok:false,error:'Project not found.'},404);}return reply(await getData(a.db,p))}
  catch(error){console.error('BUILD447_READ_FAILED',error?.name);return reply({ok:false,error:'Quality evidence could not be read. Refresh safely.'},503)}
 }
 export async function onRequestPost(context){
