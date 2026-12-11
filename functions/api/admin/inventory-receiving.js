@@ -11,6 +11,7 @@ import {
 } from '../_lib/adminAudit.js';
 import {
   inventoryReceivingSchemaReadiness,
+  receivingReceiptLookupSql,
   loadRecentReceivingClaims,
   loadReceivingItemContext,
   receiveInventoryItem,
@@ -50,7 +51,13 @@ export async function onRequestGet(context) {
   const query = bounded(url.searchParams.get('q'), 180);
   const inventoryId = positiveId(url.searchParams.get('site_item_inventory_id'));
   const reversalClaimId = positiveId(url.searchParams.get('reversal_claim_id'));
+  const receiptKey=url.searchParams.get('receipt_key');
   try {
+    if(receiptKey!==null){
+      if(!/^ui-800-[A-Za-z0-9-]{16,90}$/.test(receiptKey)||!positiveId(a.adminUser.user_id))return json({ok:false,error:'Invalid receipt lookup.'},400);
+      const receipt=await a.db.prepare(receivingReceiptLookupSql).bind(receiptKey,Number(a.adminUser.user_id)).first();
+      return json({ok:true,mode:'receipt_lookup',found:!!receipt,receipt:receipt||null});
+    }
     if (reversalClaimId) {
       if (!a.reversalSchema.ok) return json({ ok: false, build: BUILD, error: 'Build 440 receiving reversal schema is not ready.', missing_tables: a.reversalSchema.missing_tables }, 503);
       const preview = await previewReceivingReversal(a.db, reversalClaimId);
@@ -59,12 +66,12 @@ export async function onRequestGet(context) {
     if (code) {
       const resolution = await resolveInventoryByIdentifier(a.db, code, type);
       const detail = resolution.resolved ? await loadReceivingItemContext(a.db, resolution.resolved.site_item_inventory_id) : null;
-      return json({ ok: true, build: BUILD, schema_ready: true, mode: 'identifier', code, resolution, detail, mutation_capability: 'post_receive_only' });
+      return json({ ok: true, build: BUILD, schema_ready: true, mode: 'identifier', receiving_actor_id:Number(a.adminUser.user_id), code, resolution, detail, mutation_capability: 'post_receive_only' });
     }
     if (inventoryId) {
       const detail = await loadReceivingItemContext(a.db, inventoryId);
       if (!detail) return json({ ok: false, build: BUILD, error: 'Inventory item not found.' }, 404);
-      return json({ ok: true, build: BUILD, schema_ready: true, mode: 'item', detail, mutation_capability: 'post_receive_only' });
+      return json({ ok: true, build: BUILD, schema_ready: true, mode: 'item', receiving_actor_id:Number(a.adminUser.user_id), detail, mutation_capability: 'post_receive_only' });
     }
     if (query) {
       const candidates = await searchReceivingInventory(a.db, query, 30);
@@ -93,6 +100,7 @@ export async function onRequestPost(context) {
   if (a.error) return a.error;
   if (!a.schema.ok) return json({ ok: false, build: BUILD, schema_ready: false, missing_tables: a.schema.missing_tables, error: 'Apply the Build 440 receiving migration before receiving stock.' }, 503);
 
+  if(context.request.headers.get('Origin')!==new URL(context.request.url).origin)return json({ok:false,error:'Same-origin receiving action required.'},403);
   let body = {};
   try { body = await context.request.json(); }
   catch { return json({ ok: false, build: BUILD, error: 'Invalid JSON body.' }, 400); }

@@ -54,6 +54,7 @@ export function normalizeIdentifierValue(value, type = '') {
   const raw = cleanText(value, 180);
   const kind = lowerText(type);
   if (BARCODE_TYPES.has(kind)) {
+    if(/[A-Za-z]/.test(raw))return raw.toUpperCase().replace(/\s+/g,'');
     const digits = raw.replace(/\D/g, '');
     return digits || raw.toUpperCase().replace(/\s+/g, '');
   }
@@ -119,7 +120,10 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
   if (!raw) return { resolved: null, ambiguous: false, candidates: [], identifier_type: '', normalized_value: '' };
   const identifierType = inferIdentifierType(raw, typeHint);
   const normalized = normalizeIdentifierValue(raw, identifierType);
-  let matches = resultRows(await db.prepare(`
+  // Older mixed-letter codes could have been stored as digits only. Inspect the original value, never infer a match from those digits.
+  const legacy=BARCODE_TYPES.has(identifierType)&&/[A-Za-z]/.test(raw)?raw.replace(/\D/g,'')||normalized:normalized;
+  const checkedRows=r=>{if(r?.success===false||!Array.isArray(r?.results))throw errorWith('Inventory identifier source unavailable.',503,'inventory_receiving_identity_unavailable');return r.results;};
+  let matches = checkedRows(await db.prepare(`
     SELECT ii.site_item_inventory_id,ii.identifier_type,ii.identifier_value,ii.verification_status,
            sii.source_type,sii.external_key,sii.item_name,sii.category,
            COALESCE(sii.on_hand_quantity,0) on_hand_quantity,COALESCE(sii.reserved_quantity,0) reserved_quantity,
@@ -129,14 +133,16 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
            sii.source_url,sii.amazon_url,COALESCE(sii.is_active,1) is_active,sii.updated_at
     FROM inventory_item_identifiers ii
     INNER JOIN site_item_inventory sii ON sii.site_item_inventory_id=ii.site_item_inventory_id
-    WHERE ii.normalized_value=? AND ii.verification_status<>'rejected' AND COALESCE(sii.is_active,1)=1
+    WHERE ii.normalized_value IN (?,?) AND ii.verification_status<>'rejected' AND COALESCE(sii.is_active,1)=1
     ORDER BY CASE WHEN ii.identifier_type=? THEN 0 ELSE 1 END,
              CASE WHEN ii.verification_status='verified' THEN 0 ELSE 1 END,ii.is_primary DESC,ii.inventory_item_identifier_id
-    LIMIT 20
-  `).bind(normalized, identifierType).all().catch(() => ({ results: [] })));
+    LIMIT 21
+  `).bind(normalized,legacy,identifierType).all());
+  const directTruncated=matches.length>=21;
+  matches=matches.filter(row=>normalizeIdentifierValue(raw,row.identifier_type)===normalizeIdentifierValue(row.identifier_value,row.identifier_type));
 
-  if (!matches.length) {
-    matches = resultRows(await db.prepare(`
+  {
+    const fallback = checkedRows(await db.prepare(`
       SELECT site_item_inventory_id,source_type,external_key,item_name,category,
              COALESCE(on_hand_quantity,0) on_hand_quantity,COALESCE(reserved_quantity,0) reserved_quantity,
              COALESCE(incoming_quantity,0) incoming_quantity,COALESCE(reorder_level,0) reorder_level,
@@ -147,8 +153,9 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
       WHERE COALESCE(is_active,1)=1 AND (
         UPPER(REPLACE(TRIM(COALESCE(supplier_sku,'')),' ',''))=? OR UPPER(TRIM(COALESCE(external_key,'')))=?
       )
-      ORDER BY site_item_inventory_id LIMIT 20
-    `).bind(normalized, normalized).all().catch(() => ({ results: [] })));
+      ORDER BY site_item_inventory_id LIMIT 21
+    `).bind(normalizeIdentifierValue(raw,'supplier_sku'),normalizeIdentifierValue(raw,'external_key')).all());
+    matches=[...matches,...fallback];
   }
 
   const unique = new Map();
@@ -156,8 +163,8 @@ export async function resolveInventoryByIdentifier(db, value, typeHint = '') {
     const item = shapeItem(row);
     if (item?.site_item_inventory_id && !unique.has(item.site_item_inventory_id)) unique.set(item.site_item_inventory_id, item);
   }
-  const candidates = [...unique.values()];
-  return { resolved: candidates.length === 1 ? candidates[0] : null, ambiguous: candidates.length > 1, candidates, identifier_type: identifierType, normalized_value: normalized };
+  const candidates = [...unique.values()],truncated=directTruncated||matches.length>=21;
+  return { resolved: !truncated&&candidates.length === 1 ? candidates[0] : null, ambiguous: truncated||candidates.length > 1, candidates:candidates.slice(0,20), truncated, identifier_type: identifierType, normalized_value: normalized };
 }
 
 export async function searchReceivingInventory(db, query, limit = 30) {
@@ -230,6 +237,19 @@ async function verifyIdentifierCanBind(db, inventoryId, value, type) {
   return normalized;
 }
 
+export function receivingIdentityGuard(item,raw,resolution,actor){
+ if(!positiveId(actor)||positiveId(raw.expected_actor_id)!==positiveId(actor))return 'RECEIVING_ACTOR_CHANGED';
+ if(!item||Number(item.is_active)!==1||!['tool','supply'].includes(lowerText(item.source_type)))return 'ITEM_NOT_RECEIVABLE';
+ if(typeof raw.expected_stock_unit!=='string'||!raw.expected_stock_unit.trim()||raw.expected_stock_unit!==item.stock_unit_label)return 'STOCK_UNIT_CHANGED';
+ if(raw.identifier){
+  if(!resolution||resolution.ambiguous||resolution.truncated)return 'IDENTIFIER_REVIEW_REQUIRED';
+  if(resolution.resolved&&positiveId(resolution.resolved.site_item_inventory_id)!==positiveId(item.site_item_inventory_id))return 'IDENTIFIER_ITEM_CHANGED';
+  if(!resolution.resolved&&Number(raw.bind_identifier)!==1)return 'UNKNOWN_IDENTIFIER_REQUIRES_EXPLICIT_BIND';
+ }
+ return null;
+}
+export const receivingReceiptLookupSql='SELECT inventory_receiving_claim_id,site_item_inventory_id,quantity_received,claim_status,inventory_purchase_lot_id FROM inventory_receiving_claims WHERE receive_key=? AND received_by_user_id=? LIMIT 1';
+
 async function prepareReceipt(db, raw, actorUserId) {
   const receiveKey = cleanText(raw?.receive_key, 120);
   if (receiveKey.length < 8) throw errorWith('A stable receiving idempotency key is required.', 400, 'inventory_receiving_key_required');
@@ -250,14 +270,20 @@ async function prepareReceipt(db, raw, actorUserId) {
   const sourceType = lowerText(item.source_type);
   if (!['tool','supply'].includes(sourceType)) throw errorWith('Barcode receiving is restricted to Tool and Supply Inventory. Finished Product stock must use its owning production/commerce workflow.', 409, 'inventory_receiving_wrong_owner');
 
+  if(receiveKey.startsWith('ui-800-')&&positiveId(raw.expected_actor_id)!==positiveId(actorUserId))throw errorWith('Original receiving administrator required.',409,'RECEIVING_ACTOR_CHANGED');
   const existingClaim = await loadClaim(db, receiveKey);
   if (existingClaim) {
-    if (String(existingClaim.claim_status || '') === 'completed' && positiveId(existingClaim.site_item_inventory_id) === inventoryId && nearlyEqual(existingClaim.quantity_received, receivedQty)) {
+    if (String(existingClaim.claim_status || '') === 'completed' && positiveId(existingClaim.site_item_inventory_id) === inventoryId && nearlyEqual(existingClaim.quantity_received, receivedQty) && (!receiveKey.startsWith('ui-800-') || (positiveId(existingClaim.received_by_user_id)===positiveId(actorUserId) && cleanText(existingClaim.scanned_identifier,180)===cleanText(raw.identifier,180) && existingClaim.lot_code===makeLotCode(raw.lot_code,receiveKey)))) {
       return { idempotent: true, claim: existingClaim, item };
     }
     throw errorWith('That receiving key was already used for a different or incomplete receipt. Use a new receive action.', 409, 'inventory_receiving_key_conflict');
   }
 
+  if(receiveKey.startsWith('ui-800-')){
+    const resolution=raw.identifier?await resolveInventoryByIdentifier(db,raw.identifier,raw.identifier_type):null;
+    const denial=receivingIdentityGuard(item,raw,resolution,actorUserId);
+    if(denial)throw errorWith('Receiving identity or stock unit requires review. No stock was posted.',409,denial);
+  }
   const poItemId = positiveId(raw?.supplier_purchase_order_item_id);
   const poLine = poItemId ? await loadPurchaseOrderLine(db, poItemId) : null;
   if (poItemId && !poLine) throw errorWith('Purchase-order line was not found.', 404, 'inventory_receiving_po_line_not_found');
@@ -406,8 +432,9 @@ export async function receiveInventoryItem(db, rawReceipt, actorUserId) {
       is_on_reorder_list=CASE WHEN (? + ?) > COALESCE(reorder_level,0) THEN 0 ELSE is_on_reorder_list END,
       last_counted_at=CURRENT_TIMESTAMP,last_seen_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
     WHERE site_item_inventory_id=? AND ABS(COALESCE(on_hand_quantity,0)-?)<? AND ABS(COALESCE(incoming_quantity,0)-?)<?
+      AND COALESCE(stock_unit_label,'unit')=? AND COALESCE(is_active,1)=1 AND LOWER(TRIM(COALESCE(source_type,''))) IN ('tool','supply')
       AND EXISTS(SELECT 1 FROM inventory_receiving_claims WHERE receive_key=? AND claim_status='applying')
-  `).bind(plan.next_on_hand, plan.next_incoming, plan.next_on_hand, plan.next_incoming, plan.inventory_id, plan.previous_on_hand, EPSILON, plan.previous_incoming, EPSILON, plan.receive_key));
+  `).bind(plan.next_on_hand, plan.next_incoming, plan.next_on_hand, plan.next_incoming, plan.inventory_id, plan.previous_on_hand, EPSILON, plan.previous_incoming, EPSILON, plan.item.stock_unit_label, plan.receive_key));
 
   indices.lot = statements.length;
   if (plan.existing_lot) {
