@@ -142,10 +142,26 @@
     message(`${state.inventory.length} active Tool/Supply Inventory items loaded. No marketplace was contacted.`);
     if (state.inventoryId && state.inventory.some((row) => Number(row.site_item_inventory_id) === state.inventoryId)) await loadDetail();
   }
+  let purchaseEpoch=0;
+  function clearPurchase(){++purchaseEpoch;const mount=byId('purchaseReview805');if(mount){mount.hidden=true;mount.replaceChildren();}}
+  async function purchaseReview(){
+    const itemId=state.inventoryId,epoch=++purchaseEpoch,mount=byId('purchaseReview805');
+    if(!itemId||!mount)return;mount.hidden=false;mount.textContent='Loading purchase evidence…';
+    try{
+      const payload=await readJson(await apiFetch('/api/admin/inventory-vendor-reviews?review=purchasing&inventory_id='+itemId,{method:'GET',cache:'no-store'}));
+      if(epoch!==purchaseEpoch||itemId!==state.inventoryId)return;
+      const e=payload.purchasing_evidence;if(Number(e?.item_id)!==itemId)throw Error('Source item mismatch');
+      const i=e.item||{},p=e.provenance,l=e.lifecycle,groups=Array.isArray(e.groups)?e.groups:[];
+      const label=(value)=>value==null||value===''?'Not recorded':String(value);
+      mount.innerHTML='<h3>Purchase review — '+esc(i.name)+'</h3><p>Recorded supplier: '+esc(label(i.supplier))+' · SKU: '+esc(label(i.sku))+'</p><p>Stock: '+esc(label(i.stock_quantity))+' '+esc(i.stock_unit||'')+' · Reorder list: '+(i.reorder_list?'Yes':'No')+'</p><p>Manufacturer: '+esc(label(p?.manufacturer_name))+' · '+esc(label(p?.verification_status))+'</p>'+(p?.evidence_reference?'<p>Source evidence: '+esc(p.evidence_reference)+'</p>':'<p>Manufacturer evidence not recorded.</p>')+(i.do_not_reuse||!i.active?'<p><strong>Do not reuse / inactive — review the source record before any purchase decision.</strong></p>':'')+(i.type==='tool'?'<p>Lifecycle: '+esc(label(l?.lifecycle_status))+' · Condition: '+esc(label(l?.condition_status))+' · Next service: '+esc(label(l?.next_service_at))+' · Replacement priority: '+esc(label(l?.replacement_priority))+'</p><a class="btn" href="/admin/tool-lifecycle/?site_item_inventory_id='+itemId+'">Review Tool Lifecycle</a>':'')+'<p><a href="/admin/inventory-operations/?site_item_inventory_id='+itemId+'">Open source Inventory</a> · <a href="/admin/inventory-replenishment/">Replenishment &amp; purchasing</a></p><h4>Recorded vendor reviews</h4>'+(groups.map(g=>'<p>'+esc(label(g.vendor_name))+' ('+esc(label(g.platform_code))+'): '+Number(g.review_count)+' records; '+Number(g.rated_verified_count)+' verified rated; mean '+(g.mean_verified_rating==null?'not recorded':Number(g.mean_verified_rating).toFixed(2)+'/5')+'</p>').join('')||'<p>No recorded reviews for this item.</p>')+(e.truncated?'<p>More groups exist; this view is bounded.</p>':'')+'<p>Before purchasing, compare a current quote, specifications, warranty, condition and delivery. Disclose samples, gifts, sponsorship or affiliate relationships when publishing. These are local records, not an endorsement, verified market price or safety clearance. No purchase is placed.</p>';
+    }catch(error){if(epoch===purchaseEpoch&&itemId===state.inventoryId)mount.textContent='Purchase evidence unavailable: '+error.message;}
+  }
   async function loadDetail() {
     if (!state.inventoryId) return;
+    const selectedId=state.inventoryId;clearPurchase();
     message('Loading manufacturer/review provenance…');
     const payload = await readJson(await apiFetch(`/api/admin/inventory-vendor-reviews?inventory_id=${state.inventoryId}`, { method: 'GET', cache: 'no-store' }));
+    if(selectedId!==state.inventoryId||Number(payload.item?.site_item_inventory_id)!==selectedId)return;
     renderDetail(payload);
     message(`Loaded ${payload.item?.item_name || 'Inventory item'}. Supplier and manufacturer remain separate authorities.`);
   }
@@ -183,7 +199,8 @@
     finally { button.disabled = false; }
   }
   function init() {
-    byId('vendorReviewItem')?.addEventListener('change', async (event) => { state.inventoryId = Number(event.target.value || 0); if (state.inventoryId) await loadDetail(); });
+    byId('purchaseReview805Button')?.addEventListener('click',purchaseReview);
+    byId('vendorReviewItem')?.addEventListener('change', async (event) => { clearPurchase();state.inventoryId = Number(event.target.value || 0);state.detail=null;clearReview();for(const id of ['manufacturerCard','reviewCard','reviewHistoryCard'])byId(id).hidden=true;if(state.inventoryId)try{await loadDetail();}catch(error){message(error.message,true);} });
     let searchTimer = null;
     byId('vendorReviewSearch')?.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadIndex().catch((error) => message(error.message || String(error), true)), 250); });
     byId('manufacturerSelect')?.addEventListener('change', () => { const row = state.manufacturers.find((item) => Number(item.manufacturer_id) === Number(byId('manufacturerSelect').value || 0)); if (row) { byId('manufacturerName').value = row.manufacturer_name || ''; byId('manufacturerWebsite').value = row.website_url || ''; } });
