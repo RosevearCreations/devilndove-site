@@ -62,7 +62,7 @@
         ${item.hero_media_url ? `<img src="${esc(item.hero_media_url)}" alt="${esc(item.hero_alt_text || item.title || 'Published content preview')}" loading="lazy"/>` : `<div class="content-publication-placeholder" aria-label="Visual placeholder"><span aria-hidden="true">✦</span><small>Choose a public-cleared lead image</small></div>`}
         <div><strong>${esc(item.meta_title || item.title || '')}</strong><p>${esc(item.meta_description || item.summary || 'Add a clear public summary.')}</p>${liveUrl ? `<a class="btn secondary" href="${esc(liveUrl)}" target="_blank" rel="noopener">${item.content_status === 'published' ? 'Open live page' : 'Preview public path'}</a>` : ''}</div>
       </div>
-      ${readiness(item)}
+      ${readiness(item)}<p class="small">Saving edits returns copy to review. Refreshing source content preserves approved and published drafts. Current media permissions are checked again by the server before release.</p>
       <details class="content-publication-editor"><summary>Edit public copy, image and SEO</summary><div class="content-publication-form-grid">
         <label>Destination<select class="input" data-pub-destination="${Number(item.content_publication_id)}"><option value="workshop_journal" ${item.destination === 'workshop_journal' ? 'selected' : ''}>Workshop Journal</option><option value="website_gallery" ${item.destination === 'website_gallery' ? 'selected' : ''}>Website gallery</option></select></label>
         <label>Public slug<input class="input" data-pub-slug="${Number(item.content_publication_id)}" value="${esc(item.publication_slug || '')}"/></label>
@@ -120,7 +120,7 @@
     byId('preparePublicationsButton')?.addEventListener('click', () => perform({ action: 'prepare_publications', content_project_id: selected() }, 'Website release drafts prepared. Review the public copy before approval.'));
     mount.querySelectorAll('[data-save-publication]').forEach((button) => button.addEventListener('click', () => perform(publicationPatch(button.dataset.savePublication), 'Public draft saved.')));
     mount.querySelectorAll('[data-approve-publication]').forEach((button) => button.addEventListener('click', () => perform({ action: 'approve_publication', content_publication_id: Number(button.dataset.approvePublication) }, 'Public copy approved. It is still not live.')));
-    mount.querySelectorAll('[data-publish-publication]').forEach((button) => button.addEventListener('click', () => perform({ action: 'publish_publication', content_publication_id: Number(button.dataset.publishPublication) }, 'Public story/gallery item is now live.')));
+    mount.querySelectorAll('[data-publish-publication]').forEach((button) => button.addEventListener('click', () => { if(!window.confirm('Publish the saved, approved public copy now? Unsaved edits will not be released.'))return; perform({ action: 'publish_publication', content_publication_id: Number(button.dataset.publishPublication), confirm_publication:true }, 'Public story/gallery item is now live.'); }));
     mount.querySelectorAll('[data-unpublish-publication]').forEach((button) => button.addEventListener('click', () => perform({ action: 'unpublish_publication', content_publication_id: Number(button.dataset.unpublishPublication) }, 'Public item removed from public API listings. Source media remains retained.')));
     mount.querySelectorAll('[data-save-metrics]').forEach((button) => button.addEventListener('click', () => {
       const id = Number(button.dataset.saveMetrics);
