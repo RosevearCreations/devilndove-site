@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20444000,
+    "max_runtime_source_bytes": 20447000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,41 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "807",
+      "date": "2026-12-12",
+      "scope": "Private portable concept wishlist and original artwork rights evidence",
+      "measured_source_gate_run": 48954621245,
+      "measured_baseline_sha": "9534ab140c1b0403cde7264112ade23853fcb325",
+      "measured_runtime_source_bytes": 20443081,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "dovlin/index.html",
+          "delta": 2619
+        },
+        {
+          "path": "functions/api/admin/dovlin-readiness-744.js",
+          "delta": 256
+        },
+        {
+          "path": "public/js/admin-dovlin-readiness-744.js",
+          "delta": 65
+        },
+        {
+          "path": "admin/dovlin-readiness/index.html",
+          "delta": 361
+        }
+      ],
+      "measured_additional_bytes": 3301,
+      "estimated_combined_runtime_source_bytes": 20446382,
+      "previous_limit_bytes": 20444000,
+      "new_limit_bytes": 20447000,
+      "delta_bytes": 3000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact prior source gate, existing files only. No original artwork replacement or commercial release."
+    },
     {
       "build": "806",
       "date": "2026-12-11",
