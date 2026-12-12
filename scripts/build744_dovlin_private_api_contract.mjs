@@ -151,6 +151,11 @@ const fullEvidence={
  decision:'submit_for_independent_review',
  note:'Fictional in-memory test evidence only; no original physical sample is being claimed in production.'
 };
+const noRights=await read(await onRequestPost(ctx('POST',{...payload,
+ expected_version:1,request_key:crypto.randomUUID(),evidence:{...fullEvidence,art_rights_ref:''}})));
+assert.equal(noRights.data.code,'EVIDENCE_HOLD');
+assert.notEqual(noRights.status,200);
+assert.equal(store.size,1);
 const complete=await read(await onRequestPost(ctx('POST',{...payload,
  expected_version:1,request_key:crypto.randomUUID(),evidence:fullEvidence})));
 assert.equal(complete.status,200,JSON.stringify(complete));
