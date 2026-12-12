@@ -24,3 +24,22 @@ assert len(fields)>=5
 result=db.execute('SELECT '+','.join(fields[:5])+' FROM content_project_media cpm JOIN content_project_deliverables cpd ON cpm.content_project_id=cpd.content_project_id').fetchone()
 assert result==(1,1,1,1,1),result
 print('BUILD771_SOURCE_SQL=PASS; approved and queued content preserved; distinct counts')
+
+# Build 806 — exercise the actual publication approval/release compare-and-set SQL.
+pub=(Path(__file__).resolve().parents[1]/'functions/api/_lib/contentPublications.js').read_text()
+db.executescript("""
+CREATE TABLE content_publications(content_publication_id INTEGER PRIMARY KEY,content_status TEXT,approved_by_user_id INTEGER,approved_at TEXT,published_by_user_id INTEGER,published_at TEXT,updated_at TEXT,title TEXT,summary TEXT,body_content TEXT,hero_media_url TEXT,media_urls_json TEXT,publication_slug TEXT,destination TEXT,hero_alt_text TEXT,meta_title TEXT,meta_description TEXT);
+INSERT INTO content_publications VALUES(1,'review',NULL,NULL,NULL,NULL,NULL,'Title','Summary','Body',NULL,'[]','slug','workshop_journal',NULL,'Meta','Description');
+""")
+approve=re.search(r"UPDATE content_publications SET content_status='approved', approved_by_user_id=.*?meta_description IS \?",pub,re.S).group()
+publish=re.search(r"UPDATE content_publications SET content_status='published', published_by_user_id=.*?meta_description IS \?",pub,re.S).group()
+copy=('Title','Summary','Body',None,'[]','slug','workshop_journal',None,'Meta','Description')
+assert db.execute(approve,(7,1,'review',*copy)).rowcount==1
+stamp=db.execute('SELECT approved_at FROM content_publications WHERE content_publication_id=1').fetchone()[0]
+assert db.execute(publish,(7,1,stamp,'changed',*copy[1:])).rowcount==0
+assert db.execute(publish,(7,1,stamp,*copy)).rowcount==1
+assert db.execute(publish,(7,1,stamp,*copy)).rowcount==0
+assert "content_status NOT IN ('approved','published','archived')" in pub
+assert "approved_by_user_id=NULL, approved_at=NULL" in pub
+assert 'ON CONFLICT(social_post_key) DO NOTHING' in src
+print('BUILD806_PUBLICATION_SQL=PASS; exact saved copy, stale copy refusal, one release, no regeneration overwrite')
