@@ -8,7 +8,7 @@
  const status=$('listStatus'),saveStatus=$('saveStatus'),rows=$('bomRows');
  const fields={
   art_decision:'artDecision',original_png_ref:'originalPng',art_comparison_ref:'artComparison',
-  geometry_note:'geometryNote',sample_observed:'sampleObserved',sample_ref:'sampleRef',
+  geometry_note:'geometryNote',art_rights_ref:'artRightsRef',sample_observed:'sampleObserved',sample_ref:'sampleRef',
   height_mm:'heightMm',width_mm:'widthMm',depth_mm:'depthMm',
   bom_revision:'bomRevision',waste_percent:'wastePercent',labour_minutes:'labourMinutes',
   labour_rate_cents:'labourRate',safety_state:'safetyState',safety_evidence_ref:'safetyRef',
@@ -186,7 +186,7 @@
   });
   return {art_decision:str('artDecision'),art_git_sha:active.source_sha,
    original_png_ref:str('originalPng'),art_comparison_ref:str('artComparison'),
-   geometry_note:str('geometryNote'),
+   geometry_note:str('geometryNote'),art_rights_ref:str('artRightsRef'),
    sample_observed:$('sampleObserved').checked,sample_ref:str('sampleRef'),
    height_mm:number('heightMm'),width_mm:number('widthMm'),depth_mm:number('depthMm'),
    bom_revision:str('bomRevision'),components,
