@@ -38,9 +38,10 @@ try{
   await page.addInitScript(()=>localStorage.setItem('dd_cart',JSON.stringify([{product_id:808,name:'Fixture ring',price_cents:10000,quantity:1,requires_shipping:1,taxable:1,currency:'CAD'}])));
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('checkoutSummarySubtotal')?.textContent?.includes('100.00'));
-  await page.locator('#shipping_province').fill('Ontario');
+  await page.locator('select#shipping_province').waitFor();
+  await page.locator('select#shipping_province').selectOption({label:'Ontario'});
   await page.waitForFunction(()=>document.getElementById('checkoutSummaryTax')?.textContent?.includes('14.95'));
-  await page.locator('#shipping_province').fill('British Columbia');
+  await page.locator('select#shipping_province').selectOption({label:'British Columbia'});
   await page.waitForFunction(()=>document.getElementById('checkoutSummaryTotal')?.textContent?.includes('Pending tax quote'));
   await page.locator('#fulfillment_method').selectOption('pickup');
   await page.waitForFunction(()=>document.getElementById('checkoutSummaryShipping')?.textContent?.includes('Local pickup'));
