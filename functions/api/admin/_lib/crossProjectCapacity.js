@@ -151,3 +151,27 @@ export function portfolioSummary(projects,workload,units,{cursor=0,hasMore=false
  reviewed_run_quantities:quantities,unit_groups_truncated:units.length>100,
  financial_totals_verified:false,physical_completion_verified:false};
 }
+
+ // Build 809: bounded project-page management review, source observations only.
+ export const managementReviewSql=ids=>`SELECT p.creative_work_project_id,
+ (SELECT COUNT(*) FROM maker_quality_attempts a WHERE a.creative_work_project_id=p.creative_work_project_id) quality_attempts,
+ (SELECT COUNT(*) FROM maker_quality_attempts a WHERE a.creative_work_project_id=p.creative_work_project_id AND a.outcome IN ('reject','scrap','salvage','abandoned')) historical_failures,
+ (SELECT COUNT(*) FROM maker_quality_attempts a WHERE a.creative_work_project_id=p.creative_work_project_id AND a.outcome IN ('first_quality','second_quality') AND (a.safety_state<>'safe' OR COALESCE((SELECT q.decision FROM maker_quality_release_reviews q WHERE q.maker_quality_attempt_id=a.maker_quality_attempt_id ORDER BY q.maker_quality_release_review_id DESC LIMIT 1),'hold')<>'approved_for_sale')) quality_review_candidates,
+ (SELECT COUNT(*) FROM maker_project_cost_reviews c WHERE c.creative_work_project_id=p.creative_work_project_id) cost_reviews,
+ (SELECT COUNT(DISTINCT l.custom_request_id) FROM creative_project_manufacturing_lifecycles l WHERE l.creative_work_project_id=p.creative_work_project_id AND l.custom_request_id IS NOT NULL) commission_links
+ FROM creative_work_projects p WHERE p.creative_work_project_id IN (${ids.map(()=>'?').join(',')}) AND COALESCE(p.project_status,'active')<>'archived' ORDER BY p.creative_work_project_id`;
+ export function managementReview(projects,workload,evidence,ledgers,{partial=false}={}){
+ const map=new Map(evidence.map(r=>[r.creative_work_project_id,r])),work=new Map(workload.map(r=>[r.creative_work_project_id,r]));
+ const result=projects.map(p=>{
+ const id=p.creative_work_project_id,e=map.get(id),w=work.get(id),l=ledgers.get(id),signals=[];
+ const add=(code,domain,detail)=>signals.push({code,domain,detail});
+ if(!w||w.operation_count==null)add('WORK_PLAN_UNKNOWN','planning','No operation evidence');
+ else {if(w.blocked_operations>0)add('BLOCKED_OPERATIONS','planning',w.blocked_operations);if(w.maintenance_conflicts>0)add('MAINTENANCE_CONFLICT','planning',w.maintenance_conflicts);if(w.open_operations>0&&!w.open_estimates_complete)add('ESTIMATE_INCOMPLETE','planning',w.missing_open_estimates??null);if(w.open_operations>0&&(!w.recorded_deadline||w.priority==='OVERDUE / DUE NOW'))add('DEADLINE_REVIEW','fulfilment',w.recorded_deadline||'Unknown deadline');}
+ if(!e)add('SOURCE_UNAVAILABLE','evidence','Project source missing');
+ else {if(!e.quality_attempts)add('QUALITY_NOT_RECORDED','quality','No recorded attempts');if(e.quality_review_candidates>0)add('QUALITY_REVIEW_CANDIDATES','quality',e.quality_review_candidates);if(!e.cost_reviews)add('COST_REVIEW_MISSING','finance','No saved cost review');if(e.commission_links>0)add('COMMISSION_HANDOFF_REVIEW','fulfilment',e.commission_links);}
+ if(!l)add('LEDGER_READ_UNAVAILABLE','finance','Original ledger review unavailable');
+ else if(l.truncated||l.exceptions>0)add('LEDGER_REVIEW_REQUIRED','finance',l.exceptions+(l.truncated?' (partial ledger)':''));
+ return {project_id:id,title:p.project_title,signals,historical_quality_failures:e?.historical_failures??null,ledger_state:l?.state??'UNAVAILABLE',commission_links:e?.commission_links??null,independent_closure:false};
+ });
+ return {build:809,scope:'LOADED_PROJECT_PAGE',partial,projects:result,projects_with_signals:result.filter(r=>r.signals.length).length,closure_verified:false,financial_ledger_verified:false,delivery_verified:false};
+ }
