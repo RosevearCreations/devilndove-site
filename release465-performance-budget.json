@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20448000,
+    "max_runtime_source_bytes": 20454000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,41 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "809",
+      "date": "2026-12-12",
+      "scope": "Bounded source-owned workshop management exception review",
+      "measured_source_gate_run": 48980828767,
+      "measured_baseline_sha": "b868fb57aa0db16c8dc0596838d4851efd47e5ec",
+      "measured_runtime_source_bytes": 20447678,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/_lib/crossProjectCapacity.js",
+          "delta": 3491
+        },
+        {
+          "path": "functions/api/admin/project-capacity-planner.js",
+          "delta": 913
+        },
+        {
+          "path": "public/js/admin-project-capacity-planner.js",
+          "delta": 1537
+        },
+        {
+          "path": "admin/project-capacity-planner/index.html",
+          "delta": 4
+        }
+      ],
+      "measured_additional_bytes": 5945,
+      "estimated_combined_runtime_source_bytes": 20453623,
+      "previous_limit_bytes": 20448000,
+      "new_limit_bytes": 20454000,
+      "delta_bytes": 6000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Measured prior source gate; subsequent 808 changes test-only. Existing files and original ledger authority only, all other limits unchanged."
+    },
     {
       "build": "808",
       "date": "2026-12-12",
