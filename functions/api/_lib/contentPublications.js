@@ -312,21 +312,22 @@ export async function publicationSourceAllowed(db,row) {
   if(!Array.isArray(media)||media.some(v=>typeof v!=='string'||!v.trim())||media.length>16)return false;
   const urls=[...new Set([...media, text(row.hero_media_url)].filter(Boolean))];
   if(!urls.length)return safeDestination(row.destination)==='workshop_journal';
-  const allowed=rows(await db.prepare(`SELECT m.source_url,m.consent_record_id,m.source_metadata_json,c.consent_status,c.consent_scope,c.public_use_allowed,c.expires_at
-    FROM content_project_media m LEFT JOIN media_consent_records c ON c.consent_record_id=m.consent_record_id
-    WHERE m.content_project_id=? AND m.is_selected=1 AND m.safety_status='public_allowed'`).bind(number(row.content_project_id)).all());
+  const allowed=rows(await db.prepare(`SELECT m.source_url,m.product_image_id,m.consent_record_id,m.source_metadata_json,c.consent_status,c.consent_scope,c.public_use_allowed,c.expires_at,pia.public_use_status AS current_use,pia.consent_record_id AS current_consent
+    FROM content_project_media m LEFT JOIN media_consent_records c ON c.consent_record_id=m.consent_record_id LEFT JOIN product_image_annotations pia ON pia.product_image_id=m.product_image_id
+    WHERE m.content_project_id=? AND m.is_selected=1 AND m.safety_status='public_allowed' AND m.source_url IN (${urls.map(()=>'?').join(',')})`).bind(number(row.content_project_id),...urls).all());
   for(const url of urls){
     if(!/^(https:\/\/|\/(?!\/))/.test(url))return false;
     const candidates=allowed.filter(m=>m.source_url===url);
     if(!candidates.length)return false;
     for(const m of candidates){
       const metadata=safeJson(m.source_metadata_json,{});
+      if(m.product_image_id && (!m.current_use || ['blocked','consent_needed','internal_review','social_ok','product_page_ok'].includes(m.current_use) || Number(m.current_consent||0)!==Number(m.consent_record_id||0)))return false;
       if(m.consent_record_id){
         if(!['granted','not_required'].includes(m.consent_status)||!['website_gallery','all_public'].includes(m.consent_scope)||Number(m.public_use_allowed)!==1||(m.expires_at&&(!Number.isFinite(Date.parse(m.expires_at))||Date.parse(m.expires_at)<=Date.now())))return false;
       }else if(metadata.caip_creative_asset_id){
         const asset=await db.prepare("SELECT source_safety_status,rights_status,asset_status,source_url FROM creative_assets WHERE creative_asset_id=? AND creative_project_id=? LIMIT 1").bind(number(metadata.caip_creative_asset_id),number(metadata.caip_creative_project_id)).first();
         if(!asset||asset.asset_status==='archived'||asset.source_url!==url||asset.source_safety_status!=='public_allowed'||asset.rights_status!=='public_allowed')return false;
-      }else if(metadata.public_use_status!=='all_public_ok')return false;
+      }else if((m.product_image_id?m.current_use:metadata.public_use_status)!=='all_public_ok')return false;
     }
   }
   return true;
@@ -340,7 +341,8 @@ export async function approveContentPublication(db, publicationId, actorUserId) 
   if (!readiness.ready) throw new Error(`Cannot approve this public draft yet: ${readiness.blockers.map((item) => item.label).join(', ')}.`);
   const storyPrerequisite = await makerStoryPublicationPrerequisite(db, current);
   if (storyPrerequisite.required && !storyPrerequisite.ready) throw new Error('Cannot approve this public draft until the Maker Story is explicitly reviewed and marked as a public story candidate.');
-  await db.prepare(`UPDATE content_publications SET content_status='approved', approved_by_user_id=?, approved_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE content_publication_id=?`).bind(actorUserId || null, current.content_publication_id).run();
+  const result=await db.prepare(`UPDATE content_publications SET content_status='approved', approved_by_user_id=?, approved_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE content_publication_id=? AND content_status IS ? AND title IS ? AND summary IS ? AND body_content IS ? AND hero_media_url IS ? AND media_urls_json IS ? AND publication_slug IS ? AND destination IS ? AND hero_alt_text IS ? AND meta_title IS ? AND meta_description IS ?`).bind(actorUserId,current.content_publication_id,current.content_status,current.title,current.summary,current.body_content,current.hero_media_url,current.media_urls_json,current.publication_slug,current.destination,current.hero_alt_text,current.meta_title,current.meta_description).run();
+  if(Number(result?.meta?.changes)!==1)throw new Error('Draft changed; refresh before approving.');
   await writePublicationEvent(db, current.content_publication_id, 'publication_approved', actorUserId, { readiness_passed: true });
   await writeProjectEvent(db, current.content_project_id, 'publication_approved', actorUserId, { content_publication_id: current.content_publication_id, destination: current.destination });
   return normalizePublication(await publicationRow(db, current.content_publication_id));
@@ -355,7 +357,7 @@ export async function publishContentPublication(db, publicationId, actorUserId) 
   if (!readiness.ready) throw new Error(`Cannot publish this public draft yet: ${readiness.blockers.map((item) => item.label).join(', ')}.`);
   const storyPrerequisite = await makerStoryPublicationPrerequisite(db, current);
   if (storyPrerequisite.required && !storyPrerequisite.ready) throw new Error('Cannot publish this public draft until the Maker Story is explicitly reviewed and marked as a public story candidate.');
-  const result=await db.prepare(`UPDATE content_publications SET content_status='published', published_by_user_id=?, published_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE content_publication_id=? AND content_status='approved' AND approved_at=? AND title IS ? AND summary IS ? AND body_content IS ? AND hero_media_url IS ? AND media_urls_json IS ? AND publication_slug IS ? AND destination IS ?`).bind(actorUserId,current.content_publication_id,current.approved_at,current.title,current.summary,current.body_content,current.hero_media_url,current.media_urls_json,current.publication_slug,current.destination).run();
+  const result=await db.prepare(`UPDATE content_publications SET content_status='published', published_by_user_id=?, published_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE content_publication_id=? AND content_status='approved' AND approved_at=? AND title IS ? AND summary IS ? AND body_content IS ? AND hero_media_url IS ? AND media_urls_json IS ? AND publication_slug IS ? AND destination IS ? AND hero_alt_text IS ? AND meta_title IS ? AND meta_description IS ?`).bind(actorUserId,current.content_publication_id,current.approved_at,current.title,current.summary,current.body_content,current.hero_media_url,current.media_urls_json,current.publication_slug,current.destination,current.hero_alt_text,current.meta_title,current.meta_description).run();
   if(Number(result?.meta?.changes)!==1)throw new Error('Draft changed; refresh and approve again.');
   await writePublicationEvent(db, current.content_publication_id, 'publication_published', actorUserId, { public_path: current.canonical_path, destination: current.destination });
   await writeProjectEvent(db, current.content_project_id, 'publication_published', actorUserId, { content_publication_id: current.content_publication_id, destination: current.destination, public_path: current.canonical_path });
