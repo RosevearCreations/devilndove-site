@@ -43,3 +43,22 @@ assert "content_status NOT IN ('approved','published','archived')" in pub
 assert "approved_by_user_id=NULL, approved_at=NULL" in pub
 assert 'ON CONFLICT(social_post_key) DO NOTHING' in src
 print('BUILD806_PUBLICATION_SQL=PASS; exact saved copy, stale copy refusal, one release, no regeneration overwrite')
+
+# Run the real JS permission helper with isolated data, no provider/network.
+import subprocess
+subprocess.run(['node','--input-type=module','-e',r"""
+import assert from 'node:assert/strict';
+import {publicationSourceAllowed} from './functions/api/_lib/contentPublications.js';
+const url='/assets/test-image.webp',now=Date.now();
+const draft={content_project_id:1,destination:'website_gallery',media_urls_json:JSON.stringify([url]),hero_media_url:url};
+const allowed={source_url:url,product_image_id:null,consent_record_id:3,source_metadata_json:'{}',consent_status:'granted',consent_scope:'website_gallery',public_use_allowed:1,expires_at:new Date(now+60000).toISOString()};
+const check=async (row,media=[allowed])=>publicationSourceAllowed({prepare(sql){assert.match(sql,/content_project_id=\?/);return {bind(id,...urls){assert.equal(id,1);assert.ok(urls.includes(url));return this},async all(){return {results:media}}}}},row);
+assert.equal(await check(draft),true);
+for(const patch of [{consent_status:'revoked'},{consent_scope:'social_post'},{expires_at:new Date(now-1000).toISOString()},{public_use_allowed:0},{consent_record_id:null}])assert.equal(await check(draft,[{...allowed,...patch}]),false);
+assert.equal(await check(draft,[]),false);
+assert.equal(await check({...draft,hero_media_url:'/assets/not-reviewed.webp'}),false);
+assert.equal(await check({...draft,destination:'workshop_journal',media_urls_json:'[]',hero_media_url:''}),true);
+assert.equal(await check({...draft,media_urls_json:'[]',hero_media_url:''}),false);
+assert.equal(await check(draft,[{...allowed,product_image_id:5,current_use:'all_public_ok',current_consent:4}]),false);
+console.log('BUILD806_CURRENT_SOURCE_PERMISSION=PASS');
+"""],cwd=Path(__file__).resolve().parents[1],check=True)
