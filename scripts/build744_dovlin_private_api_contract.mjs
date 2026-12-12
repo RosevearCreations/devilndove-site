@@ -130,6 +130,7 @@ const fullEvidence={
  art_decision:'owner_compared',
  art_git_sha:source.sha,
  original_png_ref:'Owner-original-approved-crimson.png',
+ art_rights_ref:'Fixture-only rights evidence reference',
  art_comparison_ref:'private/test-comparison-file-id-2026',
  geometry_note:'Owner looked at the original approved lines, wings, horns and dove emblem; no geometry changed.',
  sample_observed:true,
