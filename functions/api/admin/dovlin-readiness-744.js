@@ -57,11 +57,12 @@ async function all(db){
 }
 function evaluate(source,doc) {
  const data=doc?.current;
- if(!data)return {stage:'NOT_REVIEWED',holds:['ARTWORK_NOT_COMPARED','NO_PHYSICAL_SAMPLE','BOM_NOT_VERIFIED','SAFETY_CARE_NOT_REVIEWED'],planning_cost_cents:null,external_approval:false,commercial_release:false};
+ if(!data)return {stage:'NOT_REVIEWED',holds:['ARTWORK_NOT_COMPARED','ARTWORK_RIGHTS_EVIDENCE_MISSING','NO_PHYSICAL_SAMPLE','BOM_NOT_VERIFIED','SAFETY_CARE_NOT_REVIEWED'],planning_cost_cents:null,external_approval:false,commercial_release:false};
  const e=data.evidence;
  const art=e.art_decision==='owner_compared'&&sha40(e.art_git_sha)&&e.art_git_sha===source.sha&&
   e.original_png_ref.length>=8&&e.art_comparison_ref.length>=8&&e.geometry_note.length>=20;
  const artHold=source.provisional||!art;
+ const rights=typeof e.art_rights_ref==='string'&&e.art_rights_ref.trim().length>=8;
  const sample=e.sample_observed===true&&e.sample_ref.length>=8&&
   ['height_mm','width_mm','depth_mm'].every(k=>Number.isFinite(e[k])&&e[k]>0&&e[k]<=2000);
  const materials=e.bom_revision.length>=3&&e.components.length>0&&e.components.every(x=>
@@ -70,7 +71,7 @@ function evaluate(source,doc) {
  const safety=e.safety_state==='documents_recorded'&&e.safety_evidence_ref.length>=8&&
   e.care_note.length>=20&&e.age_basis.length>=4;
  const holds=[...(artHold?[source.provisional?'PROVISIONAL_CHARACTER_ART_NEEDS_APPROVED_SOURCE':'ARTWORK_OWNER_COMPARISON_MISSING']:[]),
-  ...(!sample?['PHYSICAL_SAMPLE_NOT_VERIFIED']:[]),...(!materials?['MATERIAL_BOM_INCOMPLETE']:[]),
+  ...(!rights?['ARTWORK_RIGHTS_EVIDENCE_MISSING']:[]),...(!sample?['PHYSICAL_SAMPLE_NOT_VERIFIED']:[]),...(!materials?['MATERIAL_BOM_INCOMPLETE']:[]),
   ...(!safety?['SAFETY_AND_CARE_REVIEW_UNVERIFIED']:[]),
   ...(e.decision!=='submit_for_independent_review'?['OWNER_SUBMISSION_HOLD']:[])];
  const subtotal=materials?e.components.reduce((a,x)=>a+x.quantity*x.unit_cost_cents,0):null;
@@ -126,6 +127,7 @@ function validate(raw,source){
  const out={art_decision,art_git_sha:clean(e.art_git_sha,40).toLowerCase(),
   original_png_ref:clean(e.original_png_ref,220),art_comparison_ref:clean(e.art_comparison_ref,220),
   geometry_note:clean(e.geometry_note,800),
+  ...(e.art_rights_ref===undefined?{}:{art_rights_ref:clean(e.art_rights_ref,220)}),
   sample_observed:e.sample_observed,sample_ref:clean(e.sample_ref,220),...dimensions,
   bom_revision:clean(e.bom_revision,80),components,waste_percent,labour_minutes,labour_rate_cents,
   safety_state,safety_evidence_ref:clean(e.safety_evidence_ref,220),
