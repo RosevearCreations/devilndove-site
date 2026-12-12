@@ -36,6 +36,19 @@ try {
     await page.keyboard.press('Escape');
     assert.ok(!(await page.locator('#dovlinLightbox').evaluate(d=>d.open)),device+' Escape close');
     assert.equal(await page.getByRole('button',{name:/^buy|add to cart|checkout/i}).count(),0,device+' no phantom sale buttons');
+    // Build 807: actual local-file restore; invalid files leave the current selection intact.
+    await page.locator('#collectorChoices input').first().check();
+    assert.equal(await page.locator('#collectorSavePortable').isEnabled(),true);
+    await page.locator('#collectorImport').setInputFiles({name:'list.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'dovlin-concept-list-v1',collection:'dovlin-and-mates',edition_ids:['royal-amethyst']}))});
+    await page.waitForFunction(()=>document.getElementById('collectorImportStatus').textContent.includes('restored'));
+    assert.equal(await page.locator('#collectorChoices input:checked').count(),1);
+    assert.equal(await page.locator('#collectorChoices input:checked').inputValue(),'royal-amethyst');
+    await page.locator('#collectorImport').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'dovlin-concept-list-v1',collection:'dovlin-and-mates',edition_ids:['invented']}))});
+    await page.waitForFunction(()=>document.getElementById('collectorImportStatus').textContent.includes('not restored'));
+    assert.equal(await page.locator('#collectorChoices input:checked').inputValue(),'royal-amethyst');
+    await page.locator('#collectorClear').click();
+    assert.equal(await page.locator('#collectorChoices input:checked').count(),0);
+    assert.equal(await page.locator('#collectorSavePortable').isDisabled(),true);
     const xOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert.ok(xOverflow<=3,device+' collection horizontal overflow '+xOverflow);
     await page.screenshot({path:'/tmp/dovlin-browser-'+device+'-collection.png',fullPage:true,animations:'disabled'});

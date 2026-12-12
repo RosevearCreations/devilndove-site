@@ -130,6 +130,7 @@ const fullEvidence={
  art_decision:'owner_compared',
  art_git_sha:source.sha,
  original_png_ref:'Owner-original-approved-crimson.png',
+ art_rights_ref:'Fixture-only rights evidence reference',
  art_comparison_ref:'private/test-comparison-file-id-2026',
  geometry_note:'Owner looked at the original approved lines, wings, horns and dove emblem; no geometry changed.',
  sample_observed:true,
@@ -150,6 +151,11 @@ const fullEvidence={
  decision:'submit_for_independent_review',
  note:'Fictional in-memory test evidence only; no original physical sample is being claimed in production.'
 };
+const noRights=await read(await onRequestPost(ctx('POST',{...payload,
+ expected_version:1,request_key:crypto.randomUUID(),evidence:{...fullEvidence,art_rights_ref:''}})));
+assert.equal(noRights.data.code,'EVIDENCE_HOLD');
+assert.notEqual(noRights.status,200);
+assert.equal(store.size,1);
 const complete=await read(await onRequestPost(ctx('POST',{...payload,
  expected_version:1,request_key:crypto.randomUUID(),evidence:fullEvidence})));
 assert.equal(complete.status,200,JSON.stringify(complete));

@@ -1,10 +1,10 @@
 # Devil n Dove — Rolling roadmap after Build 792
 
-Updated 2026-12-10. Builds 793–798 are production deployed; exact main 49f74f9a0fef4c6d03386d5edb67252c401ca2ed, production workflow 48598246706. Build 799 is the current owner-authorized candidate, not yet production certified. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
+Updated 2026-12-12. Builds 793–806 are production software releases; exact main ebad8842427d986ec2bc30e6ab03838e9dabc33c, production workflow 48965559325. Build 807 is the current owner-authorized candidate, not yet production certified. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
 
 ## Rolling build history and proposals — 793–812
 
-Rows 793–798 are production software releases; 799 is the active candidate, and 800–812 are future proposals, not automatically authorized releases. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
+Rows 793–806 are production software releases; 807 is the active candidate, and 808–812 are future proposals, not automatically authorized releases. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
 
 | Build | Proposed work | Acceptance focus |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Rows 793–798 are production software releases; 799 is the active candidate, an
 
 ## Queue accounting
 
-- Current candidate: **799 — Commission Schedule, Capacity & Customer Promise Review**. Next proposed: **800 — Workshop Inventory Receiving & Material Identity**.
-- Future proposals: **13** (800–812); 14 remaining including active 799. Zero preceding numbered production backlog; historical PRs separate.
+- Current candidate: **807 — Dovlin Collectors Club & Original Art Readiness**. Next proposed: **808 — Customer Checkout, Tax & Fulfilment Acceptance**.
+- Future proposals: **5** (808–812); 6 remaining including active 807. Zero preceding numbered production backlog; historical PRs separate. Original artwork, private owner evidence, and Build 805 screenshot verification remain separate from software deployment.
 - Prior open drafts for 764, 766, 768–769 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
 - Software release GREEN requires exact-head Development and Production deployment evidence. Physical workshop, signed peer, provider and real disaster-recovery acceptance require separately observed originals.
