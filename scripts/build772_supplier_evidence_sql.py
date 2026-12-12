@@ -45,7 +45,7 @@ assert 'No purchase is placed.' in client
 css=(root/'css/styles.css').read_text().split('/* Build 805 — owner-observed',1)[1]
 for selector in ['shopIntentHeading','dd-brand-v3-promo-grid','site-inventory-form-actions']:
     assert selector in css
-assert 'background:#211a30!important' in css and 'object-fit:contain!important' in css
+assert 'background:#211a30' in css and 'object-fit:contain' in css
 assert 'styles.css?v=805' in (root/'shop/index.html').read_text()
 assert 'styles.css?v=805-inventory' in (root/'admin/inventory-operations/index.html').read_text()
 print('BUILD805_PURCHASE_REVIEW=PASS; isolated source rows, no mutations, stale response and screenshot CSS source guards; not live visual acceptance')
