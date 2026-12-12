@@ -369,3 +369,16 @@ body [data-add-shop-cart-id]{box-shadow:0 3px 12px rgba(116,61,196,.22),inset 0 
 .inventory-operations-page .inventory-operations-hero-art img,
 .packaging-studio-page .packaging-system-placeholder-grid img {display: block;max-width: 100%;height: auto;object-fit: contain;}.social-preflight-icon { max-width: 100%;object-fit: contain;}@media (max-width: 640px) {.inventory-operations-page .inventory-operations-hero-art { max-width: 100%;min-width: 0;}.packaging-studio-page .packaging-system-placeholder-grid img { width: 100%;}}
 /* HISTORICAL_BUILD357_CARD_SELECTOR: .site-inventory-table-wrap.is-card-view; implementation lives in /css/inventory-card-view-v357.css */
+
+/* Build 805 — owner-observed Shop and Inventory contrast/layout corrections. */
+body[data-media-managed-page="/shop/"] section[aria-labelledby="shopIntentHeading"] .shop-collection-card{background:#211a30;color:#fff3e9;border:1px solid #816b9a;box-shadow:none;opacity:1}
+body[data-media-managed-page="/shop/"] section[aria-labelledby="shopIntentHeading"] .shop-collection-card :is(strong,p,.small){color:#f1e7f5;opacity:1}
+body[data-media-managed-page="/shop/"] section[aria-labelledby="shopIntentHeading"] .shop-collection-card .btn{background:#453063;color:#fff;border:1px solid #b6a0d3;opacity:1;white-space:normal}
+body[data-media-managed-page="/shop/"] .dd-brand-v3-promos .dd-brand-v3-promo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:start}
+body[data-media-managed-page="/shop/"] .dd-brand-v3-promos .dd-brand-v3-promo-card{display:grid;min-width:0;gap:6px;overflow:hidden;background:#20182f;color:#fff3e9;border-radius:12px;padding:8px;text-decoration:none}
+body[data-media-managed-page="/shop/"] .dd-brand-v3-promos .dd-brand-v3-promo-card img{display:block;width:100%;height:clamp(140px,20vw,235px);max-height:235px;object-fit:contain;margin:0}
+body[data-media-managed-page="/shop/"] .dd-brand-v3-promos .dd-brand-v3-promo-card span{color:#fff3e9;font-size:1rem;line-height:1.35;padding:4px}
+body.inventory-operations-page .site-inventory-form-actions{background:#181f30;background-image:none;color:#f7edf8;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border-radius:10px;width:100%;box-sizing:border-box}
+body.inventory-operations-page .site-inventory-form-actions .btn{min-height:44px;max-width:100%;white-space:normal}
+body.inventory-operations-page .site-inventory-form-actions .btn:not(.primary){background:#26344e;color:#fff;border-color:#91a7cb}
+@media(max-width:540px){body[data-media-managed-page="/shop/"] .dd-brand-v3-promos .dd-brand-v3-promo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.inventory-operations-page .site-inventory-form-actions .btn{flex:1 1 100%}}

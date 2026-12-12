@@ -31,7 +31,7 @@ async function access(request, env) {
   return { adminUser, db };
 }
 async function inventoryItem(db, inventoryId) {
-  return db.prepare(`SELECT site_item_inventory_id,source_type,external_key,item_name,category,supplier_name,supplier_sku,amazon_url,is_active,on_hand_quantity,stock_unit_label FROM site_item_inventory WHERE site_item_inventory_id=? AND LOWER(TRIM(COALESCE(source_type,''))) IN ('tool','supply') LIMIT 1`).bind(inventoryId).first();
+  return db.prepare(`SELECT site_item_inventory_id,source_type,external_key,item_name,category,supplier_name,supplier_sku,amazon_url,is_active,on_hand_quantity,stock_unit_label,do_not_reuse,is_on_reorder_list FROM site_item_inventory WHERE site_item_inventory_id=? AND LOWER(TRIM(COALESCE(source_type,''))) IN ('tool','supply') LIMIT 1`).bind(inventoryId).first();
 }
 async function manufacturers(db) {
   const result = await db.prepare(`SELECT manufacturer_id,manufacturer_name,canonical_key,website_url,notes,status,created_at,updated_at FROM inventory_manufacturers WHERE status='active' ORDER BY LOWER(manufacturer_name),manufacturer_id`).all();
@@ -74,7 +74,9 @@ async function purchasingEvidence(db,inventoryId){
  AVG(CASE WHEN rating_value BETWEEN 0 AND 5 AND verification_status='verified' AND verified_at IS NOT NULL THEN rating_value END) mean_verified_rating
  FROM inventory_vendor_reviews WHERE site_item_inventory_id=? AND publication_status<>'archived'
  GROUP BY platform_code,vendor_name ORDER BY platform_code,vendor_name LIMIT 51`).bind(inventoryId).all());
- return {item_id:inventoryId,groups:result.slice(0,50).map(r=>({...r,mean_verified_rating:r.rated_verified_count?Number(r.mean_verified_rating):null})),truncated:result.length>50,
+ const provenance=await db.prepare(`SELECT l.verification_status,l.evidence_reference,m.manufacturer_name FROM inventory_manufacturer_links l JOIN inventory_manufacturers m ON m.manufacturer_id=l.manufacturer_id WHERE l.site_item_inventory_id=? LIMIT 1`).bind(inventoryId).first();
+ const lifecycle=item.source_type==='tool'?await db.prepare(`SELECT lifecycle_status,condition_status,next_service_at,replacement_priority,replacement_cost_cents,reviewed_at FROM inventory_tool_lifecycle_profiles WHERE site_item_inventory_id=? LIMIT 1`).bind(inventoryId).first().catch(()=>null):null;
+ return {item_id:inventoryId,item:{name:item.item_name,type:item.source_type,active:Number(item.is_active)===1,supplier:item.supplier_name||null,sku:item.supplier_sku||null,stock_quantity:item.on_hand_quantity??null,stock_unit:item.stock_unit_label||null,reorder_list:Number(item.is_on_reorder_list)===1,do_not_reuse:Number(item.do_not_reuse)===1},provenance:provenance||null,lifecycle:lifecycle||null,groups:result.slice(0,50).map(r=>({...r,mean_verified_rating:r.rated_verified_count?Number(r.mean_verified_rating):null})),truncated:result.length>50,
  recommendation:'review_only',note:'Local authored review records, not independent purchase or safety proof. Compare current quotes, condition and manufacturer specifications before purchase.'};
 }
 export async function onRequestGet({ request, env }) {
@@ -87,7 +89,7 @@ export async function onRequestGet({ request, env }) {
   if(url.searchParams.get('review')==='purchasing'){
     if(!inventoryId)return json({ok:false,error:'Choose a Tool/Supply Inventory item.'},400);
     const evidence=await purchasingEvidence(granted.db,inventoryId);
-    return evidence?json({ok:true,build:772,purchasing_evidence:evidence}):json({ok:false,error:'Tool/Supply item not found.'},404);
+    return evidence?json({ok:true,build:805,purchasing_evidence:evidence}):json({ok:false,error:'Tool/Supply item not found.'},404);
   }
   if (inventoryId) {
     const detail = await loadDetail(granted.db, inventoryId);
@@ -120,11 +122,12 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost(context) {
   const granted = await access(context.request, context.env); if (granted.response) return granted.response;
+  if(context.request.headers.get('Origin')!==new URL(context.request.url).origin)return json({ok:false,error:'Same-origin administrator action required.'},403);
   let body = {};
   try { body = await context.request.json(); } catch { return json({ ok: false, release: CURRENT_RELEASE, error: 'Invalid JSON body.' }, 400); }
   const action = text(body.action, 60).toLowerCase();
   const inventoryId = id(body.site_item_inventory_id);
-  if (!inventoryId || !await inventoryItem(granted.db, inventoryId)) return json({ ok: false, release: CURRENT_RELEASE, error: 'Choose a valid active Tool/Supply Inventory item.' }, 400);
+  if (!inventoryId || Number((await inventoryItem(granted.db, inventoryId))?.is_active)!==1) return json({ ok: false, release: CURRENT_RELEASE, error: 'Choose a valid active Tool/Supply Inventory item.' }, 400);
 
   if (action === 'save_manufacturer') {
     let manufacturerId = id(body.manufacturer_id);
