@@ -80,7 +80,7 @@ assert.ok(checkout.includes('checkout761RemoteReady'));
 assert.ok(checkout.includes('/api/payment-providers'));
 assert.ok(checkout.includes('!checkout761RemoteReady.has('));
 assert.ok(html.includes('checkoutWallet761'));
-assert.ok(html.includes('public/js/checkout.js?v=467b78-761'));
+assert.ok(html.includes('public/js/checkout.js?v=467b78-808'));
 const admin=get('public/js/admin-merchant-search-distribution.js');
 assert.ok(admin.includes('merchant761Run'));
 assert.ok(admin.includes('/api/admin/merchant-original-evidence-761'));
