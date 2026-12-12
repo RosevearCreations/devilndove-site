@@ -20,6 +20,7 @@
         quantity: Math.min(MAX_QTY, Number(previous?.quantity || 0) + quantity),
         price_cents: Math.max(0, Number(raw?.price_cents ?? previous?.price_cents ?? 0) || 0),
         currency: String(raw?.currency || previous?.currency || "CAD").trim().toUpperCase() || "CAD",
+        taxable: raw?.taxable==null?(previous?.taxable??null):(Number(raw.taxable)===0?0:1),
         requires_shipping: Number(raw?.requires_shipping ?? previous?.requires_shipping) === 1 ? 1 : 0
       });
     }
@@ -122,6 +123,7 @@
       currency: String(product.currency || "CAD").trim().toUpperCase(),
       featured_image_url: String(product.featured_image_url || "").trim(),
       requires_shipping: Number(product.requires_shipping) === 1 ? 1 : 0,
+      taxable: product.taxable==null?null:(Number(product.taxable)===0?0:1),
       quantity: Math.min(MAX_QTY, qty)
     };
 
