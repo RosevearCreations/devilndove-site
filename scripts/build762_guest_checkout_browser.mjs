@@ -39,9 +39,9 @@ try{
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('checkoutSummarySubtotal')?.textContent?.includes('100.00'));
   await page.locator('select#shipping_province').waitFor();
-  await page.locator('select#shipping_province').selectOption({label:'Ontario'});
+  await page.locator('select#shipping_province').selectOption('ON');
   await page.waitForFunction(()=>document.getElementById('checkoutSummaryTax')?.textContent?.includes('14.95'));
-  await page.locator('select#shipping_province').selectOption({label:'British Columbia'});
+  await page.locator('select#shipping_province').selectOption('BC');
   await page.waitForFunction(()=>document.getElementById('checkoutSummaryTotal')?.textContent?.includes('Pending tax quote'));
   await page.locator('#fulfillment_method').selectOption('pickup');
   await page.waitForFunction(()=>document.getElementById('checkoutSummaryShipping')?.textContent?.includes('Local pickup'));
