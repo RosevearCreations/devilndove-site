@@ -177,8 +177,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const subtotal_cents = safeItems.reduce((sum, item) => sum + Number(item.price_cents || 0) * Number(item.quantity || 0), 0) + Number(giftCardPurchase?.amount_cents || 0);
     const choice = fulfillmentChoice(safeItems);
     const shipping_cents = CORE?.shippingCents ? CORE.shippingCents(safeItems, choice) : (choice === "shipping" ? 1500 : 0);
-    const gift_card_discount_cents = Math.min(Number(appliedGiftCard?.applicable_discount_cents || 0), subtotal_cents + shipping_cents);
-    const tax_cents = CORE?.taxEstimateCents ? CORE.taxEstimateCents(subtotal_cents, gift_card_discount_cents, shipping_cents) : Math.round(Math.max(0, subtotal_cents + shipping_cents - gift_card_discount_cents) * 0.13);
+    const taxableSubtotal=safeItems.filter(item=>item.taxable==null||Number(item.taxable)===1).reduce((sum,item)=>sum+Number(item.price_cents||0)*Number(item.quantity||0),0);
+    const tax_cents = CORE?.taxEstimateCents ? CORE.taxEstimateCents(taxableSubtotal, 0, shipping_cents) : Math.round(Math.max(0, taxableSubtotal + shipping_cents) * 0.13);
+    const gift_card_discount_cents = Math.min(Number(appliedGiftCard?.applicable_discount_cents || 0), subtotal_cents + shipping_cents + tax_cents);
     const total_cents = Math.max(0, subtotal_cents + shipping_cents + tax_cents - gift_card_discount_cents);
     return { subtotal_cents, shipping_cents, gift_card_discount_cents, tax_cents, total_cents, requires_shipping: choice === "shipping", fulfillment_method: choice };
   }
@@ -206,8 +207,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (summarySubtotalEl) summarySubtotalEl.textContent = formatMoney(summary.subtotal_cents, "CAD");
     if (summaryShippingEl) summaryShippingEl.textContent = summary.fulfillment_method === "pickup" ? "Local pickup — $0.00" : formatMoney(summary.shipping_cents, "CAD");
     if (summaryDiscountEl) summaryDiscountEl.textContent = appliedGiftCard ? `-${formatMoney(summary.gift_card_discount_cents, "CAD")}` : formatMoney(0, "CAD");
-    if (summaryTaxEl) summaryTaxEl.textContent = formatMoney(summary.tax_cents, "CAD");
-    if (summaryTotalEl) summaryTotalEl.textContent = formatMoney(summary.total_cents, "CAD");
+    const on=v=>['on','ontario'].includes(String(v||'').trim().toLowerCase());
+    const shipOn=on(document.getElementById('shipping_province')?.value),billOn=on(document.getElementById('billing_province')?.value||document.getElementById('shipping_province')?.value);
+    const needsTaxReview=(summary.requires_shipping&&!shipOn)||(!billOn&&cartItems.some(x=>Number(x.requires_shipping)!==1&&(x.taxable==null||Number(x.taxable)===1)));
+    if (summaryTaxEl) summaryTaxEl.textContent = needsTaxReview?'Tax quote required':formatMoney(summary.tax_cents, "CAD")+' (estimate)';
+    if (summaryTotalEl) summaryTotalEl.textContent = needsTaxReview?'Pending tax quote':formatMoney(summary.total_cents, "CAD")+' (estimate)';
     return summary;
   }
 

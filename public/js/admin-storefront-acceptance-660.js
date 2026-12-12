@@ -29,6 +29,7 @@
   add(container,'p','Shipping country: '+(o.shipping_country||'(not saved)')+
    ' · billing country: '+(o.billing_country||'(not saved)'));
   add(container,'p','Original revision SHA-256: '+s.source_revision+' · updated '+o.updated_at);
+  if(s.reconciliation){const t=s.reconciliation;add(container,'p','Checkout reconciliation: order arithmetic '+(t.arithmetic?'PASS':'HOLD')+' · item subtotals '+(t.line_arithmetic?'PASS':'HOLD')+' · fulfilment/shipping '+(t.fulfillment_valid?'PASS':'HOLD')+' · jurisdiction/tax and provider settlement require independent review.');}
   add(container,'p','Source HOLDs: '+(s.hold.length?s.hold.join(' · '):
    'No known local source mismatch; external provider/carrier/customer/returns proof still HOLD.'));
   add(container,'p','Evidence bounds: '+s.facts.totals.items+' line items, '+s.facts.totals.payments+

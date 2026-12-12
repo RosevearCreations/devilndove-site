@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20447000,
+    "max_runtime_source_bytes": 20448000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,57 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "808",
+      "date": "2026-12-12",
+      "scope": "Checkout tax scope, gift tender and read-only original order reconciliation",
+      "measured_source_gate_run": 48980314793,
+      "measured_baseline_sha": "e6b4a335a7c54f90608b857dbc8950bd013ee4ee",
+      "measured_runtime_source_bytes": 20443763,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/checkout-create-order.js",
+          "delta": 1283
+        },
+        {
+          "path": "public/js/checkout-reliability-core.js",
+          "delta": 52
+        },
+        {
+          "path": "public/js/cart.js",
+          "delta": 170
+        },
+        {
+          "path": "public/js/checkout.js",
+          "delta": 674
+        },
+        {
+          "path": "checkout/index.html",
+          "delta": 276
+        },
+        {
+          "path": "functions/api/admin/storefront-acceptance-660.js",
+          "delta": 1395
+        },
+        {
+          "path": "public/js/admin-storefront-acceptance-660.js",
+          "delta": 337
+        },
+        {
+          "path": "admin/storefront-acceptance/index.html",
+          "delta": 4
+        }
+      ],
+      "measured_additional_bytes": 4191,
+      "estimated_combined_runtime_source_bytes": 20447954,
+      "previous_limit_bytes": 20447000,
+      "new_limit_bytes": 20448000,
+      "delta_bytes": 1000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Prior exact development source measurement; no new runtime files or other limits changed. Non-Ontario unverified tax requires quote; no real transaction executed."
+    },
     {
       "build": "807",
       "date": "2026-12-12",
