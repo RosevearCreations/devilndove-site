@@ -49,6 +49,7 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   const state = await access(context);
   if (state.error) return state.error;
+  if(context.request.headers.get('Origin')!==new URL(context.request.url).origin)return json({ok:false,error:'Same-origin administrator action required.'},403);
   let body = {};
   try { body = await context.request.json(); } catch {}
   const action = normalizeText(body.action).toLowerCase();
@@ -68,6 +69,7 @@ export async function onRequestPost(context) {
       result = await approveContentPublication(state.db, publicationId, state.adminUser.user_id);
     } else if (action === 'publish_publication') {
       if (!publicationId) throw new Error('Publication draft is required.');
+      if(body.confirm_publication!==true)throw new Error('Explicit publication confirmation is required.');
       result = await publishContentPublication(state.db, publicationId, state.adminUser.user_id);
     } else if (action === 'unpublish_publication') {
       if (!publicationId) throw new Error('Publication draft is required.');

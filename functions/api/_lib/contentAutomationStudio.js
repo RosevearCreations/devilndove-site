@@ -846,16 +846,15 @@ if (!['facebook','instagram','tiktok','youtube'].includes(text(item.channel_key)
 if (text(item.approval_status) !== 'approved') throw new Error('Approve this deliverable before adding it to the social review queue.');
 if (!text(item.output_url)) throw new Error('Add the finished video or image URL before adding this item to the social review queue.');
 const socialKey = `content-${item.content_project_id}-${item.content_project_deliverable_id}`;
+const existing=await db.prepare('SELECT social_post_queue_id FROM social_post_queue WHERE social_post_key=? LIMIT 1').bind(socialKey).first();
+if(existing?.social_post_queue_id)return {social_post_queue_id:existing.social_post_queue_id,social_post_key:socialKey,existing_review_preserved:true};
 await db.prepare(`
     INSERT INTO social_post_queue (
       social_post_key, source_type, source_id, title, summary, caption, hashtags, target_platforms_json,
       image_urls_json, video_url, link_url, approval_status, post_status, created_by_user_id,
       updated_by_user_id, created_at, updated_at, notes, api_publish_mode
     ) VALUES (?, 'content_project_deliverable', ?, ?, ?, ?, '', ?, '[]', ?, NULL, 'approved', 'draft', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, 'review_first')
-    ON CONFLICT(social_post_key) DO UPDATE SET
-      title=excluded.title, summary=excluded.summary, caption=excluded.caption, video_url=excluded.video_url,
-      approval_status='approved', post_status=CASE WHEN social_post_queue.post_status='posted' THEN 'posted' ELSE 'draft' END,
-      updated_by_user_id=excluded.updated_by_user_id, updated_at=CURRENT_TIMESTAMP, notes=excluded.notes
+    ON CONFLICT(social_post_key) DO NOTHING
   `).bind(
 socialKey,
 String(item.content_project_deliverable_id),
