@@ -161,6 +161,12 @@ document.addEventListener("DOMContentLoaded", () => {
     b.addEventListener("click", fn);
     return b;
   }
+  function consent(parent, wording) {
+    const label = add(parent, "label");
+    const box = add(label, "input"); box.type = "checkbox";
+    label.append(document.createTextNode(" " + wording));
+    return box;
+  }
   async function load() {
     if (!active) return;
     const generation = ++epoch;
@@ -175,15 +181,21 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!active || generation !== epoch) return;
       status.textContent = "Private purchase records only. Public QR verification and repair history are not yet available.";
       add(panel, "p", "Your member reference: " + data.member_reference);
+      const secret = add(panel, "div");
       const action = async (body) => {
         if (busy || !active || generation !== epoch) return;
         busy = true;
+        secret.replaceChildren();
         try {
           const result = await api(body);
           if (!active || generation !== epoch) return;
           if (result.transfer_token) {
-            status.textContent = "Transfer offer expires in 24 hours. Share these details privately with the intended recipient only: passport " +
-              result.passport_id + ", version " + result.owner_version + ", token " + result.transfer_token;
+            status.textContent = "Private offer created. Refresh to see its current status. The token is shown only here; revoking or refreshing removes it from this screen.";
+            add(secret, "p", "Share privately with the intended recipient only: passport " + result.passport_id + ", version " + result.owner_version + ", expires " + new Date(result.expires_ms).toLocaleString());
+            const tokenBox = field(secret, "Private one-use token", "password");
+            tokenBox.readOnly = true; tokenBox.value = result.transfer_token;
+            button(secret, "Show / hide private token", () => { tokenBox.type = tokenBox.type === "password" ? "text" : "password"; });
+            button(secret, "Hide and clear token", () => secret.replaceChildren());
           } else { await load(); }
         } catch { if (active && generation === epoch) status.textContent = "Action not confirmed. Refresh and check eligibility."; }
         finally { busy = false; }
@@ -199,18 +211,26 @@ document.addEventListener("DOMContentLoaded", () => {
       for (const item of data.owned) {
         const row = add(panel, "div");
         add(row, "p", [item.serial_code,item.variant_label,item.edition_label].filter(Boolean).join(" · "));
-        const recipient = field(row, "Recipient member reference");
-        button(row, "Create transfer offer", () => {
-          if (recipient.reportValidity()) action({action:"offer",passport_id:item.passport_id,owner_version:item.owner_version,recipient_reference:recipient.valueAsNumber});
-        });
-        button(row, "Revoke transfer offer", () => action({action:"revoke",passport_id:item.passport_id,owner_version:item.owner_version}));
+        if (item.pending_offer_expires_ms) {
+          add(row, "p", "Pending private offer expires " + new Date(item.pending_offer_expires_ms).toLocaleString() + ". The original token cannot be retrieved. Refresh for current status.");
+          button(row, "Revoke current offer", () => action({action:"revoke",passport_id:item.passport_id,owner_version:item.owner_version,expected_offer_expires_ms:item.pending_offer_expires_ms}));
+        } else {
+          const recipient = field(row, "Recipient member reference");
+          const agree = consent(row, "I intend to transfer private passport custody to this member. This does not transfer payment, warranty or legal title.");
+          button(row, "Create private transfer offer", () => {
+            if (!agree.checked) { status.textContent = "Confirm transfer consent first."; return; }
+            if (recipient.reportValidity()) action({action:"offer",passport_id:item.passport_id,owner_version:item.owner_version,recipient_reference:recipient.valueAsNumber,transfer_consent:true});
+          });
+        }
       }
       add(panel, "h3", "Accept a private transfer");
       const id = field(panel, "Passport ID"), version = field(panel, "Ownership version"), token = field(panel, "Transfer token", "password");
+      const acceptConsent = consent(panel, "I accept private passport custody. Original purchaser details and payment records are not transferred.");
       button(panel, "Accept transfer", () => {
+        if (!acceptConsent.checked) { status.textContent = "Confirm acceptance consent first."; return; }
         if (id.reportValidity() && version.reportValidity() && token.reportValidity()) {
           const value = token.value; token.value = "";
-          action({action:"accept",passport_id:id.valueAsNumber,owner_version:version.valueAsNumber,token:value});
+          action({action:"accept",passport_id:id.valueAsNumber,owner_version:version.valueAsNumber,token:value,transfer_consent:true});
         }
       });
     } catch {

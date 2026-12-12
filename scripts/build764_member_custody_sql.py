@@ -16,8 +16,16 @@ assert db.execute(owned,(20,)).fetchone()[:2]==(one,2)
 assert db.execute(eligible,(10,)).fetchall()==[]
 assert db.execute(issue,(one,10)).rowcount==0
 h='b'*64
-assert db.execute(offer,(h,now+60000,30,one,10,2)).rowcount==0
-assert db.execute(offer,(h,now+60000,30,one,20,2)).rowcount==1
+assert db.execute(offer,(h,now+60000,30,one,10,2,now)).rowcount==0
+assert db.execute(offer,(h,now+60000,30,one,20,2,now)).rowcount==1
+assert db.execute(owned,(20,)).fetchone()[2]==now+60000
+assert db.execute(offer,('c'*64,now+90000,10,one,20,2,now)).rowcount==0
+revoke=re.search(r'db\.prepare\("(UPDATE creation_passport_ownership SET transfer_hash=NULL.*?)"\)',src).group(1)
+assert db.execute(revoke,(one,20,2,now+50000)).rowcount==0
+assert db.execute(revoke,(one,10,2,now+60000)).rowcount==0
+assert db.execute(revoke,(one,20,2,now+60000)).rowcount==1
+assert db.execute(accept,(30,one,30,h,now,2)).rowcount==0
+assert db.execute(offer,(h,now+60000,30,one,20,2,now)).rowcount==1
 assert db.execute(accept,(10,one,10,h,now,2)).rowcount==0
 db.execute("INSERT INTO payments VALUES(40,'partially_refunded')")
 assert db.execute(owned,(20,)).fetchall()==[]
