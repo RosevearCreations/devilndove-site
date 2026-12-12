@@ -34,6 +34,19 @@ try{
   assert.equal(choice.remote.length,3);
   assert.ok(choice.remote.every(x=>x.disabled),device+' no unavailable eWallet advertised as operational');
   assert.ok(providerReads>=1,device+' actual readiness GET observed');
+  // Build 808: local-only cart fixture; exercise real checkout controls at all three sizes.
+  await page.addInitScript(()=>localStorage.setItem('dd_cart',JSON.stringify([{product_id:808,name:'Fixture ring',price_cents:10000,quantity:1,requires_shipping:1,taxable:1,currency:'CAD'}])));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.getElementById('checkoutSummarySubtotal')?.textContent?.includes('100.00'));
+  await page.locator('#shipping_province').fill('Ontario');
+  await page.waitForFunction(()=>document.getElementById('checkoutSummaryTax')?.textContent?.includes('14.95'));
+  await page.locator('#shipping_province').fill('British Columbia');
+  await page.waitForFunction(()=>document.getElementById('checkoutSummaryTotal')?.textContent?.includes('Pending tax quote'));
+  await page.locator('#fulfillment_method').selectOption('pickup');
+  await page.waitForFunction(()=>document.getElementById('checkoutSummaryShipping')?.textContent?.includes('Local pickup'));
+  assert.match(await page.locator('#checkoutSummaryTax').textContent(),/13\.00/);
+  assert.match(await page.locator('#checkoutSummaryTotal').textContent(),/113\.00/);
+  assert.equal(await page.locator('#checkoutShippingFields').isHidden(),true);
   assert.equal(orderSubmits,0,'no guest order was created');
   assert.equal(paymentSubmits,0,'no provider payment was created');
   console.log('BUILD762 BROWSER PASS '+device+' '+width+'x'+height+
