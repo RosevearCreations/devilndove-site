@@ -35,6 +35,7 @@
         currency: (text(raw?.currency || previous?.currency || 'CAD').toUpperCase() || 'CAD'),
         featured_image_url: text(raw?.featured_image_url || previous?.featured_image_url),
         requires_shipping: Number(raw?.requires_shipping ?? previous?.requires_shipping) === 1 ? 1 : 0,
+        taxable: raw?.taxable==null?(previous?.taxable??null):(Number(raw.taxable)===0?0:1),
         quantity: nextQuantity
       });
     }
@@ -63,7 +64,7 @@
   }
 
   function taxEstimateCents(subtotalCents, discountCents, shippingAmountCents) {
-    const taxableBase = Math.max(0, integer(subtotalCents, 0) - Math.max(0, integer(discountCents, 0)))
+    const taxableBase = Math.max(0, integer(subtotalCents, 0))
       + Math.max(0, integer(shippingAmountCents, 0));
     return Math.round(taxableBase * TAX_ESTIMATE_RATE);
   }
