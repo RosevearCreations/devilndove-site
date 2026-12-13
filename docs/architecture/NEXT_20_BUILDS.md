@@ -1,6 +1,6 @@
 # Devil n Dove — Rolling roadmap after Build 792
 
-Updated 2026-12-13. Builds 793–811 are production software releases; exact main 4ce2c5496f912fbe1e7cf715fa68f307e62dd22f, Production Pages 49136847420. Build 812 is the current owner-authorized candidate, not yet production certified. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
+Updated 2026-12-13. Builds 793–811 are production software releases; exact main 4ce2c5496f912fbe1e7cf715fa68f307e62dd22f, Production Pages 49136847420. Build 812 passed candidate and dev rehearsal, and merged to main 85cc13e94296225b8595de56b4a15075eaaf1; exact live proof pending. Build 813 is authorized. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
 
 ## Rolling build history and proposals — 793–812
 
@@ -31,9 +31,7 @@ Rows 793–811 are production software releases; 812 is the final active candida
 
 ## Queue accounting
 
-- Current candidate: **812 — Full Maker Journey Rehearsal & Next Roadmap**. One remaining release in the current queue.
-- Future proposals: **0** within the current 793–812 queue; one remaining including active 812. Zero preceding numbered production backlog.
-- The separate proposed next roadmap contains 24 proposals (813–836), not automatically authorized releases; none is authorized for implementation.
+- Build 812 merged into main; exact live deployment proof pending. Build 813 is the next authorized candidate; 814–836 are not authorized.
 - Prior open drafts for 764, 766, 768–769 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
 - Software release GREEN requires exact-head Development and Production deployment evidence. Physical workshop, signed peer, provider and real disaster-recovery acceptance require separately observed originals.
 
@@ -65,3 +63,18 @@ Subject to owner authorization. Prioritize outstanding original evidence and do 
 - 834 — Workshop reporting and accounting reconciliation
 - 835 — Performance, accessibility and privacy regression
 - 836 — Full operational acceptance and next roadmap
+
+## Build 813 — historical PR disposition register (2026-12-13)
+
+Exact comparison base: dev 87c7549a366d853c6dc00326948fdbb252bcd932. All six historical branches diverged; none is safe to merge wholesale. Keep original evidence until exact equivalence and any unique changes have been reviewed. This is a disposition register, not closure of production, physical, or provider evidence.
+
+| PR | Ahead / behind | Current evidence | Disposition |
+| --- | --- | --- | --- |
+| #1047 | 5 / 272 | Current maker-workbench HTML has flexible controls; JS uses Build802 resume/focus policy. | Supersession candidate; compare remaining unique tests, retain original-device acceptance. |
+| #1045 | 4 / 272 | Current project-bom.js contains screenRepeatMaterials and Build803 approved repeat recipe query. | Supersession candidate; compare workflow and tests, do not reopen manual work. |
+| #1044 | 26 / 272 | Current member endpoint has consent/version transfer guards, Build804; Build811 expiry. | Supersession candidate; compare exact migration0059, canonical tests and private/public scope before close. |
+| #985 | 2 / 566 | Current asset_manifest.json exists; old draft only original archive provenance. | Retain archive SHA and original fidelity/rights comparison; no binary re-upload without missing-file proof. |
+| #840 | 23 / 1503 | Unique socialRecall851.mjs and admin social-recall-witness-851.js not present at comparison base. | Retain unique source; review port into current consent/receiver authority separately, no unapproved provider send. |
+| #377 | 1 / 5006 | Current manifest lists canonical0026 workstation membership migration. | Verify actual D1 schema and migration readback; no live restore or stale manifest merge. |
+
+Owner work is focused on real workshop/browser acceptance, original artwork decisions, provider approval when required, and genuine usability feedback. Do not repeat owner-attested MFA/computer validation (AIDP #1119). Engineering owns CI, import reconciliation, keys and nonsecret evidence, and private receiver integration. Keep original backups intact; rehearse recovery on an isolated copy, never replace current live data with an old snapshot.
