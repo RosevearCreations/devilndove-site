@@ -56,10 +56,10 @@ export function summarize(sources){
  export async function reviewWorkshopReceipts810({receipt,readback,expected,pins,now=Date.now()}={}){
   const hold={signedClaimsCorrelated:false,receiverAcceptanceVerified:false,committedReadbackVerified:false,operationalAck:false};
   try{
-   if(!expected||!masters810.has(expected.target)||!masters810.has(expected.auditor)||expected.auditor===expected.target||!h810(expected.summaryDigest)||!h810(expected.challenge)||!rev810(expected.sourceCommit)||!uuid810(expected.eventId))return hold;
+   if(!expected||!masters810.has(expected.target)||!masters810.has(expected.auditor)||expected.auditor===expected.target||!h810(expected.summaryDigest)||!h810(expected.challenge)||!rev810(expected.sourceCommit)||!uuid810(expected.eventId)||!Number.isSafeInteger(expected.issuedAtMs)||expected.issuedAtMs>now||now-expected.issuedAtMs>=60000)return hold;
    const r=receipt?.payload,b=readback?.payload;
    const check=async(envelope,p,issuer,fields,schema)=>{
-    if(!exact810(envelope,['payload','signature'])||!exact810(p,fields)||p.schema!==schema||p.issuer!==issuer||p.audience!=='devilndove'||p.sourceCommit!==expected.sourceCommit||p.summaryDigest!==expected.summaryDigest||p.challenge!==expected.challenge||p.eventId!==expected.eventId||!uuid810(p.receiptId)||p.customerDataIncluded!==false||p.authorizesAction!==false||!fresh810(p,now)||!/^[a-f0-9]{128}$/.test(envelope.signature))return false;
+    if(!exact810(envelope,['payload','signature'])||!exact810(p,fields)||p.schema!==schema||p.issuer!==issuer||p.audience!=='devilndove'||p.sourceCommit!==expected.sourceCommit||p.summaryDigest!==expected.summaryDigest||p.challenge!==expected.challenge||p.eventId!==expected.eventId||!uuid810(p.receiptId)||p.customerDataIncluded!==false||p.authorizesAction!==false||!fresh810(p,now)||p.issuedAtMs<expected.issuedAtMs||p.expiresAtMs>expected.issuedAtMs+60000||!/^[a-f0-9]{128}$/.test(envelope.signature))return false;
     const pin=pins?.[issuer];if(!pin||pin.issuer!==issuer||pin.revoked!==false||pin.independentEnrollment!==true||!Number.isSafeInteger(pin.validFromMs)||!Number.isSafeInteger(pin.validUntilMs)||pin.validFromMs>p.issuedAtMs||pin.validUntilMs<=now||!(pin.spki instanceof Uint8Array)||pin.spki.length!==44||!h810(pin.spkiSha256))return false;
     const digest=hex810(new Uint8Array(await crypto.subtle.digest('SHA-256',pin.spki)));if(digest!==pin.spkiSha256)return false;
     const key=await crypto.subtle.importKey('spki',pin.spki,{name:'Ed25519'},false,['verify']);
