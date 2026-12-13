@@ -54,7 +54,7 @@ export async function resolveSessionUser(request,db,{requireAdmin=false,includeP
     selectExpr(userColumns,'u','updated_at')
   ];
   if(includePassword)select.push(selectExpr(userColumns,'u','password_hash'));
-  const row=await db.prepare(`SELECT ${select.join(', ')} FROM sessions s INNER JOIN users u ON u.user_id=s.user_id WHERE (${tokenWhere})${expiryWhere} LIMIT 1`).bind(...tokenColumns.map(()=>token)).first();
+  const row=await db.prepare(`SELECT ${select.join(', ')} FROM sessions s INNER JOIN users u ON u.user_id=s.user_id WHERE (${tokenWhere})${expiryWhere} AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.user_id<>s.user_id AND (${tokenColumns.map(column=>`other.${column}=?`).join(' OR ')}) AND julianday(other.expires_at)>julianday('now')) LIMIT 1`).bind(...tokenColumns.map(()=>token),...tokenColumns.map(()=>token)).first();
   if(!row)return null;
   if(Number(row.is_active||0)!==1||!Number.isSafeInteger(Number(row.user_id))||Number(row.user_id)<1||Number(row.user_id)!==Number(row.session_user_id))return null;
   if(requireAdmin&&String(row.role||'').toLowerCase()!=='admin')return null;
