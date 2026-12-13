@@ -3,7 +3,7 @@ import {getAdminUserFromRequest,getDb,jsonResponse} from '../_lib/adminAudit.js'
 import {buildCapacityReport,workloadSql,workloadReview,portfolioRunsSql,portfolioSummary,managementReviewSql,managementReview} from './_lib/crossProjectCapacity.js';
 import {ledgerReviewSql,reconcileLedger} from './_lib/projectCosting.mjs';
 const rows = r => Array.isArray(r?.results) ? r.results : [];
-const reply=(data,status=200)=>jsonResponse(data,status,{'Cache-Control':'no-store'});
+const reply=(data,status=200)=>jsonResponse(data,status,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
 const SAFETY=Object.freeze({read_only:true,station_mutation:false,inventory_mutation:false,
   task_completion:false,calendar_reservation:false,actual_availability_inference:false,
   automatic_allocation:false,private_media_exposure:false,production_d1_contact:false});
