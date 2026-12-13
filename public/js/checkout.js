@@ -384,6 +384,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const resumed = readAttempt();
   if (Number(resumed?.order_id || 0) > 0 && resumed.signature === cartSignature()) setRecoveryStatus(`An earlier checkout created order ${resumed.order_number || `#${resumed.order_id}`}. Submitting again will resume payment, not create a duplicate.`);
   bindAutoSaveAndRecovery();
+  // Commerce policy replaces address inputs with selects after initialization.
+  form?.addEventListener("change",event=>{if(["shipping_province","billing_province"].includes(event.target?.id)){renderSummary();saveCheckoutForm(readFormData());}});
+  document.addEventListener("dd:commerce-policy-ready",renderSummary);
   form?.addEventListener("submit", handleSubmit);
   giftCardButtonEl?.addEventListener("click", applyGiftCard);
   fulfillmentEl?.addEventListener("change", () => { renderSummary(); saveCheckoutForm(readFormData()); });
