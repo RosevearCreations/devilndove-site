@@ -1,11 +1,16 @@
 // Release 467 Build 384 — bounded Admin operational analytics only; no write/mutation/automation.
 import {getAdminUserFromRequest,getDb,jsonResponse} from '../_lib/adminAudit.js';
-import {sample,summarize} from './_lib/operationsAnalytics.js';
+import {sample,summarize,signWorkshopSummary810} from './_lib/operationsAnalytics.js';
 const json=(body,status=200)=>jsonResponse({release:467,build:384,...body},status,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
 export async function onRequestGet({request,env}){
  const user=await getAdminUserFromRequest(request,env);
  if(!user)return json({ok:false,error:'Admin authentication required'},401);
  const db=getDb(env);if(!db)return json({ok:false,error:'Database binding unavailable'},503);
+ const url=new URL(request.url),signed=url.searchParams.get('review')==='signed-workshop-summary';
+ if(signed){
+  if(url.searchParams.size!==3||!['ai-data-platform','rosevear-comms-hub','rosevear-ai-hub'].includes(url.searchParams.get('target'))||!/^[a-f0-9]{64}$/.test(url.searchParams.get('challenge')||''))return json({ok:false,code:'WORKSHOP_SIGNED_SCOPE_INVALID'},400);
+  if(env.ROSEVEAR_WORKSHOP_SUMMARY_ENABLED!=='true'||!env.ROSEVEAR_WORKSHOP_SUMMARY_PRIVATE_KEY_PEM||!/^[a-f0-9]{40}$/.test(env.CF_PAGES_COMMIT_SHA||''))return json({ok:false,code:'WORKSHOP_SIGNER_NOT_ENROLLED',receiverVerified:false},503);
+ }
  const sources={
   projects:"SELECT creative_work_project_id,project_status,updated_at FROM creative_work_projects ORDER BY creative_work_project_id DESC LIMIT 101",
   requests:"SELECT custom_request_id,status,updated_at FROM custom_requests ORDER BY custom_request_id DESC LIMIT 101",
@@ -18,7 +23,15 @@ export async function onRequestGet({request,env}){
  try{
   // Seven indexed, capped reads. Never aggregate complete D1 tables or expose private row content.
   const values=await Promise.all(Object.values(sources).map(sql=>db.prepare(sql).all()));
+  if(values.some(v=>v?.success===false||!Array.isArray(v?.results)))throw Error('Incomplete source');
   const grouped={};Object.keys(sources).forEach((key,i)=>{grouped[key]=sample(values[i],100)});
+  if(signed){
+   const pem=String(env.ROSEVEAR_WORKSHOP_SUMMARY_PRIVATE_KEY_PEM).replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s+/g,'');
+   const key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),c=>c.charCodeAt(0)),{name:'Ed25519'},false,['sign']);
+   const proof=await signWorkshopSummary810(summarize(grouped),{target:url.searchParams.get('target'),challenge:url.searchParams.get('challenge'),sourceCommit:env.CF_PAGES_COMMIT_SHA,signer:async bytes=>new Uint8Array(await crypto.subtle.sign('Ed25519',key,bytes))});
+   if(!proof)return json({ok:false,code:'WORKSHOP_SIGNER_HOLD',receiverVerified:false},503);
+   return json({ok:true,workshop_summary_build:810,...proof});
+  }
   return json({ok:true,...summarize(grouped),snapshot_at:new Date().toISOString(),
    provenance:'canonical source-owned records; newest 100 per module',
    freshness:'as_of_request_only',cache_persistence:false,action_guard:'client_single_flight_with_server_source_guards',
