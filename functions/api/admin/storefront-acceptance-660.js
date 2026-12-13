@@ -47,8 +47,15 @@ async function original(db,id){const raw=await db.prepare(`SELECT order_id,order
   const total=await db.prepare('SELECT COUNT(*) AS total FROM '+table+' WHERE order_id=?').bind(id).first();
   totals[label]=Number(total?.total||0);}
  const facts={order,...detail,totals},truncated=Object.values(totals).some(v=>v>20);
- const shipping=String(order.fulfillment_type||'').toLowerCase()==='shipping';
- const hold=[...(order.currency!=='CAD'?['ORDER_CURRENCY_NOT_CAD']:[]),
+ const shipping=['shipping','mixed'].includes(String(order.fulfillment_type||'').toLowerCase());
+ const cents=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+ const amounts=['subtotal_cents','discount_cents','shipping_cents','tax_cents','total_cents'];
+ const arithmetic=amounts.every(k=>cents(order[k]))&&order.subtotal_cents+order.shipping_cents+order.tax_cents-order.discount_cents===order.total_cents;
+ const lineArithmetic=!truncated&&detail.items.every(i=>cents(i.unit_price_cents)&&Number.isSafeInteger(i.quantity)&&i.quantity>0&&i.quantity<=99&&i.unit_price_cents*i.quantity===i.line_subtotal_cents)&&detail.items.reduce((sum,i)=>sum+i.line_subtotal_cents,0)===order.subtotal_cents;
+ const physical=detail.items.some(i=>Number(i.requires_shipping)===1),digital=detail.items.some(i=>Number(i.requires_shipping)!==1);
+ const fulfillmentValid=!truncated&&detail.items.length>0&&(physical?(order.fulfillment_type==='pickup'||(order.fulfillment_type===(digital?'mixed':'shipping'))):order.fulfillment_type==='digital')&&order.shipping_cents===(shipping?1500:0);
+ const reconciliation={arithmetic,line_arithmetic:lineArithmetic,fulfillment_valid:fulfillmentValid,tax_jurisdiction_verified:false,provider_settlement_verified:false};
+ const hold=[...(!arithmetic?['ORDER_TOTAL_MISMATCH']:[]),...(!lineArithmetic?['ORDER_LINE_SUBTOTAL_MISMATCH_OR_TRUNCATED']:[]),...(!fulfillmentValid?['FULFILLMENT_OR_SHIPPING_MISMATCH']:[]),'TAX_JURISDICTION_REVIEW_NOT_CERTIFIED',...(order.currency!=='CAD'?['ORDER_CURRENCY_NOT_CAD']:[]),
   ...(!ca(order.billing_country)?['BILLING_COUNTRY_NOT_VERIFIED_CA']:[]),
   ...(shipping&&!ca(order.shipping_country)?['SHIPPING_COUNTRY_NOT_CA']:[]),
   ...(truncated?['ORDER_EVIDENCE_TRUNCATED']:[]),
@@ -56,7 +63,7 @@ async function original(db,id){const raw=await db.prepare(`SELECT order_id,order
    ['NO_SAVED_PAID_PAYMENT_IN_SCOPE']:[]),
   ...(detail.refunds.some(r=>['failed','pending','submitted','requested'].includes(String(r.refund_status).toLowerCase())||
    ['failed','pending'].includes(String(r.provider_sync_status).toLowerCase()))?['REFUND_FOLLOWUP_REQUIRED']:[])];
- return {facts,source_revision:await hash(facts),truncated,hold,
+ return {facts,source_revision:await hash(facts),truncated,hold,reconciliation,
   shipping_policy:'CA-only for shipped physical orders; CAD storefront; server validation owned by original Checkout',
   original_route_owners:['/shop/','/cart/','/checkout/','/terms/','/admin/orders/'],
   source_verified_only:true,provider_settlement_independently_verified:false,

@@ -35,3 +35,16 @@ console.log('Checkout attempt signature: STABLE / CART-SENSITIVE');
 console.log('Shipping / pickup / digital fulfilment: EXPLICIT');
 console.log('Browser totals: ESTIMATE ONLY / SERVER REVALIDATES');
 console.log('Provider execution: NONE');
+
+// Build 808: exercise the actual server and browser arithmetic without orders, providers or network.
+const {checkoutTax808}=await import('../functions/api/checkout-create-order.js');
+const taxable={taxable:1,line_subtotal_cents:10000,requires_shipping:1};
+const exempt={taxable:0,line_subtotal_cents:2500,requires_shipping:0};
+assert.equal(checkoutTax808([taxable,exempt],1500,'mixed','ON','ON').tax_cents,1495);
+assert.equal(checkoutTax808([taxable],0,'pickup','','').tax_cents,1300);
+assert.equal(checkoutTax808([exempt],0,'digital','','').tax_cents,0);
+assert.equal(checkoutTax808([taxable],1500,'shipping','BC','ON').ok,false);
+assert.equal(checkoutTax808([{...taxable,requires_shipping:0}],0,'digital','','QC').ok,false);
+assert.equal(core.taxEstimateCents(10000,5000,1500),1495,'gift-card tender does not reduce tax');
+assert.equal(core.normalizeCartItems([{product_id:1,quantity:1,taxable:0}])[0].taxable,0);
+console.log('BUILD808_TAX_FIXTURE=PASS; no live transaction, Ontario standard-rate scope only');
