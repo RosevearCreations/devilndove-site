@@ -32,7 +32,8 @@ Rows 793–811 are production software releases; 812 is the final active candida
 ## Queue accounting
 
 - Current candidate: **812 — Full Maker Journey Rehearsal & Next Roadmap**. One remaining release in the current queue.
-- Proposed next roadmap below is not yet authorized for implementation.
+- Future proposals: **0** within the current 793–812 queue; one remaining including active 812. Zero preceding numbered production backlog.
+- The separate proposed next roadmap contains 24 proposals (813–836), not automatically authorized releases; none is authorized for implementation.
 - Prior open drafts for 764, 766, 768–769 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
 - Software release GREEN requires exact-head Development and Production deployment evidence. Physical workshop, signed peer, provider and real disaster-recovery acceptance require separately observed originals.
 
