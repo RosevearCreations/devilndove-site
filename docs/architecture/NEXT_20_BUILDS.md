@@ -1,10 +1,10 @@
 # Devil n Dove — Rolling roadmap after Build 792
 
-Updated 2026-12-12. Builds 793–806 are production software releases; exact main ebad8842427d986ec2bc30e6ab03838e9dabc33c, production workflow 48965559325. Build 807 is the current owner-authorized candidate, not yet production certified. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
+Updated 2026-12-13. Builds 793–811 are production software releases; exact main 4ce2c5496f912fbe1e7cf715fa68f307e62dd22f, Production Pages 49136847420. Build 812 is the current owner-authorized candidate, not yet production certified. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
 
 ## Rolling build history and proposals — 793–812
 
-Rows 793–806 are production software releases; 807 is the active candidate, and 808–812 are future proposals, not automatically authorized releases. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
+Rows 793–811 are production software releases; 812 is the final active candidate. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
 
 | Build | Proposed work | Acceptance focus |
 | --- | --- | --- |
@@ -31,7 +31,37 @@ Rows 793–806 are production software releases; 807 is the active candidate, an
 
 ## Queue accounting
 
-- Current candidate: **807 — Dovlin Collectors Club & Original Art Readiness**. Next proposed: **808 — Customer Checkout, Tax & Fulfilment Acceptance**.
-- Future proposals: **5** (808–812); 6 remaining including active 807. Zero preceding numbered production backlog; historical PRs separate. Original artwork, private owner evidence, and Build 805 screenshot verification remain separate from software deployment.
+- Current candidate: **812 — Full Maker Journey Rehearsal & Next Roadmap**. One remaining release in the current queue.
+- Future proposals: **0** within the current 793–812 queue; one remaining including active 812. Zero preceding numbered production backlog.
+- The separate proposed next roadmap contains 24 proposals (813–836), not automatically authorized releases; none is authorized for implementation.
 - Prior open drafts for 764, 766, 768–769 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
 - Software release GREEN requires exact-head Development and Production deployment evidence. Physical workshop, signed peer, provider and real disaster-recovery acceptance require separately observed originals.
+
+## Proposed next roadmap — 813–836
+
+Subject to owner authorization. Prioritize outstanding original evidence and do not equate software release with live operational acceptance.
+
+- 813 — Release evidence and historical PR reconciliation
+- 814 — Original workshop role and session acceptance
+- 815 — Keyboard, mobile and Firefox acceptance
+- 816 — Owner-controlled D1 backup and isolated restore
+- 817 — R2 media backup and fingerprint recovery
+- 818 — Workshop project setup and guided maker workflow
+- 819 — Material receiving, lot and unit reconciliation
+- 820 — Resource scheduling and calibration evidence
+- 821 — Quality, rework and scrap evidence
+- 822 — Commission quote and change approval usability
+- 823 — Customer checkout and Canadian tax configuration
+- 824 — Payment provider and refund reconciliation
+- 825 — Gift-card balance and tender integrity
+- 826 — Fulfilment and customer delivery evidence
+- 827 — Creation Passport and aftercare usability
+- 828 — Supplier and tool purchase evidence
+- 829 — Original Dovlin art and rights comparison
+- 830 — Content consent and publication rehearsal
+- 831 — Source-owned signed workshop receiver admission
+- 832 — Independent committed receiver readback and replay
+- 833 — Cross-app incident and recovery handoff
+- 834 — Workshop reporting and accounting reconciliation
+- 835 — Performance, accessibility and privacy regression
+- 836 — Full operational acceptance and next roadmap
