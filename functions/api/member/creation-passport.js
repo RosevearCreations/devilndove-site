@@ -6,7 +6,7 @@ const positive=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0;
 async function member(ctx){
  const db=getDb(ctx.env),token=getBearerToken(ctx.request);
  if(!db||!token)return null;
- const u=await db.prepare("SELECT u.user_id FROM sessions s JOIN users u ON u.user_id=s.user_id WHERE (s.session_token=? OR s.token=?) AND s.expires_at>datetime('now') AND u.is_active=1 AND lower(u.role)='member' LIMIT 1").bind(token,token).first();
+ const u=await db.prepare("SELECT u.user_id FROM sessions s JOIN users u ON u.user_id=s.user_id WHERE (s.session_token=? OR s.token=?) AND julianday(s.expires_at)>julianday('now') AND u.is_active=1 AND lower(u.role)='member' LIMIT 1").bind(token,token).first();
  return positive(u?.user_id)?{db,uid:u.user_id}:null;
 }
 // Source checks are shared by every operation; do not infer ownership from email.
@@ -24,7 +24,8 @@ export async function onRequestGet(ctx){
   const m=await member(ctx);if(!m)return reply({ok:false,error:'Member sign-in required.'},401);
   const owned=await m.db.prepare(`SELECT x.passport_id,x.owner_version,CASE WHEN x.transfer_hash IS NOT NULL AND x.transfer_expires_ms>CAST(strftime('%s','now') AS INTEGER)*1000 THEN x.transfer_expires_ms ELSE NULL END AS pending_offer_expires_ms,p.serial_code,p.variant_label,p.edition_label FROM creation_passport_ownership x JOIN maker_finished_pieces p ON p.maker_finished_piece_id=x.passport_id WHERE x.owner_user_id=? AND EXISTS(SELECT 1 ${SOURCE} AND p.maker_finished_piece_id=x.passport_id AND oi.order_item_id=x.original_order_item_id) ORDER BY x.passport_id DESC LIMIT 100`).bind(m.uid).all();
   const eligible=await m.db.prepare(`SELECT p.maker_finished_piece_id AS passport_id,p.serial_code ${SOURCE} AND o.user_id=? AND NOT EXISTS(SELECT 1 FROM creation_passport_ownership x WHERE x.passport_id=p.maker_finished_piece_id) ORDER BY p.maker_finished_piece_id DESC LIMIT 100`).bind(m.uid).all();
-  return reply({ok:true,build:804,owned:owned.results||[],eligible:eligible.results||[],member_reference:m.uid,public_authenticity_available:false});
+  if(owned?.success===false||eligible?.success===false||!Array.isArray(owned?.results)||!Array.isArray(eligible?.results))return reply({ok:false,error:'Passport records temporarily unavailable.'},503);
+  return reply({ok:true,build:804,owned:owned.results,eligible:eligible.results,member_reference:m.uid,public_authenticity_available:false});
  }catch{return reply({ok:false,error:'Passport records temporarily unavailable.'},503);}
 }
 export async function onRequestPost(ctx){
