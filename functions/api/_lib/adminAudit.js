@@ -66,11 +66,11 @@ export async function getAdminUserFromRequest(request, env) {
       FROM sessions s
       INNER JOIN users u ON u.user_id = s.user_id
       WHERE (s.session_token = ? OR s.token = ?)
-        AND s.expires_at > datetime('now')
+        AND julianday(s.expires_at) > julianday('now')
       LIMIT 1
     `).bind(token, token).first();
 
-    if (!session) return null;
+    if (!session || !Number.isSafeInteger(Number(session.resolved_user_id || session.user_id)) || Number(session.resolved_user_id || session.user_id)<1) return null;
     if (Number(session.is_active || 0) !== 1) return null;
     if (String(session.role || '').toLowerCase() !== 'admin') return null;
 
