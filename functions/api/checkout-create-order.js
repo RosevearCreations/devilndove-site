@@ -92,9 +92,21 @@ function authoritativeShippingCents(fulfillmentType) {
   return ["shipping", "mixed"].includes(String(fulfillmentType || "").toLowerCase()) ? 1500 : 0;
 }
 
-function calculateTaxCents(subtotalCents, shippingCents, taxRate = 0.13) {
-  const taxableBase = Number(subtotalCents || 0) + Number(shippingCents || 0);
-  return Math.round(taxableBase * taxRate);
+// Build 808: existing Ontario standard-rate policy only. No nationwide rate or registration is assumed.
+export function checkoutTax808(items, shippingCents, fulfillment, shippingProvince, billingProvince) {
+  const ontario=v=>['on','ontario'].includes(String(v||'').trim().toLowerCase());
+  const taxable=items.filter(x=>Number(x.taxable)===1);
+  const base=taxable.reduce((sum,x)=>sum+Number(x.line_subtotal_cents),0);
+  const ship=Number(shippingCents);
+  if(!Number.isSafeInteger(base)||base<0||!Number.isSafeInteger(ship)||ship<0)return {ok:false};
+  // Physical pickup occurs in Ontario; digital rights/location and other destinations require review.
+  const shipped=['shipping','mixed'].includes(fulfillment);
+  if((shipped&&ship>0&&!ontario(shippingProvince))||
+     (taxable.some(x=>Number(x.requires_shipping)===1)&&shipped&&!ontario(shippingProvince))||
+     (taxable.some(x=>Number(x.requires_shipping)!==1)&&!ontario(billingProvince)))
+    return {ok:false,code:'checkout_tax_review_required'};
+  // A gift certificate is consideration, not a reduction of the taxable price.
+  return {ok:true,tax_cents:Math.round((base+ship)*0.13),taxable_base_cents:base+ship};
 }
 
 function validateShippingFields(fulfillmentType, shipping) {
@@ -314,6 +326,9 @@ export async function onRequestPost(context) {
   if (shippingError) return json({ ok: false, error: shippingError }, 400);
   const shipping_cents = authoritativeShippingCents(fulfillment_type);
 
+  const taxReview=checkoutTax808(orderItems,shipping_cents,fulfillment_type,shipping_province,billing_province);
+  if(!taxReview.ok)return json({ok:false,code:'checkout_tax_review_required',error:'This destination or digital purchase needs a confirmed tax quote before an order can be created. Contact Devil n Dove for a Canadian delivery quote. No order or payment was created.',local_order_mutation_performed:false,provider_network_call_performed:false},422);
+  const tax_cents=taxReview.tax_cents;
   let giftCard = null;
   let discount_cents = 0;
   if (gift_card_code) {
@@ -322,12 +337,10 @@ export async function onRequestPost(context) {
     if (String(giftCard.status || 'active').toLowerCase() !== 'active') return json({ ok: false, error: 'Gift card is not active.' }, 400);
     if (giftCard.expires_at && String(giftCard.expires_at) < new Date().toISOString().slice(0, 10)) return json({ ok: false, error: 'Gift card has expired.' }, 400);
     if (String(giftCard.currency || 'CAD').toUpperCase() !== currency) return json({ ok: false, error: 'Gift card currency does not match this order.' }, 400);
-    const provisionalTax = calculateTaxCents(subtotal_cents, shipping_cents, 0.13);
-    const maxDiscount = Math.max(0, subtotal_cents + shipping_cents + provisionalTax);
+    const maxDiscount = Math.max(0, subtotal_cents + shipping_cents + tax_cents);
     discount_cents = Math.min(maxDiscount, Math.max(0, Number(giftCard.remaining_amount_cents || 0)), requested_gift_card_discount_cents || maxDiscount);
   }
 
-  const tax_cents = calculateTaxCents(Math.max(0, subtotal_cents - discount_cents), shipping_cents, 0.13);
   const total_cents = Math.max(0, subtotal_cents - discount_cents + shipping_cents + tax_cents);
   const user_id = sessionUser?.user_id || null;
 

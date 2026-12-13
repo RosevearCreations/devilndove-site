@@ -99,3 +99,13 @@ test('660 malformed or absent Orders, lost Admin grants and public journals fail
  s.publicJournal=false;s.broken=true;assert.equal((await run(s)).status,503);
  assert.equal(s.writes,0);
 });
+
+test('808 read-only arithmetic, subtotal and fulfilment evidence refuses mismatches',async()=>{
+ const s=fixture(),read=async()=> (await run(s,{query:'?order_id=91'})).data.original_order;
+ let d=await read();assert.equal(d.reconciliation.arithmetic,true);assert.equal(d.reconciliation.line_arithmetic,true);assert.equal(d.reconciliation.fulfillment_valid,true);
+ assert.equal(d.reconciliation.tax_jurisdiction_verified,false);
+ s.order.total_cents=5084;d=await read();assert.ok(d.hold.includes('ORDER_TOTAL_MISMATCH'));
+ s.items[0].line_subtotal_cents=2999;d=await read();assert.ok(d.hold.includes('ORDER_LINE_SUBTOTAL_MISMATCH_OR_TRUNCATED'));
+ s.order.fulfillment_type='pickup';d=await read();assert.ok(d.hold.includes('FULFILLMENT_OR_SHIPPING_MISMATCH'));
+ assert.equal(s.writes,0);
+});
