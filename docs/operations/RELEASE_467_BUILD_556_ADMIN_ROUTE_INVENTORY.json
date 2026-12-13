@@ -1710,7 +1710,7 @@
       "reference_screen": "Workstations & Capacity",
       "reason": "Capacity planner has existing scoped UI; verify whether it already matches the reference.",
       "evidence": {
-        "byte_length": 5272,
+        "byte_length": 5276,
         "stylesheets": 2,
         "scripts": 2,
         "forms": 0,

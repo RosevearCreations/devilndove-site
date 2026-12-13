@@ -1,6 +1,7 @@
 // Release 467 Build 378 — bounded, authenticated, read-only shared workstation demand planner.
 import {getAdminUserFromRequest,getDb,jsonResponse} from '../_lib/adminAudit.js';
-import {buildCapacityReport,workloadSql,workloadReview,portfolioRunsSql,portfolioSummary} from './_lib/crossProjectCapacity.js';
+import {buildCapacityReport,workloadSql,workloadReview,portfolioRunsSql,portfolioSummary,managementReviewSql,managementReview} from './_lib/crossProjectCapacity.js';
+import {ledgerReviewSql,reconcileLedger} from './_lib/projectCosting.mjs';
 const rows = r => Array.isArray(r?.results) ? r.results : [];
 const reply=(data,status=200)=>jsonResponse(data,status,{'Cache-Control':'no-store'});
 const SAFETY=Object.freeze({read_only:true,station_mutation:false,inventory_mutation:false,
@@ -39,9 +40,18 @@ export async function onRequestGet({request,env}) {
     }
     const report=buildCapacityReport({projects,stations:stations.slice(0,160),storyLinks:links.slice(0,400),
       requirements:equipment.slice(0,800),truncated:{stations:stations.length>160,storyLinks:links.length>400,requirements:equipment.length>800}});
+    const ids=projects.map(p=>p.creative_work_project_id),ledgerMap=new Map();
+    let managementEvidence=[];
+    if(ids.length){
+      const mr=await db.prepare(managementReviewSql(ids)).bind(...ids).all();
+      if(mr?.success===false||!Array.isArray(mr?.results))throw Error('Incomplete management source');
+      managementEvidence=mr.results;
+      await Promise.all(ids.map(async id=>{try{const r=await db.prepare(ledgerReviewSql).bind(id).all();if(r?.success!==false&&Array.isArray(r?.results))ledgerMap.set(id,reconcileLedger(r.results));}catch{/* Unknown is an explicit review signal. */}}));
+    }
+    const management=managementReview(projects,workload.map(r=>workloadReview(r,now)),managementEvidence,ledgerMap,{partial:cursor>0||hasMore||projects.length!==totalResult.count});
     return reply({ok:true,release:467,build:378,title:'Cross-Project Workstations, Equipment & Capacity Planner',
       cursor,limit,has_more:hasMore,next_cursor:hasMore?end:null,total_active_projects:Number(totalResult?.count||0),
-      ...report,portfolio:portfolioSummary(projects,workload.map(r=>workloadReview(r,now)),units,{cursor,hasMore,total:totalResult.count}),workload_build:786,workload_window:{from,to},workload:workload.map(r=>workloadReview(r,now)),source_authorities:['creative_work_projects','creative_project_operations',
+      ...report,management,portfolio:portfolioSummary(projects,workload.map(r=>workloadReview(r,now)),units,{cursor,hasMore,total:totalResult.count}),workload_build:786,workload_window:{from,to},workload:workload.map(r=>workloadReview(r,now)),source_authorities:['creative_work_projects','creative_project_operations',
         'creative_project_operation_resources','creative_project_maker_story_workstations',
         'inventory_workstation_roles','inventory_workstation_memberships','site_item_inventory','creative_work_order_events','creative_resource_calendar_entries'],safety:SAFETY});
   }catch(error){console.error('BUILD378_CAPACITY_READ_FAILED',error?.name||'Error');
