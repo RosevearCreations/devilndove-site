@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildCapacityReport,workloadSql,workloadReview,dependencyForecast,portfolioRunsSql,portfolioSummary} from '../functions/api/admin/_lib/crossProjectCapacity.js';
+import {buildCapacityReport,workloadSql,workloadReview,dependencyForecast,portfolioRunsSql,portfolioSummary,managementReviewSql,managementReview} from '../functions/api/admin/_lib/crossProjectCapacity.js';
 test('shared demand across two distinct projects is not time conflict or actual availability',()=>{
  const report=buildCapacityReport({
   projects:[{creative_work_project_id:5,project_title:'Project A'},{creative_work_project_id:9,project_title:'Project B'}],
@@ -80,4 +80,26 @@ test('796 portfolio aggregates exact project page, reviewed runs, distinct units
  assert.equal(p.reviewed_run_quantities.find(x=>x.unit==='grams').known_actual,500);assert.equal(p.reviewed_run_quantities.find(x=>x.unit===null).known_actual,null);assert.equal(p.financial_totals_verified,false);
  assert.equal(portfolioSummary([],[],[],{total:0}).recorded_labour_minutes.value,null);
  }finally{db.close();}
+});
+
+test('809 management review scopes actual SQL and never claims closure',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+ db.exec(`CREATE TABLE creative_work_projects(creative_work_project_id INTEGER PRIMARY KEY,project_status TEXT);
+ CREATE TABLE maker_quality_attempts(maker_quality_attempt_id INTEGER,creative_work_project_id INTEGER,outcome TEXT,safety_state TEXT);
+ CREATE TABLE maker_quality_release_reviews(maker_quality_release_review_id INTEGER,maker_quality_attempt_id INTEGER,decision TEXT);
+ CREATE TABLE maker_project_cost_reviews(creative_work_project_id INTEGER);
+ CREATE TABLE creative_project_manufacturing_lifecycles(creative_work_project_id INTEGER,custom_request_id INTEGER);
+ INSERT INTO creative_work_projects VALUES(1,'active'),(2,'active'),(3,'archived'),(4,'active');
+ INSERT INTO maker_quality_attempts VALUES(1,1,'first_quality','safe'),(2,1,'reject','unsafe'),(3,1,'second_quality','safe'),(4,4,'first_quality','unsafe');
+ INSERT INTO maker_quality_release_reviews VALUES(1,1,'approved_for_sale'),(2,1,'hold'),(3,3,'approved_for_sale');
+ INSERT INTO maker_project_cost_reviews VALUES(1),(4);
+ INSERT INTO creative_project_manufacturing_lifecycles VALUES(1,9),(1,9),(4,12);`);
+ const e=db.prepare(managementReviewSql([1,2,3])).all(1,2,3);assert.equal(e.length,2);assert.equal(e[0].quality_review_candidates,1);assert.equal(e[0].historical_failures,1);assert.equal(e[0].commission_links,1);
+ const projects=[{creative_work_project_id:1,project_title:'A'},{creative_work_project_id:2,project_title:'B'}],work=[{creative_work_project_id:1,operation_count:2,open_operations:1,blocked_operations:1,maintenance_conflicts:0,open_estimates_complete:true,recorded_deadline:null}],ledgers=new Map([[1,{state:'REVIEW_REQUIRED',exceptions:2,truncated:false}]]);
+ const r=managementReview(projects,work,e,ledgers,{partial:true});
+ assert.equal(r.partial,true);assert.equal(r.projects_with_signals,2);assert.equal(r.projects[0].historical_quality_failures,1);
+ for(const code of ['BLOCKED_OPERATIONS','DEADLINE_REVIEW','QUALITY_REVIEW_CANDIDATES','COMMISSION_HANDOFF_REVIEW','LEDGER_REVIEW_REQUIRED'])assert.ok(r.projects[0].signals.some(s=>s.code===code),code);
+ assert.ok(r.projects[1].signals.some(s=>s.code==='LEDGER_READ_UNAVAILABLE'));assert.ok(r.projects[1].signals.some(s=>s.code==='COST_REVIEW_MISSING'));assert.equal(r.closure_verified,false);
+ }finally{db.close()}
 });
