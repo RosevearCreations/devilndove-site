@@ -38,7 +38,9 @@ export async function resolveSessionUser(request,db,{requireAdmin=false,includeP
   const tokenColumns=['session_token','token'].filter(column=>sessionColumns.has(column));
   if(!tokenColumns.length)throw new Error('sessions table has no supported session token column');
   const tokenWhere=tokenColumns.map(column=>`s.${column}=?`).join(' OR ');
-  const expiryWhere=sessionColumns.has('expires_at')?` AND s.expires_at>datetime('now')`:'';
+  // Build 811: missing expiry or active-account authority must never grant access.
+  if(!sessionColumns.has('expires_at')||!userColumns.has('is_active')||!userColumns.has('role'))return null;
+  const expiryWhere=` AND julianday(s.expires_at)>julianday('now')`;
   const select=[
     selectExpr(sessionColumns,'s','session_id'),
     's.user_id AS session_user_id',
@@ -54,7 +56,7 @@ export async function resolveSessionUser(request,db,{requireAdmin=false,includeP
   if(includePassword)select.push(selectExpr(userColumns,'u','password_hash'));
   const row=await db.prepare(`SELECT ${select.join(', ')} FROM sessions s INNER JOIN users u ON u.user_id=s.user_id WHERE (${tokenWhere})${expiryWhere} LIMIT 1`).bind(...tokenColumns.map(()=>token)).first();
   if(!row)return null;
-  if(userColumns.has('is_active')&&Number(row.is_active||0)!==1)return null;
+  if(Number(row.is_active||0)!==1||!Number.isSafeInteger(Number(row.user_id))||Number(row.user_id)<1||Number(row.user_id)!==Number(row.session_user_id))return null;
   if(requireAdmin&&String(row.role||'').toLowerCase()!=='admin')return null;
   return row;
 }
