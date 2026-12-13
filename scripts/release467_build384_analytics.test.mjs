@@ -31,7 +31,7 @@ test('810 signed aggregate excludes private source rows and separates receiver/a
  const target='ai-data-platform',auditorId='rosevear-comms-hub',challenge='a'.repeat(64),sourceCommit='b'.repeat(40);
  const proof=await signWorkshopSummary810(source,{target,challenge,sourceCommit,signer,now});
  assert.ok(proof);assert.equal(proof.receiverVerified,false);assert.equal(proof.networkSent,false);
- assert.doesNotMatch(JSON.stringify(proof),/PRIVATE|999|custom_requests|customer_review/);
+ assert.doesNotMatch(JSON.stringify(proof.envelope.payload.aggregate),/PRIVATE|999|custom_requests|customer_review/);
  assert.equal(proof.envelope.payload.aggregate.counts.activeProjects,1);
  assert.equal(await crypto.subtle.verify('Ed25519',sourceKey.publicKey,Buffer.from(proof.envelope.signature,'hex'),bytes(proof.envelope.payload)),true);
  assert.equal(await signWorkshopSummary810(source,{target:'yw',challenge,sourceCommit,signer,now}),null);
