@@ -118,3 +118,34 @@ test('release gate and owner guide require independent backup and privacy verifi
   for(const value of ['NO_WITNESSED_RESTORE','HOLD','D1','R2','role','tenant','redact','recovery','Production GREEN'])
     assert.ok(guide.toLowerCase().includes(value.toLowerCase()),value);
 });
+
+import {resolveSessionUser} from '../functions/api/_lib/accountAuthCompat.js';
+import {DatabaseSync} from 'node:sqlite';
+test('811 real session SQL denies absent expiry/active authority, ISO expired and ambiguous accounts',async()=>{
+ const d=new DatabaseSync(':memory:');
+ try{
+  d.exec("CREATE TABLE users(user_id INTEGER PRIMARY KEY,role TEXT,is_active INTEGER); CREATE TABLE sessions(session_id INTEGER,user_id INTEGER,session_token TEXT,token TEXT,expires_at TEXT); INSERT INTO users VALUES(1,'admin',1),(2,'admin',1),(3,'worker',1),(4,'admin',0);");
+  const adapter={prepare(sql){const q=d.prepare(sql);let args=[];return {bind(...values){args=values;return this},async all(){return {results:q.all(...args)}},async first(){return q.get(...args)||null}}}};
+  const insert=d.prepare('INSERT INTO sessions VALUES(?,?,?,?,?)');
+  const future=new Date(Date.now()+3600000).toISOString(),past=new Date(Date.now()-60000).toISOString();
+  insert.run(1,1,'valid',null,future);insert.run(2,1,'expired',null,past);insert.run(3,1,'ambiguous',null,future);insert.run(4,2,null,'ambiguous',future);insert.run(5,3,'worker',null,future);insert.run(6,4,'inactive',null,future);
+  const resolve=token=>resolveSessionUser(request(token),adapter,{requireAdmin:true});
+  assert.equal((await resolve('valid')).user_id,1);
+  for(const token of ['expired','ambiguous','worker','inactive','missing'])assert.equal(await resolve(token),null,token);
+  d.exec('ALTER TABLE sessions DROP COLUMN expires_at');assert.equal(await resolve('valid'),null);
+  d.exec('ALTER TABLE sessions ADD COLUMN expires_at TEXT; ALTER TABLE users DROP COLUMN is_active');assert.equal(await resolve('valid'),null);
+ }finally{d.close()}
+});
+test('811 private workshop views and signing endpoints reject unauthenticated reads',async()=>{
+ const {onRequestGet:capacity}=await import('../functions/api/admin/project-capacity-planner.js');
+ const {onRequestGet:summary}=await import('../functions/api/admin/system-operations-analytics.js');
+ for(const [handler,url] of [[capacity,'/api/admin/project-capacity-planner'],[summary,'/api/admin/system-operations-analytics?review=signed-workshop-summary']]){
+  const result=await handler({request:new Request('https://devilndove.com'+url),env:{}});
+  assert.equal(result.status,401);assert.equal(result.headers.get('Cache-Control'),'private, no-store');assert.match(result.headers.get('X-Robots-Tag'),/noindex/);
+ }
+});
+test('811 workshop focus, scroll regions and stale-session clearing source contracts',()=>{
+ const html=source('admin/project-capacity-planner/index.html'),js=source('public/js/admin-project-capacity-planner.js');
+ assert.match(html,/href="#capacityMain"/);assert.match(html,/id="capacityMain" tabindex="-1"/);assert.match(html,/id="capacityStatus" role="status"/);assert.match(html,/focus-visible/);assert.match(html,/min-height:44px/);
+ for(const value of ['AbortController','dd:auth-changed','pagehide','pageshow','clearPrivate','root.replaceChildren()','aria-busy','node.tabIndex=0','aria-label','th.scope','current!==epoch'])assert.ok(js.includes(value),value);
+});

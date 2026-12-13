@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20462000,
+    "max_runtime_source_bytes": 20466000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,53 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "811",
+      "date": "2026-12-13",
+      "scope": "Fail-closed account/session expiry and private workshop accessibility",
+      "measured_source_gate_run": 49053419689,
+      "measured_baseline_sha": "1207062ddba4f4507f94c70667a62d29ebb42c9a",
+      "measured_runtime_source_bytes": 20461989,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/_lib/accountAuthCompat.js",
+          "delta": 482
+        },
+        {
+          "path": "functions/api/_lib/adminAudit.js",
+          "delta": 147
+        },
+        {
+          "path": "functions/api/member/creation-passport.js",
+          "delta": 206
+        },
+        {
+          "path": "functions/api/admin/project-capacity-planner.js",
+          "delta": 76
+        },
+        {
+          "path": "functions/api/admin/system-operations-analytics.js",
+          "delta": 76
+        },
+        {
+          "path": "public/js/admin-project-capacity-planner.js",
+          "delta": 1392
+        },
+        {
+          "path": "admin/project-capacity-planner/index.html",
+          "delta": 681
+        }
+      ],
+      "measured_additional_bytes": 3060,
+      "estimated_combined_runtime_source_bytes": 20465049,
+      "previous_limit_bytes": 20462000,
+      "new_limit_bytes": 20466000,
+      "delta_bytes": 4000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Existing runtime files only. Independently validate exact source size, session compatibility and browser usability; no security compliance certification."
+    },
     {
       "build": "810",
       "date": "2026-12-12",

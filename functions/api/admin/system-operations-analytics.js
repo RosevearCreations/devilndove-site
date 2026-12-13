@@ -1,7 +1,7 @@
 // Release 467 Build 384 — bounded Admin operational analytics only; no write/mutation/automation.
 import {getAdminUserFromRequest,getDb,jsonResponse} from '../_lib/adminAudit.js';
 import {sample,summarize,signWorkshopSummary810} from './_lib/operationsAnalytics.js';
-const json=(body,status=200)=>jsonResponse({release:467,build:384,...body},status,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+const json=(body,status=200)=>jsonResponse({release:467,build:384,...body},status,{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
 export async function onRequestGet({request,env}){
  const user=await getAdminUserFromRequest(request,env);
  if(!user)return json({ok:false,error:'Admin authentication required'},401);
