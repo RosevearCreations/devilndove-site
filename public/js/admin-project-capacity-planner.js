@@ -4,7 +4,13 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(!root)return;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const search=el('capacitySearch'),filter=el('capacityFilter'),next=el('capacityNext'),previous=el('capacityPrevious');
- let data=null,cursors=[0],cursor=0,epoch=0;
+ let data=null,cursors=[0],cursor=0,epoch=0,abort=null;
+ const status=el('capacityStatus');
+ const announce=message=>{if(status)status.textContent=message;};
+ function clearPrivate(message){++epoch;abort?.abort();data=null;cursors=[0];cursor=0;root.replaceChildren();root.setAttribute('aria-busy','false');next.disabled=previous.disabled=true;announce(message);}
+ document.addEventListener('dd:auth-changed',e=>{if(e.detail?.logged_in===false||e.detail?.user?.role&&String(e.detail.user.role).toLowerCase()!=='admin')clearPrivate('Administrator session unavailable. Sign in and refresh.');});
+ window.addEventListener('pagehide',()=>clearPrivate('Private workshop view cleared.'));
+ window.addEventListener('pageshow',e=>{if(e.persisted)load(true);});
  const link=id=>'/admin/creative-process/?project_id='+encodeURIComponent(id);
  function paint(){
   if(!data)return;
@@ -46,18 +52,21 @@ document.addEventListener('DOMContentLoaded',()=>{
    const list=(data.workload||[]).filter(r=>!q||String(names.get(r.creative_work_project_id)||'').toLowerCase().includes(q)).slice().sort((a,b)=>(a.recorded_deadline||'9999').localeCompare(b.recorded_deadline||'9999'));
    root.innerHTML+='<h2>Workload & priority review — loaded projects only</h2><p>Recorded deadline order, not an automatic priority change. Planned open minutes are full estimates, not remaining time; recorded minutes are not measured machine hours. Calendar counts cover the next 30 days, not available slots.</p><div class="admin-table-wrap"><table><thead><tr><th>Project / review</th><th>Deadline</th><th>Open / blocked</th><th>Known open planned minutes</th><th>Recorded labour minutes (all / open)</th><th>Bookings / maintenance conflicts</th></tr></thead><tbody>'+list.map(r=>'<tr><td><a href="/admin/project-work-orders/?project_id='+encodeURIComponent(r.creative_work_project_id)+'">'+esc(names.get(r.creative_work_project_id))+'</a><div>'+esc(r.priority)+'</div></td><td>'+val(r.recorded_deadline)+'</td><td>'+val(r.open_operations)+' / '+val(r.blocked_operations)+'</td><td>'+val(r.known_open_planned_minutes)+(r.open_estimates_complete?'':' (incomplete estimates)')+'</td><td>'+val(r.recorded_minutes)+' / '+val(r.open_recorded_minutes)+'</td><td>'+val(r.upcoming_bookings)+' / '+val(r.maintenance_conflicts)+'</td></tr>').join('')+'</tbody></table></div><p><a href="/admin/project-resource-calendar/">Review actual calendar</a> · <a href="/admin/shared-tools/">Review tool readiness</a></p>';
   }
+  root.querySelectorAll('.admin-table-wrap').forEach((node,index)=>{node.tabIndex=0;node.setAttribute('role','region');node.setAttribute('aria-label','Scrollable workshop table '+(index+1));});
+  root.querySelectorAll('thead th').forEach(th=>th.scope='col');
   next.disabled=!data.has_more;previous.disabled=cursors.length<2;
  }
  async function load(reset=false){
   if(reset){cursors=[0];cursor=0;}
-  const current=++epoch;data=null;next.disabled=previous.disabled=true;root.textContent='Reading live source records…';
-  if(!window.DDAuth?.apiFetch){root.textContent='Admin authentication helper unavailable.';return;}
+  abort?.abort();abort=new AbortController();const current=++epoch;data=null;next.disabled=previous.disabled=true;root.replaceChildren();root.setAttribute('aria-busy','true');announce('Reading live source records…');
+  if(!window.DDAuth?.apiFetch){clearPrivate('Admin authentication helper unavailable.');return;}
   try{
-   const r=await window.DDAuth.apiFetch('/api/admin/project-capacity-planner?cursor='+cursor+'&limit=20',{cache:'no-store'});
+   const r=await window.DDAuth.apiFetch('/api/admin/project-capacity-planner?cursor='+cursor+'&limit=20',{cache:'no-store',signal:abort.signal});
+   if(current!==epoch)return;if(r.status===401||r.status===403){clearPrivate('Administrator session unavailable. Sign in and refresh.');return;}
    if(!(r.headers.get('content-type')||'').includes('application/json'))throw new Error('Unexpected server response (HTTP '+r.status+')');
    const value=await r.json();if(!r.ok||!value?.ok)throw new Error(value?.error||'Capacity read unavailable');
-   if(current!==epoch)return;data=value;paint();
-  }catch(e){if(current!==epoch)return;data=null;root.textContent='Capacity data unavailable: '+(e.message||'Unknown error');next.disabled=true;previous.disabled=cursors.length<2;}
+   if(current!==epoch)return;data=value;paint();root.setAttribute('aria-busy','false');announce('Workshop records loaded. '+data.projects.length+' projects in this page.');
+  }catch(e){if(current!==epoch)return;data=null;root.replaceChildren();root.setAttribute('aria-busy','false');announce('Capacity data unavailable. Refresh to retry.');next.disabled=true;previous.disabled=cursors.length<2;}
  }
  el('capacityRefresh')?.addEventListener('click',()=>load(true));
  search?.addEventListener('input',paint);filter?.addEventListener('change',paint);
