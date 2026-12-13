@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20454000,
+    "max_runtime_source_bytes": 20462000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,33 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "810",
+      "date": "2026-12-12",
+      "scope": "Private bounded signed workshop aggregate and independently pinned receipt correlation",
+      "measured_source_gate_run": 49053079618,
+      "measured_baseline_sha": "30d69c1626af3125fd154600bec462e86189bb5a",
+      "measured_runtime_source_bytes": 20453942,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/admin/_lib/operationsAnalytics.js",
+          "delta": 6589
+        },
+        {
+          "path": "functions/api/admin/system-operations-analytics.js",
+          "delta": 1458
+        }
+      ],
+      "measured_additional_bytes": 8047,
+      "estimated_combined_runtime_source_bytes": 20461989,
+      "previous_limit_bytes": 20454000,
+      "new_limit_bytes": 20462000,
+      "delta_bytes": 8000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Exact prior candidate source gate; existing private read-only endpoint and helper files only. No operational transport or receiver admission."
+    },
     {
       "build": "809",
       "date": "2026-12-12",

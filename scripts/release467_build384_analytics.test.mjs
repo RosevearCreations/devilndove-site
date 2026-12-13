@@ -16,3 +16,37 @@ test('never treats reservations as postings or sums unlike stock units',()=>{
  assert.equal(s.modules.materials.unreleased_stock_units,null);
  assert.equal(s.modules.materials.inventory_cost_postings_created,0);
 });
+
+import {signWorkshopSummary810,reviewWorkshopReceipts810} from '../functions/api/admin/_lib/operationsAnalytics.js';
+const hx=b=>Buffer.from(b).toString('hex');
+const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v);
+const bytes=v=>new TextEncoder().encode(stable(v));
+const digest=async v=>hx(await crypto.subtle.digest('SHA-256',bytes(v)));
+test('810 signed aggregate excludes private source rows and separates receiver/auditor claims',async()=>{
+ const now=Date.now(),empty=()=>sample({results:[]});
+ const source=summarize({projects:sample({results:[{creative_work_project_id:999,project_title:'PRIVATE',project_status:'active'}]}),requests:empty(),work:empty(),materials:empty(),calendar:empty(),commission:empty(),finance:empty()});
+ const key=()=>crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+ const [sourceKey,receiver,auditor]=await Promise.all([key(),key(),key()]);
+ const signer=async b=>new Uint8Array(await crypto.subtle.sign('Ed25519',sourceKey.privateKey,b));
+ const target='ai-data-platform',auditorId='rosevear-comms-hub',challenge='a'.repeat(64),sourceCommit='b'.repeat(40);
+ const proof=await signWorkshopSummary810(source,{target,challenge,sourceCommit,signer,now});
+ assert.ok(proof);assert.equal(proof.receiverVerified,false);assert.equal(proof.networkSent,false);
+ assert.doesNotMatch(JSON.stringify(proof.envelope.payload.aggregate),/PRIVATE|999|custom_requests|customer_review/);
+ assert.equal(proof.envelope.payload.aggregate.counts.activeProjects,1);
+ assert.equal(await crypto.subtle.verify('Ed25519',sourceKey.publicKey,Buffer.from(proof.envelope.signature,'hex'),bytes(proof.envelope.payload)),true);
+ assert.equal(await signWorkshopSummary810(source,{target:'yw',challenge,sourceCommit,signer,now}),null);
+ const expected={target,auditor:auditorId,sourceCommit,challenge,summaryDigest:proof.summaryDigest,eventId:proof.envelope.payload.eventId,issuedAtMs:now};
+ const pin=async(issuer,k)=>{const spki=new Uint8Array(await crypto.subtle.exportKey('spki',k.publicKey));return {issuer,spki,spkiSha256:hx(await crypto.subtle.digest('SHA-256',spki)),revoked:false,independentEnrollment:true,validFromMs:now-1000,validUntilMs:now+60000}};
+ const pins={[target]:await pin(target,receiver),[auditorId]:await pin(auditorId,auditor)};
+ const wrap=async(p,k)=>({payload:p,signature:hx(await crypto.subtle.sign('Ed25519',k.privateKey,bytes(p)))});
+ const common={audience:'devilndove',sourceCommit,challenge,summaryDigest:expected.summaryDigest,eventId:expected.eventId,receiptId:crypto.randomUUID(),issuedAtMs:now+1,expiresAtMs:now+59999,customerDataIncluded:false,authorizesAction:false,recordDigest:'c'.repeat(64)};
+ const receipt=await wrap({...common,schema:'rosevear.dnd.workshop-receipt810.v1',issuer:target,committedAtMs:now},receiver);
+ const readback=await wrap({...common,schema:'rosevear.dnd.workshop-readback810.v1',issuer:auditorId,receiptDigest:await digest(receipt),readbackAtMs:now+1},auditor);
+ const input={receipt,readback,expected,pins,now:now+2};
+ const result=await reviewWorkshopReceipts810(input);assert.equal(result.signedClaimsCorrelated,true);assert.equal(result.receiverAcceptanceVerified,false);assert.equal(result.operationalAck,false);
+ assert.equal((await reviewWorkshopReceipts810({...input,expected:{...expected,challenge:'d'.repeat(64)}})).signedClaimsCorrelated,false);
+ assert.equal((await reviewWorkshopReceipts810({...input,readback:{...readback,signature:'0'.repeat(128)}})).signedClaimsCorrelated,false);
+ assert.equal((await reviewWorkshopReceipts810({...input,pins:{...pins,[auditorId]:{...pins[auditorId],revoked:true}}})).signedClaimsCorrelated,false);
+ assert.equal((await reviewWorkshopReceipts810({...input,now:now+60000})).signedClaimsCorrelated,false);
+ assert.equal((await reviewWorkshopReceipts810({...input,readback:null})).signedClaimsCorrelated,false);
+});
