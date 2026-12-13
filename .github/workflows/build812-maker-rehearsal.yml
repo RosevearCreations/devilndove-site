@@ -1,0 +1,30 @@
+name: Build 812 Full Maker Journey Rehearsal
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  isolated-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Execute actual maker source contracts and isolated acceptance fixtures
+        run: python scripts/build812_full_maker_rehearsal.py
+      - name: Preserve non-sensitive exact-tree rehearsal report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build812-rehearsal-report
+          path: ${{ runner.temp }}/build812-rehearsal-report.json
+          if-no-files-found: error
+          retention-days: 14
