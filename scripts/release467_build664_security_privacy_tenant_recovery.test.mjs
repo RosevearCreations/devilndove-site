@@ -149,3 +149,24 @@ test('811 workshop focus, scroll regions and stale-session clearing source contr
  assert.match(html,/href="#capacityMain"/);assert.match(html,/id="capacityMain" tabindex="-1"/);assert.match(html,/id="capacityStatus" role="status"/);assert.match(html,/focus-visible/);assert.match(html,/min-height:44px/);
  for(const value of ['AbortController','dd:auth-changed','pagehide','pageshow','clearPrivate','root.replaceChildren()','aria-busy','node.tabIndex=0','aria-label','th.scope','current!==epoch'])assert.ok(js.includes(value),value);
 });
+
+test('814 actual workshop admin, member and session-info SQL agree on ambiguous and expired identity',async()=>{
+ const {getAdminUserFromRequest}=await import('../functions/api/_lib/adminAudit.js');
+ const {onRequestGet:passport}=await import('../functions/api/member/creation-passport.js');
+ const {onRequestGet:sessionInfo}=await import('../functions/api/auth/session-info.js');
+ const d=new DatabaseSync(':memory:');
+ try{
+ d.exec("CREATE TABLE users(user_id INTEGER PRIMARY KEY,email TEXT,display_name TEXT,role TEXT,is_active INTEGER,created_at TEXT,updated_at TEXT);CREATE TABLE sessions(session_id INTEGER,user_id INTEGER,session_token TEXT,token TEXT,expires_at TEXT,created_at TEXT);INSERT INTO users VALUES(1,'a@example.test','Admin','admin',1,NULL,NULL),(2,'b@example.test','Member','member',1,NULL,NULL),(3,'c@example.test','Inactive','admin',0,NULL,NULL);");
+ const adapter={prepare(sql){const q=d.prepare(sql);let args=[];return {bind(...v){args=v;return this},async first(){return q.get(...args)||null},async all(){return {results:q.all(...args)}}}}};
+ const insert=d.prepare('INSERT INTO sessions VALUES(?,?,?,?,?,NULL)');
+ const future=new Date(Date.now()+3600000).toISOString(),past=new Date(Date.now()-60000).toISOString();
+ insert.run(1,1,'admin-valid',null,future);insert.run(2,1,'expired',null,past);insert.run(3,1,'collision',null,future);insert.run(4,2,null,'collision',future);insert.run(5,2,'member-valid',null,future);insert.run(6,3,'inactive',null,future);
+ const req=token=>new Request('https://devilndove.com/api/auth/session-info',{headers:{Authorization:'Bearer '+token}});
+ const env={DB:adapter};
+ assert.equal((await getAdminUserFromRequest(req('admin-valid'),env)).user_id,1);
+ for(const token of ['expired','collision','member-valid','inactive'])assert.equal(await getAdminUserFromRequest(req(token),env),null,token);
+ for(const token of ['expired','collision']){assert.equal((await passport({request:req(token),env})).status,401,token);assert.equal((await sessionInfo({request:req(token),env})).status,401,token);}
+ for(const token of ['admin-valid','member-valid']){const res=await sessionInfo({request:req(token),env});assert.equal(res.status,200);assert.equal(res.headers.get('Cache-Control'),'private, no-store');assert.ok(!(await res.text()).includes(token));}
+ d.exec("DELETE FROM sessions WHERE session_id=1");assert.equal((await sessionInfo({request:req('admin-valid'),env})).status,401);
+ }finally{d.close()}
+});

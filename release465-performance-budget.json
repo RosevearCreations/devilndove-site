@@ -34,6 +34,37 @@
   },
   "budget_reviews": [
     {
+      "build": "814",
+      "date": "2026-12-13",
+      "scope": "Canonical session role consistency, ambiguity refusal and private session metadata",
+      "measured_source_gate_run": 49151970515,
+      "measured_baseline_sha": "cb797e51d92103a3c0bfce86b3f61c6204faa68a",
+      "measured_runtime_source_bytes": 20465049,
+      "measured_runtime_source_files": 1890,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/_lib/adminAudit.js",
+          "delta": 193
+        },
+        {
+          "path": "functions/api/member/creation-passport.js",
+          "delta": 182
+        },
+        {
+          "path": "functions/api/auth/session-info.js",
+          "delta": 447
+        }
+      ],
+      "measured_additional_bytes": 822,
+      "estimated_combined_runtime_source_bytes": 20465871,
+      "previous_limit_bytes": 20466000,
+      "new_limit_bytes": 20466000,
+      "delta_bytes": 0,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Existing auth and member handlers only, no new runtime files; actual original role sessions remain separate evidence."
+    },
+    {
       "build": "811",
       "date": "2026-12-13",
       "scope": "Fail-closed account/session expiry and private workshop accessibility",
