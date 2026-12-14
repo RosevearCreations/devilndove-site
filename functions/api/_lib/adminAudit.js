@@ -67,8 +67,9 @@ export async function getAdminUserFromRequest(request, env) {
       INNER JOIN users u ON u.user_id = s.user_id
       WHERE (s.session_token = ? OR s.token = ?)
         AND julianday(s.expires_at) > julianday('now')
+        AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.user_id<>s.user_id AND (other.session_token=? OR other.token=?) AND julianday(other.expires_at)>julianday('now'))
       LIMIT 1
-    `).bind(token, token).first();
+    `).bind(token, token, token, token).first();
 
     if (!session || !Number.isSafeInteger(Number(session.resolved_user_id || session.user_id)) || Number(session.resolved_user_id || session.user_id)<1) return null;
     if (Number(session.is_active || 0) !== 1) return null;
