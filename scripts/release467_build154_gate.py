@@ -35,7 +35,7 @@ req(
 )
 req(("const LAYOUT_ASSET_REVISION = '467-b153-layout-observer';" in middleware) or ("const LAYOUT_ASSET_REVISION = '467b292-observer-budget-v1';" in middleware),
     'Build 153 layout observer revision must remain preserved')
-req('async function withProductsFastPlatformClient(response)' in middleware,
+req('async function withProductsFastPlatformClient(response, request)' in middleware,
     'Products fast platform path missing')
 req("headers.set('X-DND-Products-Render-Path', 'static-fast-path');" in middleware,
     'Products fast-path proof header missing')
@@ -57,17 +57,21 @@ for token in (
     req(token in middleware, f'Products fast path missing shared asset: {token}')
 
 products_branch = middleware.find("const isProductsPage = normalizedPath === '/admin/products/';")
-fast_return = middleware.find('return withProductsFastPlatformClient(response);')
+fast_return = middleware.find('return withProductsFastPlatformClient(response, request);')
 rewriter = middleware.find('new HTMLRewriter()')
 req(products_branch >= 0 and fast_return > products_branch,
     'Products path must explicitly select the bounded fast renderer')
 req(rewriter > fast_return >= 0,
     'Products fast return must occur before any HTMLRewriter construction')
-req(".on('script[src]'" not in middleware,
-    'Products must not re-enter per-script HTMLRewriter processing')
-req('html = await response.text();' in middleware and 'html = html.replace(' in middleware,
-    'Products fast path must use bounded text transformation')
-req('(?:public\\/js|js)' in middleware and 'PRODUCTS_ASSET_REVISION' in middleware,
+# P0 #1135 supersedes full-body text buffering with one native streaming transform.
+stream = middleware[middleware.find('function streamFastPage('):middleware.find('async function finish(')]
+req('new HTMLRewriter()' in stream and '.transform(secured)' in stream,
+    'Products and Shop must use a single streaming transform')
+req('response.clone()' not in stream and 'response.text()' not in stream,
+    'Fast page must never buffer or duplicate response bodies')
+req("el.setAttribute('nonce', nonce)" in stream and 'cspForNonce(nonce)' in stream,
+    'Single pass must preserve nonce CSP')
+req('PRODUCTS_ASSET_REVISION' in stream and "asset.searchParams.set('ddrev', '261201')" in stream,
     'Products script cache revision pass missing')
 
 on_request = middleware.find('export async function onRequest(context)')
@@ -113,6 +117,6 @@ if FAIL:
 
 print('RELEASE 467 BUILD 154 GATE: PASS')
 print('Products: module/session guard preserved before renderer')
-print('Renderer: bounded text fast path; no Products HTMLRewriter')
+print('Renderer: single native streaming pass; no full-body buffer or repeated CSP transform')
 print('Proof marker: X-DND-Products-Render-Path=static-fast-path')
 print('Boundary: no schema, D1/R2 business-data, provider, payment/refund/accounting mutation')
