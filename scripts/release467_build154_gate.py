@@ -78,7 +78,7 @@ on_request = middleware.find('export async function onRequest(context)')
 module_key = middleware.find('const moduleKey = moduleKeyForPath(pathname);', on_request)
 resolve_user = middleware.find('const resolvedUser = await resolveGuardUser(request, env, pathname);', module_key)
 module_access = middleware.find('const access = await moduleAccessForRequest(request, env, moduleKey, { user: resolvedUser });', resolve_user)
-next_response = middleware.find('return finish(await context.next(), request, { moduleKey });', module_access)
+next_response = middleware.find('return finish(await context.next(), request, { moduleKey }, env);', module_access)
 req(0 <= on_request < module_key < resolve_user < module_access < next_response,
     'Products repair must preserve session/module authorization before page rendering')
 should_bypass = middleware[middleware.find('function shouldBypass'):middleware.find('async function resolveGuardUser')]
