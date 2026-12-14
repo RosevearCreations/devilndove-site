@@ -6,7 +6,7 @@ const positive=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0;
 async function member(ctx){
  const db=getDb(ctx.env),token=getBearerToken(ctx.request);
  if(!db||!token)return null;
- const u=await db.prepare("SELECT u.user_id FROM sessions s JOIN users u ON u.user_id=s.user_id WHERE (s.session_token=? OR s.token=?) AND julianday(s.expires_at)>julianday('now') AND u.is_active=1 AND lower(u.role)='member' LIMIT 1").bind(token,token).first();
+ const u=await db.prepare("SELECT u.user_id FROM sessions s JOIN users u ON u.user_id=s.user_id WHERE (s.session_token=? OR s.token=?) AND julianday(s.expires_at)>julianday('now') AND u.is_active=1 AND lower(u.role)='member' AND NOT EXISTS(SELECT 1 FROM sessions other WHERE other.user_id<>s.user_id AND (other.session_token=? OR other.token=?) AND julianday(other.expires_at)>julianday('now')) LIMIT 1").bind(token,token,token,token).first();
  return positive(u?.user_id)?{db,uid:u.user_id}:null;
 }
 // Source checks are shared by every operation; do not infer ownership from email.
