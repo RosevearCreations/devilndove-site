@@ -42,7 +42,7 @@ const STOREFRONT_FAST_RENDER_REVISION = '467b358-storefront-worker-budget-v1';
 function isApiPath(pathname) { return String(pathname || '').startsWith('/api/'); }
 function isReadMethod(method) { return ['GET', 'HEAD', 'OPTIONS'].includes(String(method || 'GET').toUpperCase()); }
 function normalizedPagePath(pathname) {
-  let path = String(pathname || '/');
+  let path = String(pathname || '/').replace(/\/index\.html$/i, '/');
   if (!path.endsWith('/')) path += '/';
   return path;
 }
@@ -168,28 +168,14 @@ function productsPlatformMarkup() {
     `<script defer src="/public/js/adaptive-shell.js?v=${CURRENT_RELEASE}b143"></script>`,
   ].join('');
 }
-async function withProductsFastPlatformClient(response) {
-  const fallback = response.clone();
-  try {
-    let html = await response.text();
-    html = html.replace(
-      /\bsrc="(\/(?:public\/js|js)\/[^"?]+)(?:\?[^\"]*)?"/g,
-      (_match, clean) => `src="${clean}?v=${PRODUCTS_ASSET_REVISION}"`,
-    );
-    if (!html.includes('data-dd-products-static-platform="1"') && html.includes('</head>')) {
-      html = html.replace('</head>', `${productsPlatformMarkup()}</head>`);
-    }
-    const headers = new Headers(response.headers);
-    headers.set('X-DND-Products-Render-Path', 'static-fast-path');
-    headers.set('X-DND-Products-Asset-Revision', PRODUCTS_ASSET_REVISION);
-    headers.set('Cache-Control', 'no-store');
-    return new Response(html, { status: response.status, statusText: response.statusText, headers });
-  } catch {
-    const headers = new Headers(fallback.headers);
-    headers.set('X-DND-Products-Render-Path', 'static-fast-path-fallback');
-    return new Response(fallback.body, { status: fallback.status, statusText: fallback.statusText, headers });
-  }
+async function withProductsFastPlatformClient(response, request) {
+  const headers = new Headers(response.headers);
+  headers.set('X-DND-Products-Render-Path', 'static-fast-path');
+  headers.set('X-DND-Products-Asset-Revision', PRODUCTS_ASSET_REVISION);
+  headers.set('Cache-Control', 'no-store');
+  return streamFastPage(response, request, headers, productsPlatformMarkup(), true);
 }
+
 function storefrontFastPlatformMarkup() {
   return [
     styleNonceBootstrapMarkup(),
@@ -214,31 +200,11 @@ async function withStorefrontFastPlatformClient(response, request) {
   if (String(request?.method || 'GET').toUpperCase() !== 'GET') return response;
   const contentType = String(response?.headers?.get('Content-Type') || '').toLowerCase();
   if (!contentType.includes('text/html') || response.status < 200 || response.status >= 400) return response;
-  const fallback = response.clone();
-  try {
-    const nonce = randomCspNonce();
-    let html = await response.text();
-    const pathname = new URL(request.url).pathname;
-    if (!html.includes('data-dd-storefront-fast-v358="1"') && html.includes('</head>')) {
-      html = html.replace('</head>', `<meta data-dd-storefront-fast-v358="1" content="${STOREFRONT_FAST_RENDER_REVISION}" name="dd-storefront-render">${storefrontFastPlatformMarkup()}</head>`);
-    }
-    if (normalizedPagePath(pathname) === '/shop/' && new URL(request.url).searchParams.toString()) {
-      html = html.replace(/(<meta\s+content=")[^"]*("\s+name="robots">)/i, '$1noindex,follow$2');
-    }
-    html = html.replace(/<script(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`);
-    html = html.replace(/<style(?![^>]*\bnonce=)/gi, `<style nonce="${nonce}"`);
-    const headers = new Headers(response.headers);
-    headers.set('Content-Security-Policy', cspForNonce(nonce));
-    headers.set('Content-Security-Policy-Report-Only', cspReportOnlyForNonce(nonce));
-    headers.set('X-DND-CSP-Revision', '467b251-style-nonce-v1');
-    headers.set('X-DND-Storefront-Render-Path', 'static-fast-path-b358');
-    headers.set('X-DND-Storefront-Worker-Budget', STOREFRONT_FAST_RENDER_REVISION);
-    return new Response(html, { status: response.status, statusText: response.statusText, headers });
-  } catch {
-    const headers = new Headers(fallback.headers);
-    headers.set('X-DND-Storefront-Render-Path', 'static-fast-path-fallback-b358');
-    return new Response(fallback.body, { status: fallback.status, statusText: fallback.statusText, headers });
-  }
+  const headers = new Headers(response.headers);
+  headers.set('X-DND-Storefront-Render-Path', 'static-fast-path-b358');
+  headers.set('X-DND-Storefront-Worker-Budget', STOREFRONT_FAST_RENDER_REVISION);
+  const markup = `<meta data-dd-storefront-fast-v358="1" content="${STOREFRONT_FAST_RENDER_REVISION}" name="dd-storefront-render">${storefrontFastPlatformMarkup()}`;
+  return streamFastPage(response, request, headers, markup, false);
 }
 
 async function withPlatformClient(response, request, env = {}) {
@@ -269,7 +235,7 @@ async function withPlatformClient(response, request, env = {}) {
   }
   const isProductsPage = normalizedPath === '/admin/products/';
   if (isProductsPage) {
-    if (response.status >= 200 && response.status < 400) return withProductsFastPlatformClient(response);
+    if (response.status >= 200 && response.status < 400) return withProductsFastPlatformClient(response, request);
     return response;
   }
   const productRequest = publicProductRequestInfo(request, pathname);
@@ -453,11 +419,52 @@ function withScriptNonceCsp(response, request) {
     return secured;
   }
 }
+// P0 #1135: one native streaming transform; no clone, full HTML buffer or second CSP pass.
+// The nonce is applied to original elements and explicitly to injected markup.
+function streamFastPage(response, request, headers, markup, products) {
+  const nonce = randomCspNonce();
+  headers.set('Content-Security-Policy', cspForNonce(nonce));
+  headers.set('Content-Security-Policy-Report-Only', cspReportOnlyForNonce(nonce));
+  headers.set('X-DND-CSP-Revision', '467b251-style-nonce-v1');
+  headers.set('X-DND-Render-Engine', 'stream-single-pass-p0-1135');
+  // The transformed body has a different byte length.
+  headers.delete('Content-Length');
+  headers.delete('ETag');
+  const url = new URL(request.url);
+  let markerSeen = false;
+  const marker = products ? 'data-dd-products-static-platform' : 'data-dd-storefront-fast-v358';
+  const secured = new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+  const rewriter = new HTMLRewriter()
+    .on(`[${marker}]`, {element() { markerSeen = true; }})
+    .on('head', {element(el) {
+      el.onEndTag(end => {
+        if (!markerSeen) end.before(markup.replace(/<(script|style)(?=[\\s>])/gi, `<$1 nonce="${nonce}"`), {html:true});
+      });
+    }})
+    .on('script', {element(el) {
+      el.setAttribute('nonce', nonce);
+      const src = el.getAttribute('src');
+      if (products && src && /^\\/(?:public\\/js|js)\\//.test(src)) {
+        const asset = new URL(src, url);
+        asset.search = '';
+        asset.searchParams.set('v', PRODUCTS_ASSET_REVISION);
+        if (/^\\/(?:public\\/)?js\\//.test(src)) asset.searchParams.set('ddrev', '261201');
+        el.setAttribute('src', asset.pathname + asset.search + asset.hash);
+      }
+    }})
+    .on('style', {element(el) {el.setAttribute('nonce', nonce);}});
+  if (!products && normalizedPagePath(url.pathname) === '/shop/' && url.search) {
+    rewriter.on('meta[name="robots"]', {element(el) {el.setAttribute('content', 'noindex,follow');}});
+  }
+  return rewriter.transform(secured);
+}
+
 async function finish(response, request, guard = null, env = {}) {
   const guarded = guard ? withGuardHeaders(response, guard) : response;
   const pathname = new URL(request.url).pathname;
   if (isStorefrontWorkerFastPath(pathname)) return withStorefrontFastPlatformClient(guarded, request);
   const platform = await withPlatformClient(guarded, request, env);
+  if (platform.headers.get('X-DND-Render-Engine') === 'stream-single-pass-p0-1135') return platform;
   return withScriptNonceCsp(platform, request);
 }
 function readOnlyDeniedResponse(access) {
