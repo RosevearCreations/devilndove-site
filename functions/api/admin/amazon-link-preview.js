@@ -18,8 +18,8 @@ function pickMeta(html, names = []) {
   for (const name of names) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const patterns = [
-      new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]+content=["']([^"']+)["'][^>]*>`, 'i'),
-      new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${escaped}["'][^>]*>`, 'i')
+      new RegExp(`<meta[^<>]+(?:property|name)=["']${escaped}["'][^<>]+content=["']([^"'<>]+)["'][^<>]*>`, 'i'),
+      new RegExp(`<meta[^<>]+content=["']([^"'<>]+)["'][^<>]+(?:property|name)=["']${escaped}["'][^<>]*>`, 'i')
     ];
     for (const pattern of patterns) {
       const match = html.match(pattern);
@@ -73,7 +73,7 @@ function normalizeAmazonUrl(rawUrl) {
 
 function findJsonLdProducts(html) {
   const results = [];
-  const blocks = html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
+  const blocks = html.matchAll(/<script[^<>]+type=["']application\/ld\+json["'][^<>]*>([\s\S]*?)<\/script>/gi);
   for (const block of blocks) {
     try {
       if (block[1].length > 24000) continue;
@@ -94,8 +94,8 @@ function findJsonLdProducts(html) {
 
 function textFromHtml(html, id) {
   const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = html.match(new RegExp(`<[^>]+id=["']${escaped}["'][^>]*>([\\s\\S]*?)<\\/[^>]+>`, 'i'));
-  return match?.[1] ? decodeHtml(match[1].replace(/<[^>]+>/g, ' ')) : '';
+  const match = html.match(new RegExp(`<[^<>]+id=["']${escaped}["'][^<>]*>([\\s\\S]*?)<\\/[^<>]+>`, 'i'));
+  return match?.[1] ? decodeHtml(match[1].replace(/<[^<>]+>/g, ' ')) : '';
 }
 
 function inferCategory(title = '', description = '') {
@@ -122,12 +122,12 @@ function amazonOfferDetails(product = {}, html = '') {
     if (Number.isFinite(value) && value > 0) { price = value; currency = normalizeText(offer?.priceCurrency || currency).toUpperCase(); break; }
   }
   if (!currency) {
-    const match = String(html || '').match(/itemprop=["']priceCurrency["'][^>]+content=["']([A-Z]{3})["']/i)
+    const match = String(html || '').match(/itemprop=["']priceCurrency["'][^<>]+content=["']([A-Z]{3})["']/i)
       || String(html || '').match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/i);
     if (match?.[1]) currency = String(match[1]).toUpperCase();
   }
   if (!price) {
-    const match = String(html || '').match(/itemprop=["']price["'][^>]+content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i)
+    const match = String(html || '').match(/itemprop=["']price["'][^<>]+content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i)
       || String(html || '').match(/"price"\s*:\s*"?(\d+(?:\.\d{1,2})?)/i);
     const value = Number(match?.[1] || 0);
     if (Number.isFinite(value) && value > 0) price = value;
@@ -163,12 +163,12 @@ function inferPackageUnits(title = '') {
 
 function flattenVisibleText(html = '') {
   return decodeHtml(String(html || '')
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<script\b[^<>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^<>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[^<>]*>[\s\S]*?<\/noscript>/gi, ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(?:p|div|li|tr|h[1-6]|section|table)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n'))
     .slice(0, 180000);
@@ -196,13 +196,13 @@ function labeledBlock(text = '', labels = [], stopLabels = []) {
 
 function inferPackagingMaterial(title = '', description = '') {
   const haystack = `${title} ${description}`.toLowerCase();
-  if (/\bsoap\b.*\bbase\b|\bmelt\s*(?:&|and)?\s*pour\b|\bglycerin(?:e)?\s+soap\s+base\b/.test(haystack)) {
+  if (/\bsoap\b.{0,160}\bbase\b|\bmelt\s*(?:&|and)?\s*pour\b|\bglycerin(?:e)?\s+soap\s+base\b/.test(haystack)) {
     return { product_family: 'soap', material_subtype: 'soap_base', intended_use: 'rinse_off', colour_hex: '#C9B18A' };
   }
   if (/\bessential\s+oil\b/.test(haystack)) {
     return { product_family: 'soap', material_subtype: 'essential_oil_blend', intended_use: 'both', colour_hex: '#D9C87A' };
   }
-  if (/\bfragrance\s+oil\b|\bfragrance\b.*\boil\b/.test(haystack)) {
+  if (/\bfragrance\s+oil\b|\bfragrance\b.{0,160}\boil\b/.test(haystack)) {
     return { product_family: 'general', material_subtype: 'fragrance_oil', intended_use: 'both', colour_hex: '#CFA9C8' };
   }
   if (/\bmica\b|\bpigment\b/.test(haystack)) {
@@ -211,7 +211,7 @@ function inferPackagingMaterial(title = '', description = '') {
   if (/\bsoap\s+dye\b|\bcandle\s+dye\b|\bcolourant\b|\bcolorant\b|\bliquid\s+color\b|\bliquid\s+colour\b/.test(haystack)) {
     return { product_family: 'general', material_subtype: 'colourant', intended_use: 'not_applicable', colour_hex: '#A57BCB' };
   }
-  if (/\bcandle\b.*\bwax\b|\bsoy\s+wax\b|\bparaffin\b|\bbeeswax\b|\bcoconut\s+wax\b/.test(haystack)) {
+  if (/\bcandle\b.{0,160}\bwax\b|\bsoy\s+wax\b|\bparaffin\b|\bbeeswax\b|\bcoconut\s+wax\b/.test(haystack)) {
     return { product_family: 'candle', material_subtype: 'candle_wax', intended_use: 'not_applicable', colour_hex: '#F0E7CF' };
   }
   if (/\bshea\s+butter\b|\bcocoa\s+butter\b|\bcarrier\s+oil\b|\bjojoba\b/.test(haystack)) {
@@ -233,10 +233,10 @@ function inferColourHex(value = '', fallback = '#C9B18A') {
 }
 
 function amazonFeatureBullets(html = '') {
-  const block = String(html || '').match(/<div[^>]+id=["']feature-bullets["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
+  const block = String(html || '').match(/<div[^<>]+id=["']feature-bullets["'][^<>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
   const values = [];
-  for (const match of block.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
-    const value = decodeHtml(match[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).trim();
+  for (const match of block.matchAll(/<li\b[^<>]*>([\s\S]*?)<\/li>/gi)) {
+    const value = decodeHtml(match[1].replace(/<[^<>]+>/g, ' ').replace(/\s+/g, ' ')).trim();
     if (value && !/make sure this fits/i.test(value) && !values.includes(value)) values.push(value.slice(0, 1200));
     if (values.length >= 12) break;
   }
