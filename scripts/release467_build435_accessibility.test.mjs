@@ -84,7 +84,12 @@ test('responsive constraints, reduced motion and genuine owner images are retain
 });
 test('shared public and Admin paths all load the current Standard theme revision',()=>{
   const tag='brand-v3-theme.css?v=435-standard-accessibility';
-  assert.equal(middleware.split(tag).length-1,3);
-  assert.equal(middleware.split('data-dd-brand-v3-theme').length-1,3);
+  const shared=middleware.slice(middleware.indexOf('function commonStylesMarkup('),middleware.indexOf('function commonClientMarkup('));
+  assert.equal(shared.split(tag).length-1,1);
+  assert.equal(shared.split('data-dd-brand-v3-theme').length-1,1);
+  assert.equal(middleware.split(tag).length-1,1);
+  assert.match(middleware,/function productsPlatformMarkup\(\) \{\s*return \[\s*commonStylesMarkup\(true\)/);
+  assert.match(middleware,/function storefrontFastPlatformMarkup\(\) \{\s*return styleNonceBootstrapMarkup\(\)\+commonStylesMarkup\(\)/);
+  assert.match(middleware,/element\.append\(commonStylesMarkup\(\), \{ html: true \}\)/);
   assert.doesNotMatch(middleware,/brand-v3-theme\.css\?v=brand-v3-visual-20261019-set14-fullsite190/);
 });
