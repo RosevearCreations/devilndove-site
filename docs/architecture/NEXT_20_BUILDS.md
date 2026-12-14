@@ -1,10 +1,10 @@
 # Devil n Dove — Rolling roadmap after Build 792
 
-Updated 2026-12-13. Builds 793–811 are production software releases; exact main 4ce2c5496f912fbe1e7cf715fa68f307e62dd22f, Production Pages 49136847420. Build 812 passed candidate and dev rehearsal, and merged to main 85cc13e94296225b8595de56b4a15075eaaf1; exact live proof pending. Build 813 is authorized. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
+Updated 2026-12-13. Builds 793–811 are production software releases; exact main 4ce2c5496f912fbe1e7cf715fa68f307e62dd22f, Production Pages 49136847420. Build 812 verified live GREEN at main 85cc13e94296225b8595dd65e56b4a15075eaaf1, Pages 49151902317. Build 813 is authorized. The previous roadmap is preserved in [the November queue](ARCHIVED_NEXT_20_BUILDS_742_755.md).
 
 ## Rolling build history and proposals — 793–812
 
-Rows 793–811 are production software releases; 812 is the final active candidate. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
+Rows 793–812 are verified production software releases. Address existing draft branches and source gaps first; consolidate overlapping work when practical, retain original evidence and never fabricate operational acceptance.
 
 | Build | Proposed work | Acceptance focus |
 | --- | --- | --- |
@@ -31,7 +31,9 @@ Rows 793–811 are production software releases; 812 is the final active candida
 
 ## Queue accounting
 
-- Build 812 merged into main; exact live deployment proof pending. Build 813 is the next authorized candidate; 814–836 are not authorized.
+- Current candidate: **812 — Full Maker Journey Rehearsal & Next Roadmap** (last row of the retained 793–812 history; now verified production GREEN, exact main 85cc13e94296225b8595dd65e56b4a15075eaaf1, Pages 49151902317).
+- Future proposals: **0** within the retained 793–812 history. Zero preceding numbered production backlog.
+- New queue: 813 is active; 814 is separately authorized; 815–836 are proposals, not automatically authorized releases.
 - Prior open drafts for 764, 766, 768–769 must be reconciled against actual current source; not assumed completed or additional distinct numbered releases. Other historical PRs also require individual disposition.
 - Software release GREEN requires exact-head Development and Production deployment evidence. Physical workshop, signed peer, provider and real disaster-recovery acceptance require separately observed originals.
 
