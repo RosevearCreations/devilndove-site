@@ -438,17 +438,17 @@ function streamFastPage(response, request, headers, markup, products) {
     .on(`[${marker}]`, {element() { markerSeen = true; }})
     .on('head', {element(el) {
       el.onEndTag(end => {
-        if (!markerSeen) end.before(markup.replace(/<(script|style)(?=[\\s>])/gi, `<$1 nonce="${nonce}"`), {html:true});
+        if (!markerSeen) end.before(markup.replace(/<(script|style)(?=[\s>])/gi, `<$1 nonce="${nonce}"`), {html:true});
       });
     }})
     .on('script', {element(el) {
       el.setAttribute('nonce', nonce);
       const src = el.getAttribute('src');
-      if (products && src && /^\\/(?:public\\/js|js)\\//.test(src)) {
+      if (products && src && /^\/(?:public\/js|js)\//.test(src)) {
         const asset = new URL(src, url);
         asset.search = '';
         asset.searchParams.set('v', PRODUCTS_ASSET_REVISION);
-        if (/^\\/(?:public\\/)?js\\//.test(src)) asset.searchParams.set('ddrev', '261201');
+        if (/^\/(?:public\/)?js\//.test(src)) asset.searchParams.set('ddrev', '261201');
         el.setAttribute('src', asset.pathname + asset.search + asset.hash);
       }
     }})
