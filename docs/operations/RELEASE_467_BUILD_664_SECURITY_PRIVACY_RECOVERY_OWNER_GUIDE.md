@@ -53,3 +53,16 @@ Build 664's focused test suite is included in the protected `.github/workflows/c
 ## Next build
 
 **665 — Etsy, Meta, Social Publishing & Advertising Readiness.** Provider account authority, channel credentials, consent and live writes remain separately gated; do not unpause Etsy or activate Meta/social publication from a software readiness check.
+
+
+## Build 814 — original workshop role/session acceptance
+
+Software tests exercise the actual admin, member and session-info SQL against isolated SQLite sessions. The original browser test remains unverified unless witnessed with separately authorized existing sessions. Do not repeat owner MFA or original device enrollment already attested in central #1119.
+
+1. Confirm the exact live release, sign in through the ordinary site using the existing Admin account; open Maker Workbench and one private Creative Project and confirm session information identifies the expected role. Use a private browser session for a member account authorized for the training pilot; do not share credentials or create accounts just to clear this checklist.
+2. From the member session, open the private account and Creation Passport screen; verify only eligible owned records. Attempt the same Admin URL in that session: no private workshop data should appear. A signed-out window must also be denied. No new stock or orders are required.
+3. Sign out of the test session only, refresh the previously opened private page, then use browser Back. No private current records should load. If stale content remains visible, record the precise page and device as a defect; never copy private data into GitHub.
+4. If an existing, authorized isolated test session can be revoked, verify subsequent session-info and private API calls deny it. Do not revoke the owners' other active sessions or manufacture an original expired/collision account on Production. Those negative tests belong in isolated fixtures.
+5. Record date, device/browser, application role, exact deployed revision, action, observed result, redacted screenshot or response status. Store only the nonsecret test result; no cookie, token, full email, private project data or customer data. Separate source CI pass from actual original-browser acceptance. If authenticated original access is unavailable, report a single precise HOLD; no invented sign-off.
+
+Build 814 does not modify accounts, roles, credentials, stock, payment records or live session data during CI. It denies ambiguous cross-account tokens in Admin lookup, member passport and session-info; session-info uses parsed UTC expiry and private no-store headers. All other route and role checks remain required. No live browser acceptance is asserted by this documentation.
