@@ -1,6 +1,7 @@
 // Release 450 installable platform — Release 467 Build 143 connectivity continuity layer.
 (function(){
 'use strict';
+if(window.DNDPWA)return;
 const RELEASE = 450;
 const BUILD = 143;
 const ENABLE_KEY='dnd:new-item-notifications';
