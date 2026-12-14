@@ -148,12 +148,23 @@ function adminQolMarkup() {
     `<script data-dd-admin-release-evidence-v242="1" defer src="/public/js/admin-release-evidence-v242.js?v=${ADMIN_RELEASE_EVIDENCE_REVISION}"></script>`,
   ].join('');
 }
+function commonStylesMarkup(products=false) {
+  return [`<link data-dd-design-system-v293="1" rel="stylesheet" href="/css/design-system-v293.css?v=${DESIGN_SYSTEM_REVISION}">`,
+    products ? '<link data-dd-products-static-platform="1" rel="stylesheet" href="/css/current-responsive.css?v=current">' : '<link rel="stylesheet" href="/css/current-responsive.css?v=current">',
+    `<link rel="stylesheet" href="/css/adaptive-shell.css?v=${CURRENT_RELEASE}b568">`,`<link data-dd-brand-v3-theme="1" rel="stylesheet" href="/css/brand-v3-theme.css?v=435-standard-accessibility-b435">`].join('');
+}
+function commonClientMarkup(products=false) {
+  return [products ? `<script defer src="/public/js/layout-overflow-guard.js?v=${LAYOUT_ASSET_REVISION}"></script>` : '<script defer src="/public/js/layout-overflow-guard.js?v=current"></script>',
+    '<script defer src="/public/js/packaging-safe-area-guard.js?v=current"></script>',
+    products ? `<script defer src="/public/js/product-media-fallback.js?v=${PRODUCTS_MEDIA_FALLBACK_REVISION}"></script>` : '<script defer src="/public/js/product-media-fallback.js?v=62"></script>',
+    `<script defer src="/public/js/pwa-platform.js?v=${CURRENT_RELEASE}"></script>`,`<script defer src="/public/js/adaptive-shell.js?v=${CURRENT_RELEASE}b143"></script>`].join('');
+}
+function publicBrandMarkup() { return '<link data-dd-brand-v3-frontsite="1" rel="stylesheet" href="/css/brand-v3-frontsite-recovery.css?v=433">'+'<script defer src="/public/js/brand-v3-frontsite-recovery.js?v=295"></script>'; }
+function publicIntelligenceMarkup() { return ['<link data-dd-context-help-style="true" rel="stylesheet" href="/css/admin-context-help.css?v=467b234-workflow-help"><script defer src="/public/js/admin-context-help.js?v=467b234-workflow-help"></script>','<script defer src="/public/js/public-heading-guard.js?v=467b292-observer-budget-v1"></script>',`<script defer src="/public/js/runtime-intelligence.js?v=${CURRENT_RELEASE}"></script>`].join(''); }
+function storefrontDiscoveryMarkup() { return `<link rel="stylesheet" href="/css/storefront-discovery.css?v=${STOREFRONT_DISCOVERY_REVISION}"><script defer src="/public/js/storefront-discovery-runtime.js?v=${STOREFRONT_DISCOVERY_REVISION}"></script>`; }
 function productsPlatformMarkup() {
   return [
-    `<link data-dd-design-system-v293="1" rel="stylesheet" href="/css/design-system-v293.css?v=${DESIGN_SYSTEM_REVISION}">`,
-    '<link data-dd-products-static-platform="1" rel="stylesheet" href="/css/current-responsive.css?v=current">',
-    `<link rel="stylesheet" href="/css/adaptive-shell.css?v=${CURRENT_RELEASE}b568">`,
-    `<link data-dd-brand-v3-theme="1" rel="stylesheet" href="/css/brand-v3-theme.css?v=435-standard-accessibility-b435">`,
+    commonStylesMarkup(true),
     `<link rel="stylesheet" href="/css/admin-products-table-layout.css?v=${PRODUCTS_ASSET_REVISION}">`,
     adminQolMarkup(),
     '<script data-dd-products-runtime-v160="1" src="/public/js/admin-products-runtime-v160.js?v=467b160-production-browser-recovery-v1"></script>',
@@ -161,11 +172,7 @@ function productsPlatformMarkup() {
     `<script data-dd-products-auth-ready-recovery="1" src="/public/js/admin-products-auth-ready-recovery-v156.js?v=${PRODUCTS_AUTH_READY_REVISION}"></script>`,
     `<script data-dd-products-cold-start="1" src="/public/js/admin-products-cold-start-recovery.js?v=${PRODUCTS_COLD_START_REVISION}"></script>`,
     `<script data-dd-products-quality-fallback="1" src="/public/js/admin-product-quality-fallback-v156.js?v=${PRODUCTS_QUALITY_FALLBACK_REVISION}"></script>`,
-    `<script defer src="/public/js/layout-overflow-guard.js?v=${LAYOUT_ASSET_REVISION}"></script>`,
-    '<script defer src="/public/js/packaging-safe-area-guard.js?v=current"></script>',
-    `<script defer src="/public/js/product-media-fallback.js?v=${PRODUCTS_MEDIA_FALLBACK_REVISION}"></script>`,
-    `<script defer src="/public/js/pwa-platform.js?v=${CURRENT_RELEASE}"></script>`,
-    `<script defer src="/public/js/adaptive-shell.js?v=${CURRENT_RELEASE}b143"></script>`,
+    commonClientMarkup(true),
   ].join('');
 }
 async function withProductsFastPlatformClient(response, request) {
@@ -177,24 +184,7 @@ async function withProductsFastPlatformClient(response, request) {
 }
 
 function storefrontFastPlatformMarkup() {
-  return [
-    styleNonceBootstrapMarkup(),
-    `<link data-dd-design-system-v293="1" rel="stylesheet" href="/css/design-system-v293.css?v=${DESIGN_SYSTEM_REVISION}">`,
-    '<link rel="stylesheet" href="/css/current-responsive.css?v=current">',
-    `<link rel="stylesheet" href="/css/adaptive-shell.css?v=${CURRENT_RELEASE}b568">`,
-    `<link data-dd-brand-v3-theme="1" rel="stylesheet" href="/css/brand-v3-theme.css?v=435-standard-accessibility-b435">`,
-    '<link data-dd-brand-v3-frontsite="1" rel="stylesheet" href="/css/brand-v3-frontsite-recovery.css?v=433">',
-    '<script defer src="/public/js/brand-v3-frontsite-recovery.js?v=295"></script>',
-    '<script defer src="/public/js/layout-overflow-guard.js?v=current"></script>',
-    '<script defer src="/public/js/packaging-safe-area-guard.js?v=current"></script>',
-    '<script defer src="/public/js/product-media-fallback.js?v=62"></script>',
-    `<script defer src="/public/js/pwa-platform.js?v=${CURRENT_RELEASE}"></script>`,
-    `<script defer src="/public/js/adaptive-shell.js?v=${CURRENT_RELEASE}b143"></script>`,
-    '<link data-dd-context-help-style="true" rel="stylesheet" href="/css/admin-context-help.css?v=467b234-workflow-help"><script defer src="/public/js/admin-context-help.js?v=467b234-workflow-help"></script>',
-    '<script defer src="/public/js/public-heading-guard.js?v=467b292-observer-budget-v1"></script>',
-    `<script defer src="/public/js/runtime-intelligence.js?v=${CURRENT_RELEASE}"></script>`,
-    `<link rel="stylesheet" href="/css/storefront-discovery.css?v=${STOREFRONT_DISCOVERY_REVISION}"><script defer src="/public/js/storefront-discovery-runtime.js?v=${STOREFRONT_DISCOVERY_REVISION}"></script>`,
-  ].join('');
+  return styleNonceBootstrapMarkup()+commonStylesMarkup()+publicBrandMarkup()+commonClientMarkup()+publicIntelligenceMarkup()+storefrontDiscoveryMarkup();
 }
 async function withStorefrontFastPlatformClient(response, request) {
   if (String(request?.method || 'GET').toUpperCase() !== 'GET') return response;
@@ -252,29 +242,12 @@ async function withPlatformClient(response, request, env = {}) {
       .on('head', {
         element(element) {
           element.prepend(styleNonceBootstrapMarkup(), { html: true });
-          element.append(`<link data-dd-design-system-v293="1" rel="stylesheet" href="/css/design-system-v293.css?v=${DESIGN_SYSTEM_REVISION}">`, { html: true });
-          element.append('<link rel="stylesheet" href="/css/current-responsive.css?v=current">', { html: true });
-          element.append(`<link rel="stylesheet" href="/css/adaptive-shell.css?v=${CURRENT_RELEASE}b568">`, { html: true });
-          element.append('<link data-dd-brand-v3-theme="1" rel="stylesheet" href="/css/brand-v3-theme.css?v=435-standard-accessibility-b435">', { html: true });
-          if (isPublicRuntimeIntelligencePath(pathname)) {
-            element.append('<link data-dd-brand-v3-frontsite="1" rel="stylesheet" href="/css/brand-v3-frontsite-recovery.css?v=433"><script defer src="/public/js/brand-v3-frontsite-recovery.js?v=295"></script>', { html: true });
-          }
-          element.append('<script defer src="/public/js/layout-overflow-guard.js?v=current"></script>', { html: true });
-          element.append('<script defer src="/public/js/packaging-safe-area-guard.js?v=current"></script>', { html: true });
-          element.append('<script defer src="/public/js/product-media-fallback.js?v=62"></script>', { html: true });
-          element.append(`<script defer src="/public/js/pwa-platform.js?v=${CURRENT_RELEASE}"></script>`, { html: true });
-          element.append(`<script defer src="/public/js/adaptive-shell.js?v=${CURRENT_RELEASE}b143"></script>`, { html: true });
-          if (isAdminRuntimePath(pathname)) {
-            element.append(adminQolMarkup(), { html: true });
-          }
-          if (isPublicRuntimeIntelligencePath(pathname)) {
-            element.append('<link data-dd-context-help-style="true" rel="stylesheet" href="/css/admin-context-help.css?v=467b234-workflow-help"><script defer src="/public/js/admin-context-help.js?v=467b234-workflow-help"></script>', { html: true });
-            element.append('<script defer src="/public/js/public-heading-guard.js?v=467b292-observer-budget-v1"></script>', { html: true });
-            element.append(`<script defer src="/public/js/runtime-intelligence.js?v=${CURRENT_RELEASE}"></script>`, { html: true });
-          }
-          if (isStorefrontDiscoveryPath(pathname)) {
-            element.append(`<link rel="stylesheet" href="/css/storefront-discovery.css?v=${STOREFRONT_DISCOVERY_REVISION}"><script defer src="/public/js/storefront-discovery-runtime.js?v=${STOREFRONT_DISCOVERY_REVISION}"></script>`, { html: true });
-          }
+          element.append(commonStylesMarkup(), { html: true });
+          if (isPublicRuntimeIntelligencePath(pathname)) element.append(publicBrandMarkup(), { html: true });
+          element.append(commonClientMarkup(), { html: true });
+          if (isAdminRuntimePath(pathname)) element.append(adminQolMarkup(), { html: true });
+          if (isPublicRuntimeIntelligencePath(pathname)) element.append(publicIntelligenceMarkup(), { html: true });
+          if (isStorefrontDiscoveryPath(pathname)) element.append(storefrontDiscoveryMarkup(), { html: true });
           if(searchSeo?.kind==='product'){
             element.append(`<script id="build297InitialProductSnapshot" type="application/json">${safeJsonForHtml({product:searchSeo.product,images:searchSeo.images,storefront_images:searchSeo.images})}</script><script id="build297InitialProductJsonLd" type="application/ld+json">${safeJsonForHtml(searchSeo.structured_data)}</script>`,{html:true});
           }
