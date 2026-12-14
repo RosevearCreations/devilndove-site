@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {onRequestPost} from '../functions/api/admin/amazon-link-preview.js';
 import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 const source=readFileSync(new URL('../functions/_middleware.js',import.meta.url),'utf8');
 const stream=source.slice(source.indexOf('function streamFastPage('),source.indexOf('async function finish('));
 assert.match(stream,/new HTMLRewriter\(\)/);
@@ -27,3 +28,17 @@ try {
   assert.equal(malformed.status,200);assert.equal((await malformed.json()).draft.item_name,'');
 } finally {globalThis.fetch=originalFetch;}
 console.log('P0 #1135 bounded preview, redirect denial, authorization, cancellation and streaming source checks PASS');
+
+const pwa=readFileSync(new URL('../public/js/pwa-platform.js',import.meta.url),'utf8');
+let listeners=0;
+const browser={window:{},document:{readyState:'loading',addEventListener(){listeners++;}}};
+vm.runInNewContext(pwa,browser);
+const pwaInstance=browser.window.DNDPWA;
+vm.runInNewContext(pwa,browser);
+assert.equal(browser.window.DNDPWA,pwaInstance);
+assert.equal(listeners,1);
+const inventory=readFileSync(new URL('../public/js/admin-site-item-inventory.js',import.meta.url),'utf8');
+const load=inventory.slice(inventory.indexOf('async function loadList('),inventory.indexOf('function readEditableRowPayload'));
+assert.match(load,/queuedListRefresh=listLoadPromise\.then/);
+assert.match(load,/requestedPage!==inventoryPage/);
+console.log('P0 #1135 duplicate PWA initialization and inventory refresh source checks PASS');
