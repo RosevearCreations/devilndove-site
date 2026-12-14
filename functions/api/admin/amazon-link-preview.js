@@ -29,24 +29,28 @@ function pickMeta(html, names = []) {
   return '';
 }
 
-async function readBoundedText(response, maxBytes = 2500000) {
-  const length = Number(response?.headers?.get?.('content-length') || 0);
-  if (Number.isFinite(length) && length > maxBytes) throw new Error('Amazon page is too large to preview safely. Use manual entry for this item.');
-  if (!response?.body?.getReader) return String(await response.text()).slice(0, maxBytes);
+// P0 #1135: inspect only a bounded prefix; never materialize a full third-party page.
+const PREVIEW_MAX_BYTES = 96 * 1024;
+async function readBoundedText(response, maxBytes = PREVIEW_MAX_BYTES) {
+  if (!response?.body?.getReader) return '';
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let total = 0; let text = '';
+  let total = 0;
+  const chunks = [];
   try {
-    while (true) {
+    while (total < maxBytes) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value?.byteLength || 0;
-      if (total > maxBytes) { try { await reader.cancel(); } catch {} throw new Error('Amazon page is too large to preview safely. Use manual entry for this item.'); }
-      text += decoder.decode(value, { stream: true });
+      const take = Math.min(value.byteLength, maxBytes - total);
+      chunks.push(decoder.decode(value.subarray(0, take), { stream: true }));
+      total += take;
     }
-    text += decoder.decode();
-    return text;
-  } finally { try { reader.releaseLock(); } catch {} }
+    chunks.push(decoder.decode());
+    return chunks.join('');
+  } finally {
+    if (total >= maxBytes) { try { await reader.cancel(); } catch {} }
+    try { reader.releaseLock(); } catch {}
+  }
 }
 
 function extractAsin(url) {
@@ -59,6 +63,7 @@ function extractAsin(url) {
 function normalizeAmazonUrl(rawUrl) {
   let parsed;
   try { parsed = new URL(String(rawUrl || '').trim()); } catch { throw new Error('Enter a valid Amazon product URL.'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new Error('Use a secure HTTPS Amazon product link.');
   const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
   if (!/(^|\.)amazon\.(ca|com|co\.uk|com\.au|de|fr|it|es|co\.jp)$/.test(host) && !/(^|\.)amzn\.(to|eu)$/.test(host)) {
     throw new Error('Only Amazon or amzn product links are supported.');
@@ -71,12 +76,14 @@ function findJsonLdProducts(html) {
   const blocks = html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
   for (const block of blocks) {
     try {
+      if (block[1].length > 24000) continue;
       const parsed = JSON.parse(block[1]);
       const queue = Array.isArray(parsed) ? [...parsed] : [parsed];
-      while (queue.length) {
+      let visited = 0;
+      while (queue.length && visited++ < 64) {
         const item = queue.shift();
         if (!item || typeof item !== 'object') continue;
-        if (Array.isArray(item['@graph'])) queue.push(...item['@graph']);
+        if (Array.isArray(item['@graph'])) queue.push(...item['@graph'].slice(0, 64));
         const types = Array.isArray(item['@type']) ? item['@type'] : [item['@type']];
         if (types.some((type) => String(type).toLowerCase() === 'product')) results.push(item);
       }
@@ -266,27 +273,39 @@ export async function onRequestPost(context) {
 
   let resolved = supplied;
   let response;
+  let html = '';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
   try {
-    response = await fetch(supplied.toString(), {
-      redirect: 'follow',
-      headers: {
-        'Accept': 'text/html,application/xhtml+xml',
-        'Accept-Language': 'en-CA,en;q=0.9',
-        'User-Agent': 'Mozilla/5.0 (compatible; DevilNDoveInventoryPreview/1.0; +https://devilndove.com)'
-      },
-      cf: { cacheTtl: 300, cacheEverything: false }
-    });
-    if (response?.url) resolved = normalizeAmazonUrl(response.url);
+    for (let hop = 0; hop < 3; hop++) {
+      response = await fetch(resolved.toString(), {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'Accept': 'text/html,application/xhtml+xml',
+          'Accept-Language': 'en-CA,en;q=0.9',
+          'User-Agent': 'Mozilla/5.0 (compatible; DevilNDoveInventoryPreview/1.0; +https://devilndove.com)'
+        },
+        cf: { cacheTtl: 300, cacheEverything: false }
+      });
+      if (![301,302,303,307,308].includes(response.status)) break;
+      const location = response.headers.get('location');
+      if (response.body) await response.body.cancel().catch(() => null);
+      if (!location || hop === 2) throw new Error('Amazon redirect limit reached.');
+      resolved = normalizeAmazonUrl(new URL(location, resolved).toString());
+    }
+    if (response?.ok) html = await readBoundedText(response);
+    else if (response?.body) await response.body.cancel().catch(() => null);
   } catch {
-    return json({ ok: false, error: 'Amazon could not be reached from the server. You can still paste the link into the manual inventory form.' }, 502);
+    return json({ ok: false, error: 'Amazon preview could not be completed safely. You can still paste the link into the manual inventory form.', asin: extractAsin(supplied), canonical_url: supplied.toString() }, 502);
+  } finally {
+    clearTimeout(timeout);
   }
 
   const asin = extractAsin(resolved) || extractAsin(supplied);
   const canonicalUrl = asin ? `https://www.amazon.ca/dp/${asin}` : resolved.toString();
-  let html = '';
-  try { html = await readBoundedText(response); } catch (error) { return json({ ok: false, error: error.message || 'Amazon response could not be read safely.', asin, canonical_url: canonicalUrl }, 502); }
-  if (!response.ok || !html) {
-    return json({ ok: false, error: `Amazon returned ${response.status || 'an empty response'}. The link remains usable for manual entry.`, asin, canonical_url: canonicalUrl }, 502);
+  if (!response?.ok || !html) {
+    return json({ ok: false, error: `Amazon returned ${response?.status || 'an empty response'}. The link remains usable for manual entry.`, asin, canonical_url: canonicalUrl }, 502);
   }
 
   const product = findJsonLdProducts(html)[0] || {};
@@ -300,7 +319,8 @@ export async function onRequestPost(context) {
   const offer = amazonOfferDetails(product, html);
   const packageInfo = inferPackageUnits(title);
 
-  const visibleText = flattenVisibleText(html);
+  // Inventory preview is lightweight; detailed supplier declarations are optional and review-only.
+  const visibleText = flattenVisibleText(html.slice(0, 32768));
   const ingredientDeclaration = labeledBlock(visibleText, ['Ingredients', 'Ingredient list', 'INCI', 'Ingredients List']);
   const allergenStatement = labeledBlock(visibleText, ['Allergens', 'Allergen information', 'Allergen Information'], ['Ingredients', 'Directions', 'Description', 'About this item', 'Product information']);
   const packagingHint = inferPackagingMaterial(title, `${description} ${visibleText.slice(0, 12000)}`);
@@ -336,6 +356,7 @@ export async function onRequestPost(context) {
   if (offer.current_price_value > 0 && offer.current_price_currency && offer.current_price_currency !== 'CAD') warnings.push(`Amazon exposed a ${offer.current_price_currency} price. Inventory cost was not auto-filled because Devil n Dove cost authority is CAD.`);
   if (!offer.current_price_cents) warnings.push('Amazon did not expose a reliable current CAD price. Existing Inventory cost remains authoritative.');
   if (!ingredientDeclaration) warnings.push('No reliable ingredient section was exposed by the Amazon page. Paste the supplier/manufacturer ingredient or INCI list manually before saving the source template.');
+  if (html.length >= PREVIEW_MAX_BYTES / 2) warnings.push('Preview reads a bounded page prefix to protect the site. Missing fields must be completed manually.');
   warnings.push('Amazon data is a review-first convenience only. Verify the exact purchased item and supplier/manufacturer documentation before saving or printing.');
 
   const draft = {
