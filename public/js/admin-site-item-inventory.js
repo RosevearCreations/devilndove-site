@@ -36,6 +36,7 @@ let inventoryFitViewMode=inventoryDisplayMode==='fit';
 let initialLoadStarted=false;
 let seedLoadPromise=null;
 let listLoadPromise=null;
+let queuedListRefresh=null;
 let inventoryPage=1;
 let inventoryTotalPages=1;
 const inventoryPageSize = 40;
@@ -1310,15 +1311,20 @@ if (externalKeyEl) externalKeyEl.readOnly=editingSiteInventoryId > 0;
 }
 
 async function loadList({ force=false }={}){
-if (listLoadPromise && !force) return listLoadPromise;
+if(listLoadPromise){
+ if(!force)return listLoadPromise;
+ if(!queuedListRefresh)queuedListRefresh=listLoadPromise.then(()=>{queuedListRefresh=null;return loadList({force:true});});
+ return queuedListRefresh;
+}
 const task=(async ()=>{
 try{
 setMessage('Loading inventory list...');
 const q=document.getElementById('siteInventorySearch')?.value || '';
 const stockView=document.getElementById('siteInventoryStockView')?.value || '';
-const cacheKey=`site-inventory:${String(q).trim().toLowerCase()}:${String(stockView).trim().toLowerCase()}:${inventoryPage}`;
+const requestedPage=inventoryPage;
+const cacheKey=`site-inventory:${String(q).trim().toLowerCase()}:${String(stockView).trim().toLowerCase()}:${requestedPage}`;
 const data=await window.DDAuth.apiJson(
-`/api/admin/site-item-inventory?q=${encodeURIComponent(q)}&include_history=0&include_link_stats=0&stock_view=${encodeURIComponent(stockView)}&page=${inventoryPage}&page_size=${inventoryPageSize}`,
+`/api/admin/site-item-inventory?q=${encodeURIComponent(q)}&include_history=0&include_link_stats=0&stock_view=${encodeURIComponent(stockView)}&page=${requestedPage}&page_size=${inventoryPageSize}`,
 { method:'GET'},
 {
 fallbackMessage:'Failed to load inventory list.',
@@ -1329,6 +1335,7 @@ retries:0,
 staleOnError:true
 }
 );
+if(requestedPage!==inventoryPage||q!==(document.getElementById('siteInventorySearch')?.value||'')||stockView!==(document.getElementById('siteInventoryStockView')?.value||''))return;
 const summary=data.summary ||{};
 setValue('siteInventoryTotalItems',summary.total_items || 0);
 setValue('siteInventoryActiveItems',summary.active_items || 0);

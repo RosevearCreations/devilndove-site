@@ -9,10 +9,12 @@ assert.ok(raw,'exact JSON route-to-slot map must be present');
 const routes=JSON.parse(raw[1]);
 test('fullsite Brand V3 is injected into general and fast public HTML paths',()=>{
  const middleware=read('functions/_middleware.js');
- assert.equal((middleware.match(/brand-v3-frontsite-recovery.js\?v=295/g)||[]).length,2);
- assert.equal((middleware.match(/brand-v3-frontsite-recovery.css\?v=433/g)||[]).length,2);
+ assert.equal((middleware.match(/brand-v3-frontsite-recovery.js\?v=295/g)||[]).length,1);
+ assert.equal((middleware.match(/brand-v3-frontsite-recovery.css\?v=433/g)||[]).length,1);
  assert.match(middleware,/data-dd-brand-v3-theme/);
- assert.ok(middleware.split('brand-v3-theme.css?v=').length>=3,'active theme stylesheet must be injected');
+ assert.equal((middleware.match(/brand-v3-theme\.css\?v=/g)||[]).length,1,'shared theme markup must have one definition');
+ assert.match(middleware,/function storefrontFastPlatformMarkup\(\)\s*\{\s*return [^;]*commonStylesMarkup\(\)[^;]*publicBrandMarkup\(\)/);
+ assert.match(middleware,/element\.append\(commonStylesMarkup\(\),\s*\{ html: true \}\);\s*if \(isPublicRuntimeIntelligencePath\(pathname\)\) element\.append\(publicBrandMarkup\(\),\s*\{ html: true \}\)/);
 });
 test('each of 29 intended owner-safe placeholder slots exists on its exact public page',()=>{
  let count=0;
