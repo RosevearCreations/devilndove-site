@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {destinationProjection559} from '../public/js/product-destinations-559.mjs';
 
 const source=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
@@ -55,7 +56,28 @@ test('Seller-only mobile Search and Resume offsets clear the adaptive dock witho
 
 test('Cache-busted adaptive shell is injected consistently in all Admin render paths',()=>{
   const middleware=source('functions/_middleware.js');
-  assert.equal((middleware.match(/adaptive-shell\.css\?v=\$\{CURRENT_RELEASE\}b568/g)||[]).length,3);
+  // P0 #1135: a single shared stylesheet definition is used in all three
+  // render paths. Test emitted markup, rather than requiring duplicate literals.
+  assert.equal((middleware.match(/adaptive-shell\.css\?v=\$\{CURRENT_RELEASE\}b568/g)||[]).length,1);
+  const start=middleware.indexOf('function commonStylesMarkup(');
+  const end=middleware.indexOf('async function withStorefrontFastPlatformClient(',start);
+  assert.ok(start>=0 && end>start);
+  const context={CURRENT_RELEASE:467,DESIGN_SYSTEM_REVISION:'fixture',
+    LAYOUT_ASSET_REVISION:'fixture',PRODUCTS_MEDIA_FALLBACK_REVISION:'fixture',
+    PRODUCTS_ASSET_REVISION:'fixture',PRODUCTS_REQUEST_BUDGET_REVISION:'fixture',
+    PRODUCTS_AUTH_READY_REVISION:'fixture',PRODUCTS_COLD_START_REVISION:'fixture',
+    PRODUCTS_QUALITY_FALLBACK_REVISION:'fixture',STOREFRONT_DISCOVERY_REVISION:'fixture',
+    adminQolMarkup:()=>'',styleNonceBootstrapMarkup:()=>''};
+  const emitted=vm.runInNewContext(middleware.slice(start,end)+
+    ';[commonStylesMarkup(),productsPlatformMarkup(),storefrontFastPlatformMarkup()]',context);
+  for(const html of emitted){
+    assert.equal((html.match(/href="\/css\/adaptive-shell\.css\?v=467b568"/g)||[]).length,1);
+  }
+  const general=middleware.slice(middleware.indexOf('async function withPlatformClient('));
+  assert.match(general,/element\.append\(commonStylesMarkup\(\), \{ html: true \}\)/);
+  assert.match(middleware,/streamFastPage\(response, request, headers, productsPlatformMarkup\(\), true\)/);
+  assert.match(middleware,/const markup = .*storefrontFastPlatformMarkup\(\)/);
+  assert.match(middleware,/streamFastPage\(response, request, headers, markup, false\)/);
   assert.doesNotMatch(middleware,/adaptive-shell\.css\?v=\$\{CURRENT_RELEASE\}b143/);
   assert.match(middleware,/adminQolMarkup\(\)/);
   assert.match(middleware,/withScriptNonceCsp/);
