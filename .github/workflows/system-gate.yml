@@ -8,6 +8,7 @@ on:
       - 'public/js/**'
       - 'js/**'
       - 'admin/**'
+      - 'dovlin/**'
       - 'capabilities/**'
       - 'css/**'
       - 'assets/visual-placeholders/**'
