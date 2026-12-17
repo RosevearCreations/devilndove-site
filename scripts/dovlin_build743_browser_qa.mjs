@@ -15,7 +15,9 @@ try {
     let response=await page.goto(base+'/dovlin/',{waitUntil:'networkidle',timeout:45000});
     assert.equal(response.status(),200,device+' Dovlin collection HTTP 200');
     await page.locator('#plush-grid article').first().waitFor({timeout:20000});
-    assert.equal(await page.locator('#plush-grid article').count(),10,device+' ten planned plush');
+    assert.equal(await page.locator('#plush-grid article').count(),24,device+' 24 character personality cards');
+    assert.equal(await page.locator('#plush-grid .dov24-story').count(),24,device+' 24 individual backstories');
+    assert.equal(await page.locator('#plush-grid .dov24-locks').count(),24,device+' 24 product-colour lock tables');
     assert.equal(await page.locator('#product-grid article').count(),38,device+' 38 workshop concepts');
     assert.equal(await page.locator('#colour-grid figure').count(),20,device+' 20 colour studies');
     const legend=await page.locator('#legend-copy').textContent();
@@ -83,7 +85,7 @@ try {
     await page.screenshot({path:'/tmp/dovlin-browser-'+device+'-evidence-gallery.png',fullPage:true,animations:'disabled'});
     assert.deepEqual(responses,[],device+' local assets all loaded without HTTP errors');
     assert.deepEqual(errors,[],device+' no uncaught JavaScript errors');
-    console.log('BUILD 743 '+device.toUpperCase()+' BROWSER PASS: collection 10+38+20, approved legend, filters, modal and gallery 68, material disclosure, mobile overflow '+galleryOverflow);
+    console.log('BUILD 743 '+device.toUpperCase()+' BROWSER PASS: collection 24+38+20, approved legend, filters, modal and gallery 68, material disclosure, mobile overflow '+galleryOverflow);
     await page.close();
   }
 } finally {

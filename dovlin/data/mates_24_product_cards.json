@@ -1,0 +1,630 @@
+{
+  "schema_version": "dovlin-24-character-cards-v1",
+  "collection": "Meet Dovlin & His Mates",
+  "intro": "24 unique personalities. One little family. A whole lot of heart.",
+  "body": "Born from imagination, craftsmanship and a little workshop mischief, every Dovlin has a unique personality, a special story and a colourful spirit of their own. From the adventurous Original Crimson to the mysterious Shadow Ruby, these little companions celebrate creativity, kindness, courage, friendship and the joy of making things with our own hands. They remind us that perfection isn't what makes something special. It's the imagination, laughter, love and memories we put into creating it. Find the Dovlin that speaks to your heart, or welcome the entire mischievous family into your world.",
+  "tagline": "Dovlin™ — A Little Mischief, a Whole Lot of Heart.",
+  "byline": "Created by Devil n Dove, Canada.",
+  "background_names": {
+    "T01_Ocean_Glaze": "Ocean Glaze",
+    "T02_Amethyst_Ice": "Amethyst Ice",
+    "T03_Copper_Verdigris": "Copper Verdigris",
+    "T04_Midnight_Aurora": "Midnight Aurora",
+    "T05_Moss_Lagoon": "Moss Lagoon",
+    "T06_Berry_Bloom": "Berry Bloom",
+    "T07_Glacier_Mist": "Glacier Mist",
+    "T08_Autumn_Lustre": "Autumn Lustre",
+    "C01_Violet_Blue_Burst": "Violet Blue Burst",
+    "C02_Indigo_Cerulean": "Indigo Cerulean",
+    "C03_Crimson_Amber_Bloom": "Crimson Amber Bloom",
+    "C04_Forest_Patina": "Forest Patina",
+    "C05_Celestial_Amethyst": "Celestial Amethyst",
+    "C06_Silver_Twilight": "Silver Twilight",
+    "C07_Rose_Indigo_Smoke": "Rose Indigo Smoke",
+    "C08_Golden_Copper_Sky": "Golden Copper Sky"
+  },
+  "source": "Owner-supplied 24 complete stories; Dovlin_24_Product_Colour_LOCKS.csv",
+  "quality_notice": "Art shown on site uses legacy WebP previews; transparent print masters live in the owner artwork package until separately uploaded and approved. No 3000px native-detail claim; physical print proofs and provider SKUs required before automatic ordering.",
+  "characters": [
+    {
+      "id": "original-crimson",
+      "number": 1,
+      "name": "Original Crimson",
+      "subtitle": "Where the Mischief Began",
+      "story": "One spark in the workshop, one golden feather, and the very first Dovlin appeared. Original Crimson is curious, adventurous and always finding creative ways to turn little mistakes into wonderful discoveries. With a mischievous grin and a heart of gold, Crimson reminds us that every great creation begins somewhere.",
+      "display_art": "assets/44_original-crimson-master-art.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Original Crimson.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#17191C"
+      },
+      "sweatshirt": {
+        "name": "Vintage Black",
+        "hex": "#262529"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T01_Ocean_Glaze",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "royal-amethyst",
+      "number": 2,
+      "name": "Royal Amethyst",
+      "subtitle": "Keeper of Little Wonders",
+      "story": "Royal Amethyst gathers lost buttons, bright beads and scraps of ribbon until every forgotten piece finds somewhere beautiful to belong. With a royal purple coat and golden accents, Amethyst believes that even the smallest treasures deserve their moment to shine.",
+      "display_art": "assets/color_amethyst.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Royal Amethyst.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#14171D"
+      },
+      "sweatshirt": {
+        "name": "Charcoal",
+        "hex": "#2C2E35"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T07_Glacier_Mist",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "burgundy-shadow",
+      "number": 3,
+      "name": "Burgundy Shadow",
+      "subtitle": "The Midnight Idea Keeper",
+      "story": "Burgundy Shadow waits until the workshop is quiet, then leaves clever little sketches for the makers to discover at sunrise. Mysterious but kindhearted, Shadow reminds us that some of our greatest ideas arrive when the rest of the world is sleeping.",
+      "display_art": "assets/color_shadow-ruby.webp",
+      "art_quality": "provisional_match",
+      "print_master": "Burgundy Shadow.png",
+      "shirt": {
+        "name": "Bone",
+        "hex": "#F1E9D8"
+      },
+      "sweatshirt": {
+        "name": "Light Heather Grey",
+        "hex": "#D7D7D9"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T07_Glacier_Mist",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "midnight-eclipse",
+      "number": 4,
+      "name": "Midnight Eclipse",
+      "subtitle": "A Lantern in the Dark",
+      "story": "Midnight Eclipse is never afraid of a dark room, believing that one kind thought is enough to light the way. Beneath those mysterious dark wings is a gentle heart that reminds us there is always a little light, even on our darkest days.",
+      "display_art": "assets/32_midnight-eclipse-plush-concept.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Midnight Eclipse.png",
+      "shirt": {
+        "name": "Natural",
+        "hex": "#EAE2CF"
+      },
+      "sweatshirt": {
+        "name": "Light Grey",
+        "hex": "#D4D4D1"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T07_Glacier_Mist",
+      "canvas_background": "C08_Golden_Copper_Sky",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "lavender-dream",
+      "number": 5,
+      "name": "Lavender Dream",
+      "subtitle": "The Gentlest Dreamer",
+      "story": "Lavender Dream imagines fanciful shapes in the clouds and always leaves room for one more friend in the picture. With a gentle nature and a wonderful imagination, Lavender reminds us that dreaming is often the first step toward creating something magical.",
+      "display_art": "assets/color_lavender-dream.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Lavender Dream.png",
+      "shirt": {
+        "name": "Midnight Navy",
+        "hex": "#17233A"
+      },
+      "sweatshirt": {
+        "name": "Navy",
+        "hex": "#1B2949"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T04_Midnight_Aurora",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "ivory-dove",
+      "number": 6,
+      "name": "Ivory Dove",
+      "subtitle": "The Maker of Peace",
+      "story": "Ivory Dove knows that the nicest way to finish a busy day is with a small kindness and a warm thank-you. Patient, gentle and thoughtful, Ivory brings a little peace to the workshop whenever the mischief becomes a little too much.",
+      "display_art": "assets/color_gold-edition.webp",
+      "art_quality": "provisional_match",
+      "print_master": "Ivory Dove.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#182940"
+      },
+      "sweatshirt": {
+        "name": "Deep Navy",
+        "hex": "#222A3D"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T02_Amethyst_Ice",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "frost-dove",
+      "number": 7,
+      "name": "Frost Dove",
+      "subtitle": "Finder of Winter Sparkle",
+      "story": "Frost Dove draws snowflakes on the cold workshop window and gives each one its own impossible, wonderful pattern. Inspired by the beauty of Canadian winters, Frost finds magic in quiet moments and sparkle in unexpected places.",
+      "display_art": "assets/22_frost-dove-plush-concept.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Frost Dove.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#122743"
+      },
+      "sweatshirt": {
+        "name": "Deep Navy",
+        "hex": "#1F3347"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T08_Autumn_Lustre",
+      "canvas_background": "C03_Crimson_Amber_Bloom",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "silver-moon",
+      "number": 8,
+      "name": "Silver Moon",
+      "subtitle": "Guardian of the Silver Thread",
+      "story": "Silver Moon watches the needle flash like a tiny comet and reminds everyone that patient stitches make the strongest stories. Quietly creative and wonderfully curious, Silver believes that beautiful things are worth taking the time to make.",
+      "display_art": "assets/color_moonstone.webp",
+      "art_quality": "provisional_match",
+      "print_master": "Silver Moon.png",
+      "shirt": {
+        "name": "Maroon",
+        "hex": "#502332"
+      },
+      "sweatshirt": {
+        "name": "Burgundy",
+        "hex": "#59293A"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T06_Berry_Bloom",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "emerald-treasure",
+      "number": 9,
+      "name": "Emerald Treasure",
+      "subtitle": "Collector of Beautiful Scraps",
+      "story": "Emerald Treasure sees possibilities in things other people overlook—a chipped bead, an old leaf or a colour no one can name. Nothing is ever truly forgotten when Emerald is nearby, because every little treasure has another story waiting to be told.",
+      "display_art": "assets/16_emerald-treasure-plush-concept.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Emerald Treasure.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#17191C"
+      },
+      "sweatshirt": {
+        "name": "Charcoal",
+        "hex": "#292C31"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T03_Copper_Verdigris",
+      "canvas_background": "C03_Crimson_Amber_Bloom",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "rose-quartz",
+      "number": 10,
+      "name": "Rose Quartz",
+      "subtitle": "Bringer of Bright Hearts",
+      "story": "Rose Quartz ties tiny ribbons on every gift, because a little extra care can turn an ordinary day into a memory. Affectionate and cheerful, Rose reminds us that the most precious creations are the ones made with love.",
+      "display_art": "assets/36_rose-quartz-plush-concept.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Rose Quartz.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#1A2D48"
+      },
+      "sweatshirt": {
+        "name": "Deep Navy",
+        "hex": "#1D3049"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T04_Midnight_Aurora",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "amethyst",
+      "number": 11,
+      "name": "Amethyst",
+      "subtitle": "The Curious Little Alchemist",
+      "story": "Amethyst loves mixing colours, experimenting with materials and discovering what happens when imagination takes the lead. Sometimes the experiments go wonderfully wrong, but Amethyst believes that every unexpected result is simply the beginning of another adventure.",
+      "display_art": "assets/color_amethyst.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Amethyst.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#15131E"
+      },
+      "sweatshirt": {
+        "name": "Deep Charcoal",
+        "hex": "#25252D"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T07_Glacier_Mist",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "arctic-pearl",
+      "number": 12,
+      "name": "Arctic Pearl",
+      "subtitle": "Keeper of the Northern Quiet",
+      "story": "Arctic Pearl finds beauty in freshly fallen snow, frozen lakes and the peaceful stillness of a winter morning. With a shimmering coat and a gentle spirit, Pearl reminds us that even the quietest moments can hold extraordinary beauty.",
+      "display_art": "assets/color_arctic-pearl.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Arctic Pearl.png",
+      "shirt": {
+        "name": "Burgundy",
+        "hex": "#522E42"
+      },
+      "sweatshirt": {
+        "name": "Deep Wine",
+        "hex": "#512438"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T02_Amethyst_Ice",
+      "canvas_background": "C03_Crimson_Amber_Bloom",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "aurora",
+      "number": 13,
+      "name": "Aurora",
+      "subtitle": "Painter of the Northern Lights",
+      "story": "Aurora collects colours from the northern skies and secretly paints them across the workshop when nobody is looking. Playful, imaginative and wonderfully unpredictable, Aurora believes the world could always use a little more colour.",
+      "display_art": "assets/color_aurora.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Aurora.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#17191C"
+      },
+      "sweatshirt": {
+        "name": "Charcoal",
+        "hex": "#292C31"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T06_Berry_Bloom",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "autumn-maple",
+      "number": 14,
+      "name": "Autumn Maple",
+      "subtitle": "Keeper of Canadian Treasures",
+      "story": "Autumn Maple gathers fallen leaves, woodland treasures and little memories from the changing seasons. Proudly inspired by Canada's beautiful autumn landscapes, Maple reminds us that change can be something wonderful and that every season brings a new beginning.",
+      "display_art": "assets/color_autumn-maple.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Autumn Maple.png",
+      "shirt": {
+        "name": "Natural",
+        "hex": "#F4E9D7"
+      },
+      "sweatshirt": {
+        "name": "Oatmeal",
+        "hex": "#E6D7BE"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T07_Glacier_Mist",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "cherry-blossom",
+      "number": 15,
+      "name": "Cherry Blossom",
+      "subtitle": "The Little Gardener of Hope",
+      "story": "Cherry Blossom believes that even the smallest seed can grow into something beautiful. Gentle, optimistic and full of affection, Blossom spreads little moments of happiness wherever those delicate pink wings happen to wander.",
+      "display_art": "assets/color_cherry-blossom.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Cherry Blossom.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#202E4E"
+      },
+      "sweatshirt": {
+        "name": "Navy",
+        "hex": "#253756"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T04_Midnight_Aurora",
+      "canvas_background": "C02_Indigo_Cerulean",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "cocoa-caramel",
+      "number": 16,
+      "name": "Cocoa Caramel",
+      "subtitle": "The Workshop Comforter",
+      "story": "Cocoa Caramel loves warm blankets, the smell of hot chocolate and keeping the makers company during long workshop evenings. With a comforting smile and a wonderfully sweet personality, Cocoa makes even the busiest days feel a little more like home.",
+      "display_art": "assets/color_cocoa-caramel.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Cocoa Caramel.png",
+      "shirt": {
+        "name": "Natural",
+        "hex": "#F0E9DC"
+      },
+      "sweatshirt": {
+        "name": "Oatmeal",
+        "hex": "#E8D9BD"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T05_Moss_Lagoon",
+      "canvas_background": "C04_Forest_Patina",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "copper-ember",
+      "number": 17,
+      "name": "Copper Ember",
+      "subtitle": "Guardian of the Forge",
+      "story": "Copper Ember is happiest near the workshop forge, watching ordinary metal transform into something extraordinary. Bold, curious and fascinated by craftsmanship, Ember reminds us that patience, determination and a little fire can create wonderful things.",
+      "display_art": "assets/color_copper-ember.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Copper Ember.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#1A2840"
+      },
+      "sweatshirt": {
+        "name": "Deep Navy",
+        "hex": "#263850"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T01_Ocean_Glaze",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "electric-lime",
+      "number": 18,
+      "name": "Electric Lime",
+      "subtitle": "The Mischief Maker",
+      "story": "Electric Lime is a little bundle of energy who can never resist pushing buttons, investigating new tools or starting another creative adventure. Life is rarely quiet when Lime is around, but there is always plenty of laughter and something new to discover.",
+      "display_art": "assets/color_electric-lime.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Electric Lime.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#141515"
+      },
+      "sweatshirt": {
+        "name": "Black",
+        "hex": "#222222"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T02_Amethyst_Ice",
+      "canvas_background": "C05_Celestial_Amethyst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "gold-edition",
+      "number": 19,
+      "name": "Gold Edition",
+      "subtitle": "Keeper of the Golden Heart",
+      "story": "Gold Edition may sparkle brighter than the rest, but believes that true treasure comes from kindness rather than riches. With a generous spirit and a love of beautiful craftsmanship, Gold reminds us that the most valuable things in life cannot always be measured.",
+      "display_art": "assets/color_gold-edition.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Gold Edition.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#1B2840"
+      },
+      "sweatshirt": {
+        "name": "Navy",
+        "hex": "#213450"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T04_Midnight_Aurora",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "golden-sunrise",
+      "number": 20,
+      "name": "Golden Sunrise",
+      "subtitle": "Bringer of New Beginnings",
+      "story": "Golden Sunrise is the first Dovlin awake each morning, eager to discover what the new day might bring. Warm, cheerful and endlessly hopeful, Sunrise reminds us that yesterday's unfinished projects are simply today's opportunities.",
+      "display_art": "assets/color_golden-sunrise.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Golden Sunrise.png",
+      "shirt": {
+        "name": "Navy",
+        "hex": "#182943"
+      },
+      "sweatshirt": {
+        "name": "Navy",
+        "hex": "#1F344D"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T04_Midnight_Aurora",
+      "canvas_background": "C01_Violet_Blue_Burst",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "moonstone",
+      "number": 21,
+      "name": "Moonstone",
+      "subtitle": "The Collector of Wishes",
+      "story": "Moonstone gathers little wishes beneath the evening sky and keeps them safe until their owners are ready to follow them. With a soft, shimmering appearance and a thoughtful personality, Moonstone believes that no dream is ever too small to matter.",
+      "display_art": "assets/color_moonstone.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Moonstone.png",
+      "shirt": {
+        "name": "Burgundy",
+        "hex": "#4B243F"
+      },
+      "sweatshirt": {
+        "name": "Maroon",
+        "hex": "#542641"
+      },
+      "mug": {
+        "name": "Cobalt Blue",
+        "hex": "#214E85"
+      },
+      "tile_background": "T08_Autumn_Lustre",
+      "canvas_background": "C03_Crimson_Amber_Bloom",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "ocean-tide",
+      "number": 22,
+      "name": "Ocean Tide",
+      "subtitle": "The Little Explorer",
+      "story": "Ocean Tide dreams of distant shores, hidden treasures and adventures beyond the workshop door. Calm yet wonderfully curious, Tide reminds us that creativity is like the ocean—always moving, always changing and full of undiscovered possibilities.",
+      "display_art": "assets/color_ocean-tide.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Ocean Tide.png",
+      "shirt": {
+        "name": "Black",
+        "hex": "#191A21"
+      },
+      "sweatshirt": {
+        "name": "Charcoal",
+        "hex": "#242C30"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T08_Autumn_Lustre",
+      "canvas_background": "C08_Golden_Copper_Sky",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "sapphire",
+      "number": 23,
+      "name": "Sapphire",
+      "subtitle": "Guardian of Courage",
+      "story": "Sapphire is the brave little companion who encourages the other Dovlins whenever a new project seems too difficult. Loyal, determined and quietly confident, Sapphire believes that courage begins with simply being willing to try.",
+      "display_art": "assets/color_sapphire.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Sapphire.png",
+      "shirt": {
+        "name": "Natural",
+        "hex": "#F0EBE2"
+      },
+      "sweatshirt": {
+        "name": "Sand",
+        "hex": "#DDD1B8"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T08_Autumn_Lustre",
+      "canvas_background": "C08_Golden_Copper_Sky",
+      "auto_ordering_enabled": false
+    },
+    {
+      "id": "shadow-ruby",
+      "number": 24,
+      "name": "Shadow Ruby",
+      "subtitle": "The Secret Keeper",
+      "story": "Shadow Ruby may look mysterious, but behind those deep ruby accents hides one of the warmest hearts in the collection. A loyal guardian of forgotten treasures and little workshop secrets, Ruby reminds us never to judge a heart by its appearance.",
+      "display_art": "assets/color_shadow-ruby.webp",
+      "art_quality": "legacy_web_preview",
+      "print_master": "Shadow Ruby.png",
+      "shirt": {
+        "name": "Natural",
+        "hex": "#EEDFCB"
+      },
+      "sweatshirt": {
+        "name": "Light Grey",
+        "hex": "#D6D8DD"
+      },
+      "mug": {
+        "name": "White",
+        "hex": "#FFFFFF"
+      },
+      "tile_background": "T07_Glacier_Mist",
+      "canvas_background": "C08_Golden_Copper_Sky",
+      "auto_ordering_enabled": false
+    }
+  ]
+}
