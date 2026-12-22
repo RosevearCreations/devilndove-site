@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20466000,
+    "max_runtime_source_bytes": 20474000,
     "max_runtime_source_files": 1890,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,42 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "Dovlin private jewellery sample gallery",
+      "date": "2026-12-22",
+      "scope": "Authenticated read-only CAIP concept gallery, existing Dovlin source and admin UI files only",
+      "measured_source_gate_job": 158141425901,
+      "measured_candidate_sha": "ce309b975d15710ce968b596564233545e9fdb52",
+      "measured_runtime_source_bytes": 20473315,
+      "measured_runtime_source_files": 1892,
+      "derived_base_runtime_source_bytes": 20465601,
+      "measured_changed_runtime_files": [
+        {
+          "path": "functions/api/_lib/dovlinSource744.mjs",
+          "delta": 1845
+        },
+        {
+          "path": "functions/api/admin/dovlin-readiness-744.js",
+          "delta": 278
+        },
+        {
+          "path": "public/js/admin-dovlin-readiness-744.js",
+          "delta": 4496
+        },
+        {
+          "path": "admin/dovlin-readiness/index.html",
+          "delta": 966
+        }
+      ],
+      "measured_additional_bytes": 7585,
+      "estimated_combined_runtime_source_bytes": 20473186,
+      "previous_limit_bytes": 20466000,
+      "new_limit_bytes": 20474000,
+      "delta_bytes": 8000,
+      "runtime_file_limit_unchanged": 1890,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Consolidated both proposed new runtime files into existing files. Narrow measured incremental allowance only; per-file, inline media, runtime file count, private role checks and exact production proof unchanged. No public artwork or business data, storage changes or commerce."
+    },
     {
       "build": "814",
       "date": "2026-12-13",
