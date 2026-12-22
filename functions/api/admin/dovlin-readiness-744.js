@@ -4,7 +4,7 @@
  */
 import {getDb,jsonResponse,auditAdminAction} from '../_lib/adminAudit.js';
 import {verifiedAdminFromModule} from '../_lib/verifiedAdmin398.mjs';
-import {DOVLIN_SOURCE_744,DOVLIN_SOURCE_744_BY_ID} from '../_lib/dovlinSource744.mjs';
+import {DOVLIN_SOURCE_744,DOVLIN_SOURCE_744_BY_ID,listDovlinPrivateJewellery} from '../_lib/dovlinSource744.mjs';
 
 const PREFIX='site.admin.dovlin.readiness.v744.';
 const VERSION=744;
@@ -164,7 +164,12 @@ function item(source,doc){
 }
 export async function onRequestGet(ctx){
  const {admin,db,error}=owner(ctx);if(error)return error;
- const id=new URL(ctx.request.url).searchParams.get('id');
+ const params=new URL(ctx.request.url).searchParams;
+ if(params.get('jewellery')==='1'){
+  try{return reply({ok:true,projects:await listDovlinPrivateJewellery(db),commercial_release:false});}
+  catch{return reply({ok:false,error:'Private jewellery concepts unavailable.'},503);}
+ }
+ const id=params.get('id');
  if(id!==null&&!DOVLIN_SOURCE_744_BY_ID.has(id))return reply({ok:false,error:'Unknown Dovlin source ID.'},404);
  try{
   if(id){const record=DOVLIN_SOURCE_744_BY_ID.get(id);
