@@ -46,6 +46,10 @@ td button{white-space:nowrap}
 footer{padding:20px;text-align:center;color:#d1bddc}
 @media(max-width:700px){.two{grid-template-columns:1fr}.preview{position:static}.card{padding:14px}h1{font-size:2rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+.jewellery-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.jewellery-card{border:1px solid var(--d-border);padding:14px;border-radius:10px;background:#16192b}
+.jewellery-card h5{font-size:1rem;color:var(--d-gold);margin:0 0 6px}.jewellery-card img{width:100%;height:auto;max-height:330px;object-fit:contain;background:#13101a}
+.jewellery-specs{white-space:pre-wrap}
 </style>
 <link rel="stylesheet" href="/dovlin/assets/mates-24-cards.css?v=241217">
 </head>
@@ -59,6 +63,12 @@ footer{padding:20px;text-align:center;color:#d1bddc}
 <h1>Dovlin Artwork, Sample &amp; BOM Readiness</h1>
 <p>Our private production-planning workspace for approved character design comparisons, hands-on prototypes, material lots and actual costs. The public Home and Shop Dovlin links remain hidden until we choose to release the collection.</p></header>
 <div class="card hold" role="note"><strong>Evidence is not approval to sell.</strong> Images, concepts, swatches and mockups are not proof of physical stock. Original artwork comparisons require real source files; a sample must actually exist before dimensions or materials are recorded. This form cannot create products, inventory, social posts, checkout offers or financial journal entries.</div>
+<section class="card" id="privateJewellery" aria-labelledby="privateJewelleryHeading">
+<h2 id="privateJewelleryHeading">Private jewellery concept samples</h2>
+<p>Design targets only. Original concept files are stored privately in CAIP; each artwork opens through an authenticated, temporary review link. No public gallery, stock, sale or casting approval.</p>
+<button type="button" data-refresh>Refresh private sample collection</button><p role="status" aria-live="polite">Checking verified Admin access…</p>
+<div class="jewellery-projects"></div>
+</section>
 <section class="card" aria-labelledby="selectHeading">
 <h2 id="selectHeading">1. Choose one original concept</h2>
 <div class="grid"><label for="findConcept">Search by name or category<input type="search" id="findConcept" placeholder="Crimson, plush, coaster, colour…" autocomplete="off"></label>
@@ -138,4 +148,5 @@ footer{padding:20px;text-align:center;color:#d1bddc}
 <script src="/public/js/auth.js?v=467" defer></script>
 <script src="/public/js/admin-dovlin-readiness-744.js?v=467b807" defer></script>
 <script src="/dovlin/assets/mates-24-cards.js?v=241217" defer></script>
+<script src="/public/js/admin-dovlin-private-jewellery.js?v=1" defer></script>
 </body></html>
