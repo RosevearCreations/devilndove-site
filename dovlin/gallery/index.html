@@ -62,7 +62,7 @@ footer{background:var(--navy);color:white;text-align:center;padding:22px 15px}
 @media(max-width:650px){.hero-grid{grid-template-columns:1fr}.hero img{max-height:180px}.nav-links{margin:0}.controls label{width:100%}.controls input,.controls select{width:100%}.grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.card img{height:170px}.meta{grid-template-columns:1fr;gap:2px}.meta dd{margin-bottom:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="/dovlin/assets/mates-24-cards.css?v=241217">
+<link rel="stylesheet" href="/dovlin/assets/mates-24-cards.css?v=261223">
 </head>
 <body>
 <a class="skip" href="#main">Skip to collection gallery</a>
@@ -194,7 +194,13 @@ footer{background:var(--navy);color:white;text-align:center;padding:22px 15px}
   type.addEventListener('change',render);
   category.addEventListener('change',render);
   detailClose.addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{returnFocus?.focus();detailImage.removeAttribute('src');});
+  dialog.addEventListener('close',()=>{
+    // Native dialog close restores focus synchronously. A delayed close event
+    // must not steal focus from a search field the visitor has moved to.
+    if(dialog.open)return;
+    if(document.activeElement===document.body && returnFocus?.isConnected)returnFocus.focus();
+    detailImage.removeAttribute('src');
+  });
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   fetch('../data/gallery_material_evidence.json',{credentials:'omit',cache:'no-store'})
     .then(res=>{if(!res.ok)throw Error('Source evidence unavailable');return res.json();})
@@ -207,6 +213,6 @@ footer{background:var(--navy);color:white;text-align:center;padding:22px 15px}
     }).catch(()=>{grid.replaceChildren();count.textContent='No evidence available';failure.hidden=false;});
 })();
 </script>
-<script src="/dovlin/assets/mates-24-cards.js?v=241217" defer></script>
+<script src="/dovlin/assets/mates-24-cards.js?v=261223" defer></script>
 </body>
 </html>
