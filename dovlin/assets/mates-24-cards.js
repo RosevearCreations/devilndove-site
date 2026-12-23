@@ -4,13 +4,37 @@ const DATA='/dovlin/data/mates_24_product_cards.json';
 const $=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=String(txt);return e};
 const bgName=(catalog,id)=>catalog.background_names?.[id]||id.replace(/^[CT][0-9]+_/,'').replaceAll('_',' ');
 function lock(label,name,hex){const row=$('div','dov24-lock');row.append($('dt','',label));const sw=$('span',hex?'swatch':'no-swatch');if(hex)sw.style.backgroundColor=hex;row.append(sw);row.append($('dd','',name));return row;}
+function productPreview(c, kind, cat){
+ const id=c[kind+'_background'];
+ const title=kind==='tile'?'Tile':'Canvas';
+ const frame=$('figure','dov24-proof');
+ const stage=$('div','dov24-stage dov24-'+kind);
+ const caption=$('figcaption','',title+' · '+bgName(cat,id));
+ const layers=[$('img'),$('img')];
+ const sources=['assets/proofs/'+id+'.webp',c.display_art];
+ let loaded=0;
+ const unavailable=()=>stage.replaceChildren($('span','','Preview unavailable'));
+ layers.forEach((image,i)=>{
+   image.alt=i?c.name+' on '+bgName(cat,id)+(c.art_quality==='provisional_match'?' (provisional)':''):'';
+   image.loading='lazy';
+   image.onload=()=>{if(++loaded===2)stage.classList.add('ready')};
+   image.onerror=unavailable;
+   image.src='/dovlin/'+sources[i];
+   stage.append(image);
+ });
+ frame.append(stage,caption);
+ return frame;
+}
 function figure(c,mode,cat){
  const a=$('article','dov24-card');a.id='mate-'+c.id;
  const media=$('div','dov24-art');const img=$('img');img.src='/dovlin/'+c.display_art;img.loading='lazy';img.decoding='async';img.width=420;img.height=485;img.alt=c.name+' — seated Dovlin concept with wings, horns, gold dove and maple-leaf tail';img.setAttribute('role','button');img.tabIndex=0;img.dataset.full=img.src;img.setAttribute('aria-label','Open '+c.name+' Dovlin concept artwork');media.append(img);
  const lab=$('small','',c.art_quality==='provisional_match'?'Provisional artwork':'Concept artwork');media.append(lab);
  const body=$('div','dov24-body');body.append($('span','dov24-num','Mate '+String(c.number).padStart(2,'0')+' / 24'));body.append($('h3','',c.name));body.append($('p','dov24-subtitle',c.subtitle));body.append($('p','dov24-story',c.story));
- const locks=$('dl','dov24-locks');locks.append(lock('T-shirt',c.shirt.name,c.shirt.hex),lock('Sweatshirt',c.sweatshirt.name,c.sweatshirt.hex),lock('Mug',c.mug.name,c.mug.hex),lock('Tile',bgName(cat,c.tile_background),null),lock('Canvas',bgName(cat,c.canvas_background),null));body.append(locks);
- body.append($('p','dov24-note',c.art_quality==='provisional_match'?'This is an approximate website illustration, not an approved exact character match. Product combinations are design-locked, not for automatic purchase.':'Single locked colour/background choice per product. Print proofs and provider SKU matching are pending.'));
+ const locks=$('dl','dov24-locks');locks.append(lock('T-shirt',c.shirt.name,c.shirt.hex),lock('Sweatshirt',c.sweatshirt.name,c.sweatshirt.hex),lock('Mug',c.mug.name,c.mug.hex));body.append(locks);
+ const proofs=$('div','dov24-proofs');
+ proofs.append(productPreview(c,'tile',cat),productPreview(c,'canvas',cat));
+ body.append(proofs);
+ body.append($('p','dov24-note',c.art_quality==='provisional_match'?'Provisional match. Artwork and colours await review. Concept only.':'Concept only. Supplier colours, print proofs and SKUs await confirmation.'));
  a.append(media,body);return a;
 }
 function renderCards(host,cat,mode){
