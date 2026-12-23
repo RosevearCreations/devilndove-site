@@ -1,6 +1,14 @@
 # AIDP Build 423 — Devil n Dove Sysop telemetry source handoff
 
-Devil n Dove exposes `GET /internal/rosevear/sysop/telemetry/v1` only after server-side telemetry enrollment. Required secrets are the read token and service-owned Ed25519 private key; the exact source commit is separately configured/bound.
+Devil n Dove exposes `GET /internal/rosevear/sysop/telemetry/v1` only after server-side telemetry enrollment. Build 432 uses a public challenge and a service-owned Ed25519 signing key for this aggregate heartbeat. Private APIs still require their own authentication. The exact source commit is separately bound.
+
+### Current production source check
+
+After a successful Production Pages Deploy, use its independently verified full main commit in a read-only checkout with GitHub Actions read access. Run `DND_EXPECTED_MAIN_SHA="$verified_main_sha" python3 scripts/p1_live_sysop_source_probe.py`. Never copy the expected revision from the live response under test. Without this variable the historical workflow keeps its prior-release reference and diagnostic exit behaviour.
+
+Current mode requires both configured origins to match the expected revision, two distinct signed challenge responses per origin, the producer's 60-second heartbeat contract, no-store and all denial checks. Unavailable original public key evidence also prevents acceptance. A successful result verifies the source only. It grants no receiver enrollment, operational ACK or write authority.
+
+Run `python3 scripts/test_p1_sysop_probe.py` with Node 24 and OpenSSL for offline regression checks. Synthetic challenges and ephemeral keys never leave the local test process tree.
 
 The envelope is non-sensitive aggregate only. Customer/member/order/payment/inventory/media/message/content details do not cross this boundary. Unknown counters remain null. This source may report process heartbeat/restart observations but cannot claim a Windows host boot.
 

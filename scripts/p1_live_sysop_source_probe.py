@@ -7,7 +7,7 @@ import urllib.request, urllib.error
 from pathlib import Path
 
 REPO="RosevearCreations/devilndove-site"
-EXPECTED="0923386b65722b875e94efdc6e10d0c843d92c78"
+PRIOR_RELEASE="0923386b65722b875e94efdc6e10d0c843d92c78"
 ORIGINS=("https://devilndove-site.pages.dev","https://devilndove.com")
 PATH="/internal/rosevear/sysop/telemetry/v1"
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -51,11 +51,19 @@ def verify(pem,payload,sig):
         (root/"message").write_bytes(raw)
         (root/"sig").write_bytes(bytes.fromhex(sig))
         return subprocess.run(["openssl","pkeyutl","-verify","-pubin","-inkey",str(root/"public.pem"),"-rawin","-in",str(root/"message"),"-sigfile",str(root/"sig")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
+def expected_revision():
+    # Never use the site under test as its own source of release authority.
+    revision=os.environ.get("DND_EXPECTED_MAIN_SHA",PRIOR_RELEASE)
+    if not re.fullmatch(r"[a-f0-9]{40}",revision):
+        raise ValueError("invalid_expected_main_sha")
+    return revision
+
 def probe(origin,pem):
-    report={"origin":origin,"expected_commit":EXPECTED,"source_signed_verified":False,"central_ack_verified":False,"private_peer_verified":False}
+    expected=expected_revision()
+    report={"origin":origin,"expected_commit":expected,"source_signed_verified":False,"central_ack_verified":False,"private_peer_verified":False}
     try:
         marker_status,marker,_=request(origin,"/release-version.json")
-        report["release_marker_matches"]=marker_status==200 and marker.get("source_sha")==EXPECTED and marker.get("branch")=="main"
+        report["release_marker_matches"]=marker_status==200 and marker.get("source_sha")==expected and marker.get("branch")=="main"
         proofs=[]
         for _ in range(2):
             challenge=secrets.token_hex(32)
@@ -64,17 +72,20 @@ def probe(origin,pem):
             now=int(time.time()*1000)
             report["http_status"]=code
             report["signed_commit"]=p.get("sourceCommit") if re.fullmatch(r"[a-f0-9]{40}",str(p.get("sourceCommit",""))) else None
-            shape=set(p)=={"schema","protocolVersion","appId","sourceCommit","eventId","nonce","challenge","issuedAtMs","expiresAtMs","state","metricsWindowSeconds","metrics","sysop","dataClass","tenantId","authorizesAction"}
+            shape=set(body)=={"payload","signature"} and set(p)=={"schema","protocolVersion","appId","sourceCommit","eventId","nonce","challenge","issuedAtMs","expiresAtMs","state","metricsWindowSeconds","metrics","sysop","dataClass","tenantId","authorizesAction"}
             scope=shape and p.get("schema")=="rosevear.sysop.statistics.v1" and p.get("protocolVersion")=="1.2" and p.get("appId")=="devilndove" and p.get("challenge")==challenge and p.get("dataClass")=="NON_SENSITIVE_AGGREGATE" and p.get("tenantId") is None and p.get("authorizesAction") is False
             metrics=p.get("metrics",{})
             sysop=p.get("sysop",{})
             scope=scope and set(metrics)=={"requests","serverErrors","jobsCompleted","jobsFailed","queueDepth","latencyP95Ms","activeSessions"} and all(v is None or type(v) is int and 0<=v<=2147483647 for v in metrics.values()) and set(sysop)=={"eventKind","observedAtMs","processUptimeSec","restartCount","lastRestartAtMs","bootTimeMs","rebootIsIndependentlyWitnessed"} and sysop.get("eventKind")=="HEARTBEAT" and sysop.get("bootTimeMs") is None and sysop.get("rebootIsIndependentlyWitnessed") is False
+            scope=scope and p.get("state")=="UNKNOWN" and p.get("metricsWindowSeconds")==60
+            scope=scope and sysop.get("observedAtMs")==p.get("issuedAtMs") and all(sysop.get(k) is None for k in ("processUptimeSec","restartCount","lastRestartAtMs"))
+            scope=scope and isinstance(p.get("eventId"),str) and bool(re.fullmatch(r"[a-f0-9]{32}",p["eventId"]))
             i,e=p.get("issuedAtMs"),p.get("expiresAtMs")
-            fresh=type(i) is int and type(e) is int and now-90000<=i<=now+2000 and i<e<=i+90000 and now<e
+            fresh=type(i) is int and type(e) is int and now-90000<=i<=now+2000 and e==i+60000 and now<e
             nonce=p.get("nonce","")
             signed=bool(pem and code==200 and verify(pem,p,body.get("signature")))
             report["signature_against_original_provisioning_key"]=signed
-            proofs.append((signed and scope and fresh and report["signed_commit"]==EXPECTED and bool(re.fullmatch(r"[a-f0-9]{32}",str(nonce))) and "no-store" in cache,nonce,p.get("eventId")))
+            proofs.append((signed and scope and fresh and report["signed_commit"]==expected and isinstance(nonce,str) and bool(re.fullmatch(r"[a-f0-9]{32}",nonce)) and "no-store" in {v.strip().lower() for v in cache.split(",")},nonce,p.get("eventId")))
         report["distinct_challenges_and_events"]=proofs[0][1]!=proofs[1][1] and proofs[0][2]!=proofs[1][2]
         report["source_signed_verified"]=all(x[0] for x in proofs) and report["distinct_challenges_and_events"] and report["release_marker_matches"]
         report["missing_challenge_status"]=request(origin,PATH)[0]
@@ -84,11 +95,15 @@ def probe(origin,pem):
         report["private_unauthorized_status"]=request(origin,"/api/integration/v1/shell/health")[0]
         report["negative_checks_pass"]=report["missing_challenge_status"]==400 and report["invalid_challenge_status"]==400 and report["method_denial_status"]==405 and report["query_scope_denial_status"]==404 and report["private_unauthorized_status"] in (401,403,503)
     except Exception as exc: report["probe_error"]=type(exc).__name__
+    report["source_acceptance_pass"]=bool(report["source_signed_verified"] and report.get("negative_checks_pass") and "probe_error" not in report)
     print("P1_LIVE_SOURCE_PROBE",json.dumps(report,sort_keys=True))
+    return report
 if __name__=="__main__":
     pem=None
     try:
         pem,fp,run=original_public_key()
         print("P1_ORIGINAL_SOURCE_PUBLIC_KEY_EVIDENCE",json.dumps({"run_id":run,"spki_sha256":fp}))
     except Exception as exc: print("P1_ORIGINAL_SOURCE_KEY_EVIDENCE_UNAVAILABLE",type(exc).__name__)
-    for origin in ORIGINS: probe(origin,pem)
+    reports=[probe(origin,pem) for origin in ORIGINS]
+    if "DND_EXPECTED_MAIN_SHA" in os.environ and not all(r["source_acceptance_pass"] for r in reports):
+        raise SystemExit(1)
