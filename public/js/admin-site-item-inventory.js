@@ -312,7 +312,18 @@ setAmazonLinkPreviewStatus(`Amazon draft loaded. Review every field before savin
 document.getElementById('siteInventoryForm')?.scrollIntoView({ behavior:'smooth',block:'start'});
 }
 
+let pendingAmazonPreview=null;
+function cancelAmazonPreview(){
+const pending=pendingAmazonPreview;
+if (!pending) return;
+pendingAmazonPreview=null;
+pending.controller.abort();
+pending.button.disabled=false;
+setAmazonLinkPreviewStatus('Preview cancelled because the entry changed. Build a new draft when ready.');
+}
+
 async function previewAmazonLink(){
+if (pendingAmazonPreview) return;
 const amazonUrl=String(document.getElementById('siteInventoryAmazonImportUrl')?.value || '').trim();
 const sourceType=String(document.getElementById('siteInventoryAmazonImportType')?.value || 'supply').trim();
 if (!amazonUrl){
@@ -320,19 +331,33 @@ setAmazonLinkPreviewStatus('Paste the Amazon product link first.',true);
 return;
 }
 const button=document.getElementById('siteInventoryAmazonPreviewButton');
-if (button) button.disabled=true;
+if (!button) return;
+const pending={button,controller:new AbortController()};
+pendingAmazonPreview=pending;
+button.disabled=true;
 setAmazonLinkPreviewStatus('Reading available Amazon product metadata…');
 try{
 const response=await window.DDAuth.apiFetch('/api/admin/amazon-link-preview',{
 method:'POST',
+signal:pending.controller.signal,
 body:JSON.stringify({ amazon_url:amazonUrl,source_type:sourceType })
 });
 const data=await readApiPayload(response,'Amazon metadata could not be loaded.');
+if (pendingAmazonPreview!==pending) return;
+if (button!==document.getElementById('siteInventoryAmazonPreviewButton') ||
+    amazonUrl!==document.getElementById('siteInventoryAmazonImportUrl')?.value.trim() ||
+    sourceType!==document.getElementById('siteInventoryAmazonImportType')?.value.trim()){
+cancelAmazonPreview();
+return;
+}
+pendingAmazonPreview=null;
 applyAmazonDraft(data.draft ||{},data.warnings || [],data.packaging_source_draft || null);
 } catch (error){
+if (pending.controller.signal.aborted) return;
 setAmazonLinkPreviewStatus(`${error.message || 'Amazon metadata could not be loaded.'} You may still paste the link into the manual form.`,true);
 } finally{
-if (button) button.disabled=false;
+if (pendingAmazonPreview===pending) pendingAmazonPreview=null;
+if (!pendingAmazonPreview) button.disabled=false;
 }
 }
 
@@ -416,6 +441,7 @@ itemSelect.innerHTML='<option value="">Choose an existing tool or supply…</opt
 }
 
 function applySeedItemByKey(externalKey){
+cancelAmazonPreview();
 const key=String(externalKey || '').trim();
 if (!key) return;
 const type=String(document.getElementById('siteInventorySourceType')?.value || '').trim();
@@ -724,6 +750,7 @@ setMessage(error.message || 'Bulk inventory cost update failed.',true);
 }
 
 function setInventoryEditMode(item={}){
+cancelAmazonPreview();
 editingSiteInventoryId=Number(item.site_item_inventory_id || 0) || 0;
 const status=document.getElementById('siteInventoryEditState');
 const saveButton=document.getElementById('siteInventorySaveButton');
@@ -746,6 +773,7 @@ if (clearButton) clearButton.textContent='Clear / Reset Fields';
 }
 
 function resetInventoryForm(){
+cancelAmazonPreview();
 clearInventoryDraft();
 const form=document.getElementById('siteInventoryForm');
 form?.reset();
@@ -984,6 +1012,11 @@ mountEl.innerHTML=`
         <div class="card site-inventory-movements-card" style="margin-top:16px"><div class="section-heading-row"><div><h4 style="margin:0">Recent Inventory Movements</h4><div class="small">Not loaded during page startup so routine editing does not spend D1 reads on history.</div></div><button class="btn" type="button" id="siteInventoryLoadMovementsButton">Load recent movements</button></div><div class="admin-table-wrap site-inventory-movements-wrap"><table class="site-inventory-movements-table"><thead><tr><th>When</th><th>Item</th><th>Type</th><th>On Hand</th><th>Note</th></tr></thead><tbody id="siteInventoryMovementList"><tr><td colspan="5" style="padding:8px">Movement history is paused until requested.</td></tr></tbody></table></div></div>
       </div>`;
 
+for (const id of ['siteInventoryAmazonImportUrl','siteInventoryAmazonImportType','siteInventoryForm']){
+const field=document.getElementById(id);
+field?.addEventListener('input',cancelAmazonPreview);
+field?.addEventListener('change',cancelAmazonPreview);
+}
 document.getElementById('siteInventoryAmazonPreviewButton')?.addEventListener('click',previewAmazonLink);
 document.getElementById('siteInventoryAmazonImportUrl')?.addEventListener('keydown',(event)=>{
 if (event.key==='Enter'){ event.preventDefault();previewAmazonLink();}

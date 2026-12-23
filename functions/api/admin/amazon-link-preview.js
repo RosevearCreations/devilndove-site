@@ -36,19 +36,23 @@ async function readBoundedText(response, maxBytes = PREVIEW_MAX_BYTES) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let total = 0;
+  // A byte ceiling alone does not bound the work for a fragmented stream.
   const chunks = [];
+  let reads = 0;
+  let ended = false;
   try {
-    while (total < maxBytes) {
+    while (total < maxBytes && reads++ < 256) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) { ended = true; break; }
       const take = Math.min(value.byteLength, maxBytes - total);
       chunks.push(decoder.decode(value.subarray(0, take), { stream: true }));
       total += take;
     }
+    if (!ended && total < maxBytes) throw new Error('Preview fragment limit reached');
     chunks.push(decoder.decode());
     return chunks.join('');
   } finally {
-    if (total >= maxBytes) { try { await reader.cancel(); } catch {} }
+    if (!ended) { try { await reader.cancel(); } catch {} }
     try { reader.releaseLock(); } catch {}
   }
 }
@@ -72,24 +76,25 @@ function normalizeAmazonUrl(rawUrl) {
 }
 
 function findJsonLdProducts(html) {
-  const results = [];
+  let blocksSeen = 0;
   const blocks = html.matchAll(/<script[^<>]+type=["']application\/ld\+json["'][^<>]*>([\s\S]*?)<\/script>/gi);
   for (const block of blocks) {
+    if (++blocksSeen > 32) break;
     try {
       if (block[1].length > 24000) continue;
       const parsed = JSON.parse(block[1]);
-      const queue = Array.isArray(parsed) ? [...parsed] : [parsed];
+      const queue = Array.isArray(parsed) ? parsed.slice(0, 64) : [parsed];
       let visited = 0;
       while (queue.length && visited++ < 64) {
         const item = queue.shift();
         if (!item || typeof item !== 'object') continue;
         if (Array.isArray(item['@graph'])) queue.push(...item['@graph'].slice(0, 64));
         const types = Array.isArray(item['@type']) ? item['@type'] : [item['@type']];
-        if (types.some((type) => String(type).toLowerCase() === 'product')) results.push(item);
+        if (types.some((type) => String(type).toLowerCase() === 'product')) return [item];
       }
     } catch { /* Amazon pages do not always expose valid JSON-LD. */ }
   }
-  return results;
+  return [];
 }
 
 function textFromHtml(html, id) {
