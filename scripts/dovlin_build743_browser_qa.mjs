@@ -51,6 +51,21 @@ try {
     await page.locator('#collectorClear').click();
     assert.equal(await page.locator('#collectorChoices input:checked').count(),0);
     assert.equal(await page.locator('#collectorSavePortable').isDisabled(),true);
+    // Decode both layers on every card, including those below the fold.
+    const previews=page.locator('#plush-grid .dov24-stage');
+    assert.equal(await previews.count(),48,device+' tile and canvas pairs');
+    await previews.evaluateAll(async stages=>{
+      await Promise.all(stages.flatMap(stage=>Array.from(stage.querySelectorAll('img'),img=>{
+        img.loading='eager';
+        return img.decode();
+      })));
+    });
+    await page.waitForFunction(()=>document.querySelectorAll('#plush-grid .dov24-stage.ready').length===48);
+    assert.ok(await previews.evaluateAll(stages=>stages.every(stage=>{
+      const [back,art]=stage.querySelectorAll('img');
+      return back.naturalWidth>0 && art.naturalWidth>0 && art.src===stage.closest('article').querySelector('.dov24-art img').src &&
+        getComputedStyle(art).visibility==='visible' && art.clientWidth>0 && art.clientHeight>0;
+    })),device+' visible named artwork on both backgrounds');
     const xOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert.ok(xOverflow<=3,device+' collection horizontal overflow '+xOverflow);
     await page.screenshot({path:'/tmp/dovlin-browser-'+device+'-collection.png',fullPage:true,animations:'disabled'});

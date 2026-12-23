@@ -194,7 +194,13 @@ footer{background:var(--navy);color:white;text-align:center;padding:22px 15px}
   type.addEventListener('change',render);
   category.addEventListener('change',render);
   detailClose.addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{returnFocus?.focus();detailImage.removeAttribute('src');});
+  dialog.addEventListener('close',()=>{
+    // Native dialog close restores focus synchronously. A delayed close event
+    // must not steal focus from a search field the visitor has moved to.
+    if(dialog.open)return;
+    if(document.activeElement===document.body && returnFocus?.isConnected)returnFocus.focus();
+    detailImage.removeAttribute('src');
+  });
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   fetch('../data/gallery_material_evidence.json',{credentials:'omit',cache:'no-store'})
     .then(res=>{if(!res.ok)throw Error('Source evidence unavailable');return res.json();})
