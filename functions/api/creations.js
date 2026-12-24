@@ -1,5 +1,14 @@
 import { captureRuntimeIncident } from "./_lib/adminAudit.js";
 
+async function captureRuntimeIncidentSafely(env, request, incident) {
+  try {
+    await captureRuntimeIncident(env, request, incident);
+  } catch {
+    // Audit storage failure must not prevent the public catalogue fallback.
+    console.warn("public_catalog_incident_capture_failed");
+  }
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -299,7 +308,7 @@ export async function onRequestGet(context) {
       authority = "d1";
     } catch (error) {
       warnings.push("d1_creation_read_failed");
-      await captureRuntimeIncident(env, request, {
+      await captureRuntimeIncidentSafely(env, request, {
         incident_scope: "public_catalog",
         incident_code: "creations_d1_read_failed",
         severity: "warning",
@@ -327,7 +336,7 @@ export async function onRequestGet(context) {
       if (authority === "json_fallback") warnings.push("json_fallback_used");
     } else if (fallback.error) {
       warnings.push("json_fallback_unavailable");
-      await captureRuntimeIncident(env, request, {
+      await captureRuntimeIncidentSafely(env, request, {
         incident_scope: "public_catalog",
         incident_code: "creations_json_fallback_failed",
         severity: "error",
