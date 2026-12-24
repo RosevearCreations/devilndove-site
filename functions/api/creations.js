@@ -239,7 +239,8 @@ export async function onRequestGet(context) {
   const requestedSurface = normalizeText(url.searchParams.get("surface")).toLowerCase();
   const surface = ["gallery","creations"].includes(requestedSurface) ? requestedSurface : "creations";
   const like = `%${query}%`;
-  const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit") || 250), 500));
+  const rawLimit = Number(url.searchParams.get("limit") || 250);
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.trunc(rawLimit), 500)) : 250;
   const warnings = [];
   const assetOrigin = "https://assets.devilndove.com";
   const assetPrefix = "Itemsforsale";
@@ -280,6 +281,7 @@ export async function onRequestGet(context) {
           ORDER BY COALESCE(sort_order,0) ASC,LOWER(COALESCE(name,'')) ASC LIMIT ?`).bind(...searchBindings,limit).all();
         warnings.push("display_priority_join_unavailable_plain_query_used");
       }
+      if (result?.success === false || !Array.isArray(result?.results)) throw new Error("Invalid D1 result");
       const rows = normalizeResults(result);
 
       items = rows.map((row) => {
@@ -294,7 +296,7 @@ export async function onRequestGet(context) {
           asset_prefix: assetPrefix,
         });
       });
-      if (items.length) authority = "d1";
+      authority = "d1";
     } catch (error) {
       warnings.push("d1_creation_read_failed");
       await captureRuntimeIncident(env, request, {
@@ -313,7 +315,7 @@ export async function onRequestGet(context) {
     warnings.push("d1_binding_unavailable");
   }
 
-  if (!items.length) {
+  if (authority !== "d1") {
     const fallback = await loadJsonFallback(request, assetOrigin, assetPrefix);
 
     if (fallback.items.length) {
