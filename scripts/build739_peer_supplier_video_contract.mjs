@@ -6,7 +6,7 @@ const root='https://devilndove.com',url=root+'/api/admin/privacy-readiness-734?r
 const admin={ddModuleAccess:{allowed:true,user:{user_id:8,is_active:1,role:'admin'}}};
 import {moduleKeyForPath} from '../functions/api/_lib/appModuleRoutes.js';
 // The live middleware only supplies ddModuleAccess for registered routes.
-for(const route of [url,root+'/api/admin/privacy-readiness-734?review=recovery735',
+for(const route of [root+'/api/admin/privacy-retry-730',root+'/api/admin/privacy-command-centre-733',url,root+'/api/admin/privacy-readiness-734?review=recovery735',
  root+'/api/admin/recovery-inbox-pilot-736']){
  assert.equal(moduleKeyForPath(new URL(route).pathname),'it-platform');
 }
@@ -58,6 +58,18 @@ try{
    INSERT INTO dnd_withdrawal_acks_728 VALUES ('A','ai-data-platform',1,1),('B','rosevear-ai-hub',1,1),('B','ai-data-platform',0,1);
    INSERT INTO dnd_withdrawal_auto_acks_730 VALUES ('A','ai-data-platform',1,1),('B','ai-data-platform',1,0),('C','rosevear-ai-hub',1,1);
   `);
+  const centre=await import('../functions/api/admin/privacy-command-centre-733.js');
+  const retry=await import('../functions/api/admin/privacy-retry-730.js');
+  for(const handler of [centre.onRequestGet,centre.onRequestPost,retry.onRequestPost]){
+   assert.equal((await handler({request:new Request(url),env:{},data:{}})).status,401);
+  }
+  sql.exec("CREATE TABLE dnd_privacy_sla_resolutions_733(event_id TEXT); INSERT INTO dnd_privacy_sla_resolutions_733 VALUES ('B'),('B')");
+  const matrixDB={prepare(query){return {all:async()=>({results:sql.prepare(query).all()}),
+    first:async()=>query.includes('witnesses')?{n:0}:null}}};
+  const matrix=await (await centre.onRequestGet({request:new Request(url),env:{DB:matrixDB},data:admin})).json();
+  const row=matrix.seven_application_matrix.find(p=>p.application==='ai-data-platform');
+  assert.deepEqual([row.local_queued,row.local_signed_ack,row.approved_local_sla_resolutions],[2,1,1]);
+  assert.equal(matrix.automatic_external_delivery,false);
   const DB={prepare(query){return {bind(...args){return {first:async()=>sql.prepare(query).get(...args)}}}}};
   for(const route of [url,url.split('?')[0]]){
    const result=await (await onRequestGet({request:new Request(route),env:{DB},data:admin})).json();
