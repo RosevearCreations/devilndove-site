@@ -40,6 +40,14 @@ assert.equal(noProvider.provider_configuration_present,false);
 const bad=await onRequestGet({...ctx,env:{DB:{prepare(){throw Error('secret:leak')}}}});
 const badBody=await bad.json();
 assert.equal(bad.status,503);assert.ok(!JSON.stringify(badBody).includes('secret:leak'));
+for(const missing of [null,{}, {attempts_24h:-1}, {recent_reset_requests:NaN}]){
+ for(const table of ['dnd_password_reset_tokens_734','dnd_auth_recovery_attempts_734']){
+  const DB={prepare(sql){return sql.includes(table)?{first:async()=>missing}:db.prepare(sql)}};
+  const incomplete=await onRequestGet({...ctx,env:{...ctx.env,DB}});
+  assert.equal(incomplete.status,503);
+  assert.equal((await incomplete.json()).status,'HOLD_ORIGINAL_RECOVERY_D1_SCHEMA_OR_READ_FAILURE');
+ }
+}
 const html=readFileSync(new URL('../admin/it-integrations/index.html',import.meta.url),'utf8');
 const js=readFileSync(new URL('../public/js/admin-production-variable-audit-v406.js',import.meta.url),'utf8');
 const auth=readFileSync(new URL('../functions/api/auth/recovery-734.js',import.meta.url),'utf8');
