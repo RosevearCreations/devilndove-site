@@ -6,6 +6,9 @@ import {BUILD729_PEERS,peerConfig729,digest728} from '../_lib/appModuleRoutes.js
 const reply=(status,data)=>jsonResponse({build:734,...data,external_privacy_sending_authorized:false,
  owner_activation_received:false,remote_deletion_proven:false,
  key_retirement_authorized:false},status,{'Cache-Control':'no-store'});
+function validate(row,fields){
+ if(!fields.split(' ').every(k=>Number.isSafeInteger(row?.[k])&&row[k]>=0))throw Error('Invalid aggregate');
+}
 export async function onRequestGet(c){
  const user=verifiedAdminFromModule(c),db=getDb(c.env||{});
  if(!user||!Number.isSafeInteger(Number(user.user_id))||Number(user.user_id)<1)
@@ -32,21 +35,23 @@ export async function onRequestGet(c){
      COALESCE(SUM(CASE WHEN action='reset_redeem' THEN 1 ELSE 0 END),0) AS reset_redemptions_attempted
      FROM dnd_auth_recovery_attempts_734
      WHERE created_at>=datetime('now','-1 day')`).first();
+   validate(metrics,'recent_reset_requests provider_accepted unconfirmed_unsent active_unused claimed_or_invalidated expired_without_claim');
+   validate(rate,'attempts_24h reset_requests account_reminders reset_redemptions_attempted');
    const configured=providerReady734(c.env||{});
    return reply(200,{ok:true,build:735,
     status:configured?'READY_FOR_SUPERVISED_REAL_INBOX_PILOT':
        'HOLD_RESEND_PROVIDER_CONFIGURATION',
     original_d1_schema_verified:true,provider_configuration_present:configured,
-    original_provider_acceptances_not_inbox_deliveries:Number(metrics?.provider_accepted||0),
-    original_reset_requests_last_24h:Number(metrics?.recent_reset_requests||0),
-    original_pending_unused_reset_links:Number(metrics?.active_unused||0),
-    original_unconfirmed_unsent_reset_tokens:Number(metrics?.unconfirmed_unsent||0),
-    original_claimed_or_invalidated_tokens:Number(metrics?.claimed_or_invalidated||0),
-    original_expired_without_claim:Number(metrics?.expired_without_claim||0),
-    original_abuse_attempts_last_24h:Number(rate?.attempts_24h||0),
-    original_request_attempts_last_24h:Number(rate?.reset_requests||0),
-    original_account_reminder_attempts_last_24h:Number(rate?.account_reminders||0),
-    original_redeem_attempts_last_24h:Number(rate?.reset_redemptions_attempted||0),
+    original_provider_acceptances_not_inbox_deliveries:metrics.provider_accepted,
+    original_reset_requests_last_24h:metrics.recent_reset_requests,
+    original_pending_unused_reset_links:metrics.active_unused,
+    original_unconfirmed_unsent_reset_tokens:metrics.unconfirmed_unsent,
+    original_claimed_or_invalidated_tokens:metrics.claimed_or_invalidated,
+    original_expired_without_claim:metrics.expired_without_claim,
+    original_abuse_attempts_last_24h:rate.attempts_24h,
+    original_request_attempts_last_24h:rate.reset_requests,
+    original_account_reminder_attempts_last_24h:rate.account_reminders,
+    original_redeem_attempts_last_24h:rate.reset_redemptions_attempted,
     actual_external_inbox_delivery_verified:false,
     actual_independent_user_password_change_verified:false,
     genuine_owner_consented_inbox_pilot_pending:true,
@@ -62,7 +67,7 @@ export async function onRequestGet(c){
  const peers=[];
  for(const target of BUILD729_PEERS){
   const cfg=peerConfig729(c.env,target);
-  let valid=false,proofId=null,proofAt=null,acks=0,held=0;
+  let valid=false,proofId=null,proofAt=null,acks=null,held=null;
   try{
    if(cfg.ready){
     const row=await db.prepare(`SELECT proof_id,created_at,
@@ -78,22 +83,20 @@ export async function onRequestGet(c){
      age>=0&&age<=7*86400000;
     if(valid){proofId=row.proof_id;proofAt=row.created_at;}
    }
-   const counts=await db.prepare(`SELECT
-     (SELECT COUNT(*) FROM dnd_withdrawal_acks_728 a
-      JOIN dnd_withdrawal_outbox_728 w ON w.event_id=a.event_id
-      WHERE a.peer_app=? AND w.target_app=? AND a.peer_signature_verified=1
-      AND a.observed_live_response=1) AS manual,
-     (SELECT COUNT(*) FROM dnd_withdrawal_auto_acks_730 a
-      JOIN dnd_withdrawal_outbox_728 w ON w.event_id=a.event_id
-      WHERE a.peer_app=? AND w.target_app=? AND a.peer_signature_verified=1
-      AND a.observed_live_response=1) AS automatic,
-     (SELECT COUNT(*) FROM dnd_withdrawal_outbox_728 w
-      WHERE w.target_app=?) AS queued`).bind(target,target,target,target,target).first();
-   acks=Math.max(0,Number(counts?.manual||0)+Number(counts?.automatic||0));
-   held=Math.max(0,Number(counts?.queued||0)-acks);
+   // Count each outbox event once even when both receipt paths witnessed it.
+   const counts=await db.prepare(`SELECT COUNT(*) AS queued,COUNT(CASE WHEN
+     EXISTS(SELECT 1 FROM dnd_withdrawal_acks_728 a WHERE a.event_id=w.event_id
+       AND a.peer_app=w.target_app AND a.peer_signature_verified=1 AND a.observed_live_response=1)
+     OR EXISTS(SELECT 1 FROM dnd_withdrawal_auto_acks_730 a WHERE a.event_id=w.event_id
+       AND a.peer_app=w.target_app AND a.peer_signature_verified=1 AND a.observed_live_response=1)
+     THEN 1 END) AS verified FROM dnd_withdrawal_outbox_728 w WHERE w.target_app=?`).bind(target).first();
+   validate(counts,'queued verified');
+   if(counts.verified>counts.queued)throw Error('Invalid receipts');
+   acks=counts.verified;
+   held=counts.queued-acks;
   }catch{valid=false;proofId=null;proofAt=null;}
   peers.push({peer_app:target,configuration_present:cfg.ready,
-   state:!cfg.ready?'HOLD_PEER_CONFIG_REQUIRED':!valid?'HOLD_ORIGINAL_FRESH_SIGNED_PEER_PROOF':
+   state:acks===null?'HOLD_PEER_READ_FAILED':!cfg.ready?'HOLD_PEER_CONFIG_REQUIRED':!valid?'HOLD_ORIGINAL_FRESH_SIGNED_PEER_PROOF':
     'ORIGINAL_SIGNED_ENROLLMENT_PROOF_CURRENT',
    original_proof_id:proofId,original_proof_at:proofAt,
    original_verified_local_acks:acks,held_original_events:held,
@@ -115,7 +118,7 @@ export async function onRequestGet(c){
     independent_receiver_owner_attested:false,
     original_host_reboot_witness_verified:false,
     live_reporting_connection_verified:false,
-    next_step:!x.configuration_present?'ENROLL_ORIGINAL_CONFIG_PRIVATELY':
+    next_step:x.held_original_events===null?'RETRY_SOURCE_READ':!x.configuration_present?'ENROLL_ORIGINAL_CONFIG_PRIVATELY':
      x.state!=='ORIGINAL_SIGNED_ENROLLMENT_PROOF_CURRENT'?
       'PERFORM_OWNER_AUTHORIZED_ONE_USE_SIGNED_CHALLENGE':
       'OBTAIN_INDEPENDENT_ORIGINAL_RECEIVER_OWNER_ATTESTATION'})),
