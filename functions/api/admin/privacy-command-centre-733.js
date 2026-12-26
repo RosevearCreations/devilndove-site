@@ -20,13 +20,14 @@ export async function onRequestGet(c){
  if(!db)return reply(503,'HOLD_ORIGINAL_D1_UNAVAILABLE');
  try{
   const rows=(await db.prepare(`SELECT w.target_app,COUNT(*) AS total,
-   SUM(CASE WHEN a.event_id IS NOT NULL OR b.event_id IS NOT NULL THEN 1 ELSE 0 END) AS original_signed_ack,
-   SUM(CASE WHEN r.event_id IS NOT NULL THEN 1 ELSE 0 END) AS approved_local_sla_resolutions
+   SUM(EXISTS(SELECT 1 FROM dnd_withdrawal_acks_728 a WHERE a.event_id=w.event_id
+    AND a.peer_app=w.target_app AND a.peer_signature_verified=1 AND a.observed_live_response=1)
+    OR EXISTS(SELECT 1 FROM dnd_withdrawal_auto_acks_730 a WHERE a.event_id=w.event_id
+    AND a.peer_app=w.target_app AND a.peer_signature_verified=1 AND a.observed_live_response=1)) AS original_signed_ack,
+   SUM(EXISTS(SELECT 1 FROM dnd_privacy_sla_resolutions_733 r WHERE r.event_id=w.event_id)) AS approved_local_sla_resolutions
    FROM dnd_withdrawal_outbox_728 w
-   LEFT JOIN dnd_withdrawal_acks_728 a ON a.event_id=w.event_id
-   LEFT JOIN dnd_withdrawal_auto_acks_730 b ON b.event_id=w.event_id
-   LEFT JOIN dnd_privacy_sla_resolutions_733 r ON r.event_id=w.event_id
-   GROUP BY w.target_app`).all())?.results||[];
+   GROUP BY w.target_app`).all())?.results;
+  if(!Array.isArray(rows))throw Error();
   const tick=await db.prepare(`SELECT tick_id,tick_state,created_at,considered_events,
    signed_ack_count,held_events FROM dnd_privacy_schedule_receipts_730
    ORDER BY created_at DESC,tick_id DESC LIMIT 1`).first();
