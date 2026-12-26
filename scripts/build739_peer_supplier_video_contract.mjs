@@ -4,6 +4,18 @@ import {onRequestGet} from '../functions/api/admin/privacy-readiness-734.js';
 
 const root='https://devilndove.com',url=root+'/api/admin/privacy-readiness-734?review=peer739';
 const admin={ddModuleAccess:{allowed:true,user:{user_id:8,is_active:1,role:'admin'}}};
+import {moduleKeyForPath} from '../functions/api/_lib/appModuleRoutes.js';
+// The live middleware only supplies ddModuleAccess for registered routes.
+for(const route of [url,root+'/api/admin/privacy-readiness-734?review=recovery735',
+ root+'/api/admin/recovery-inbox-pilot-736']){
+ assert.equal(moduleKeyForPath(new URL(route).pathname),'it-platform');
+}
+for(const access of [{allowed:false,user:admin.ddModuleAccess.user},
+ {allowed:true,user:{user_id:8,is_active:0,role:'admin'}},
+ {allowed:true,user:{user_id:8,is_active:1,role:'member'}}]){
+ const result=await onRequestGet({request:new Request(url),env:{},data:{ddModuleAccess:access}});
+ assert.equal(result.status,401);
+}
 let called=0;
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async()=>{called++;throw Error('No external peer calls permitted in offline source gate')};
