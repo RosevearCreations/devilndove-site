@@ -118,30 +118,23 @@ function inferCategory(title = '', description = '') {
   return rules.find(([, pattern]) => pattern.test(haystack))?.[0] || '';
 }
 
-function amazonOfferDetails(product = {}, html = '') {
-  const rawOffers = Array.isArray(product?.offers) ? product.offers : (product?.offers ? [product.offers] : []);
-  let price = 0;
-  let currency = '';
-  for (const offer of rawOffers) {
-    const value = Number(offer?.price ?? offer?.lowPrice ?? offer?.highPrice ?? 0);
-    if (Number.isFinite(value) && value > 0) { price = value; currency = normalizeText(offer?.priceCurrency || currency).toUpperCase(); break; }
+function amazonOfferDetails(product = {}) {
+  // Only a concrete price and currency on the same offer can suggest a cost.
+  // Never scan unrelated listings, aggregate ranges or page-wide metadata.
+  const offers = Array.isArray(product.offers) ? product.offers.slice(0, 32) : [product.offers];
+  for (const offer of offers) {
+    const price = offer?.price;
+    if (!['number','string'].includes(typeof price) || !/^\d{1,12}(?:\.\d{1,2})?$/.test(String(price).trim())) continue;
+    const value = Number(price);
+    if (!value) continue;
+    const currency = typeof offer.priceCurrency === 'string' ? offer.priceCurrency.trim().toUpperCase() : '';
+    return {
+      current_price_currency: /^[A-Z]{3}$/.test(currency) ? currency : '',
+      current_price_cents: currency === 'CAD' ? Math.round(value * 100) : 0,
+      current_price_value: value
+    };
   }
-  if (!currency) {
-    const match = String(html || '').match(/itemprop=["']priceCurrency["'][^<>]+content=["']([A-Z]{3})["']/i)
-      || String(html || '').match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/i);
-    if (match?.[1]) currency = String(match[1]).toUpperCase();
-  }
-  if (!price) {
-    const match = String(html || '').match(/itemprop=["']price["'][^<>]+content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i)
-      || String(html || '').match(/"price"\s*:\s*"?(\d+(?:\.\d{1,2})?)/i);
-    const value = Number(match?.[1] || 0);
-    if (Number.isFinite(value) && value > 0) price = value;
-  }
-  return {
-    current_price_currency: currency,
-    current_price_cents: currency === 'CAD' && price > 0 ? Math.round(price * 100) : 0,
-    current_price_value: price > 0 ? price : 0
-  };
+  return { current_price_currency: '', current_price_cents: 0, current_price_value: 0 };
 }
 
 function inferPackageUnits(title = '') {
@@ -321,7 +314,7 @@ export async function onRequestPost(context) {
   const brand = normalizeText(typeof product.brand === 'object' ? product.brand?.name : product.brand).slice(0, 120);
   const sku = normalizeText(product.sku || product.mpn || asin).slice(0, 120);
   const category = normalizeText(product.category || inferCategory(title, description)).toLowerCase().slice(0, 120);
-  const offer = amazonOfferDetails(product, html);
+  const offer = amazonOfferDetails(product);
   const packageInfo = inferPackageUnits(title);
 
   // Inventory preview is lightweight; detailed supplier declarations are optional and review-only.

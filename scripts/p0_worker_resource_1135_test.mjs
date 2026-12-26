@@ -40,6 +40,24 @@ try {
   globalThis.fetch=async()=>new Response(ld('First product')+ld('Later product'));
   const valid=await onRequestPost({request:req(),env:{DB:db}});
   assert.equal((await valid.json()).draft.item_name,'First product');
+  // Syndicated pages can include multiple unrelated prices and currencies.
+  const priceDraft=async(offers,suffix='')=>{
+    const item={'@type':'Product',name:'Synthetic maple blanks',offers};
+    globalThis.fetch=async()=>new Response('<script type="application/ld+json">'+JSON.stringify(item)+'</script>'+suffix);
+    const result=await onRequestPost({request:req(),env:{DB:db}});
+    assert.equal(result.status,200);
+    return (await result.json()).draft;
+  };
+  const other='<script type="application/ld+json">{"@type":"Product","offers":{"priceCurrency":"CAD","price":"39.99"}}</script>';
+  assert.equal((await priceDraft({price:'14.25'},other)).current_price_cents,0,'never borrow CAD from another listing');
+  assert.equal((await priceDraft([],other)).current_price_cents,0);
+  assert.equal((await priceDraft([{price:'7.25'},{priceCurrency:'CAD'}])).current_price_cents,0);
+  assert.equal((await priceDraft({price:'14.25',priceCurrency:'cad'})).current_price_cents,1425);
+  assert.equal((await priceDraft({price:'9.99',priceCurrency:'USD'},other)).current_price_cents,0);
+  assert.equal((await priceDraft({lowPrice:'5',highPrice:'60',priceCurrency:'CAD'})).current_price_cents,0);
+  for(const price of ['3.555',true,'1e9',-4,'9999999999999999999']){
+    assert.equal((await priceDraft({price,priceCurrency:'CAD'})).current_price_cents,0);
+  }
 } finally {globalThis.fetch=originalFetch;}
 console.log('P0 #1135 bounded preview, redirect denial, authorization, cancellation and streaming source checks PASS');
 
