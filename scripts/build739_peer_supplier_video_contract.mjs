@@ -15,7 +15,7 @@ try{
  let counts=0;
  const db={prepare(sql){assert.ok(sql.startsWith('SELECT'));return {bind(...values){
   assert.ok(['ai-data-platform','rosevear-ai-hub','rosevear-comms-hub'].includes(values[0]));
-  return {async first(){counts++;return {manual:0,automatic:0,queued:0}}};
+  return {async first(){counts++;return {verified:0,queued:0}}};
  }};}};
  const x=await onRequestGet({request:new Request(url),env:{DB:db},data:admin});
  assert.equal(x.status,200);const p=await x.json();
@@ -34,6 +34,29 @@ try{
  assert.equal(p.secret_values_exposed,false);
  assert.equal(p.customer_identifiers_exposed,false);
  assert.equal(counts,3);assert.equal(called,0);
+ assert.ok(p.peers.every(r=>r.original_verified_local_acks===0 && r.held_original_events===0));
+ const {DatabaseSync}=await import('node:sqlite');
+ const sql=new DatabaseSync(':memory:');
+ try {
+  sql.exec(`
+   CREATE TABLE dnd_withdrawal_outbox_728(event_id TEXT PRIMARY KEY,target_app TEXT);
+   CREATE TABLE dnd_withdrawal_acks_728(event_id TEXT,peer_app TEXT,peer_signature_verified INTEGER,observed_live_response INTEGER);
+   CREATE TABLE dnd_withdrawal_auto_acks_730 AS SELECT * FROM dnd_withdrawal_acks_728;
+   INSERT INTO dnd_withdrawal_outbox_728 VALUES ('A','ai-data-platform'),('B','ai-data-platform'),('C','rosevear-ai-hub');
+   INSERT INTO dnd_withdrawal_acks_728 VALUES ('A','ai-data-platform',1,1),('B','rosevear-ai-hub',1,1),('B','ai-data-platform',0,1);
+   INSERT INTO dnd_withdrawal_auto_acks_730 VALUES ('A','ai-data-platform',1,1),('B','ai-data-platform',1,0),('C','rosevear-ai-hub',1,1);
+  `);
+  const DB={prepare(query){return {bind(...args){return {first:async()=>sql.prepare(query).get(...args)}}}}};
+  for(const route of [url,url.split('?')[0]]){
+   const result=await (await onRequestGet({request:new Request(route),env:{DB},data:admin})).json();
+   assert.deepEqual(result.peers.map(r=>[r.original_verified_local_acks,r.held_original_events]),[[1,1],[1,0],[0,0]]);
+  }
+  sql.exec('DROP TABLE dnd_withdrawal_auto_acks_730');
+  const unavailable=await (await onRequestGet({request:new Request(url),env:{DB},data:admin})).json();
+  assert.ok(unavailable.peers.every(r=>r.state==='HOLD_PEER_READ_FAILED' &&
+    r.original_verified_local_acks===null && r.held_original_events===null && r.next_step==='RETRY_SOURCE_READ'));
+  assert.equal(called,0);
+ }finally{sql.close()}
  const raw=JSON.stringify(p);
  for(const forbidden of ['RESEND_API_KEY','DND728_PEER_AI_DATA_PLATFORM_HMAC_KEY_B64URL','password_hash']){
   assert.ok(!raw.includes(forbidden),forbidden);

@@ -763,6 +763,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     cross_application_statistics_enabled:data.cross_application_statistics_enabled,
     original_windows_host_reboot_event_verified:data.original_windows_host_reboot_event_verified,
     peers:(data.peers||[]).map(p=>({peer:p.peer_app,state:p.state,proof_at:p.original_proof_at,
+     verified_events:p.original_verified_local_acks,pending_events:p.held_original_events,
      next_step:p.next_step,independent_owner_attested:p.independent_receiver_owner_attested}))},null,2);
   }catch{out.textContent='HOLD — verified Admin and original D1 must be available. No source connection was made.';}
   finally{button.disabled=false;}
