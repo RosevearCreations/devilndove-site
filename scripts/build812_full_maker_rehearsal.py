@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
 TESTS = {
+    "private_plans_814": [PY, "scripts/test_private_plans.py"],
     "maker_journeys_455": [PY, "scripts/release467_build455_maker_journey_acceptance.py"],
     "workshop_lifecycle_audit": ["node", "--test", "scripts/release467_build657_workshop_production_lifecycle.test.mjs"],
     "commissions_and_invoicing": ["node", "--test", "scripts/release467_build661_commissions_invoicing_profitability.test.mjs"],
@@ -31,7 +32,7 @@ TESTS = {
 }
 # Named execution groups are evidence coverage, not one connected live transaction.
 GROUPS = {
-    "make_and_learn": ["maker_journeys_455", "workshop_lifecycle_audit", "repeat_recipe", "supplier_tool_review", "portfolio_management"],
+    "make_and_learn": ["private_plans_814", "maker_journeys_455", "workshop_lifecycle_audit", "repeat_recipe", "supplier_tool_review", "portfolio_management"],
     "inventory_to_aftercare": ["stock_race", "sale_to_passport", "transfer_consent", "ledger_reconciliation"],
     "commission_and_checkout": ["commissions_and_invoicing", "checkout_tax", "order_reconciliation"],
     "private_content_and_dovlin": ["publication_consent", "dovlin_rights", "privacy_session_accessibility"],

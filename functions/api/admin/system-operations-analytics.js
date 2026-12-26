@@ -6,9 +6,9 @@ export async function onRequestGet({request,env}){
  const user=await getAdminUserFromRequest(request,env);
  if(!user)return json({ok:false,error:'Admin authentication required'},401);
  const db=getDb(env);if(!db)return json({ok:false,error:'Database binding unavailable'},503);
- const url=new URL(request.url),signed=url.searchParams.get('review')==='signed-workshop-summary';
+ const params=new URL(request.url).searchParams,signed=['review','target','challenge'].some(k=>params.has(k));
  if(signed){
-  if(url.searchParams.size!==3||!['ai-data-platform','rosevear-comms-hub','rosevear-ai-hub'].includes(url.searchParams.get('target'))||!/^[a-f0-9]{64}$/.test(url.searchParams.get('challenge')||''))return json({ok:false,code:'WORKSHOP_SIGNED_SCOPE_INVALID'},400);
+  if(params.get('review')!=='signed-workshop-summary'||params.size!==3||!['ai-data-platform','rosevear-comms-hub','rosevear-ai-hub'].includes(params.get('target'))||!/^[a-f0-9]{64}$/.test(params.get('challenge')||''))return json({ok:false,code:'WORKSHOP_SIGNED_SCOPE_INVALID'},400);
   if(env.ROSEVEAR_WORKSHOP_SUMMARY_ENABLED!=='true'||!env.ROSEVEAR_WORKSHOP_SUMMARY_PRIVATE_KEY_PEM||!/^[a-f0-9]{40}$/.test(env.CF_PAGES_COMMIT_SHA||''))return json({ok:false,code:'WORKSHOP_SIGNER_NOT_ENROLLED',receiverVerified:false},503);
  }
  const sources={
@@ -28,7 +28,7 @@ export async function onRequestGet({request,env}){
   if(signed){
    const pem=String(env.ROSEVEAR_WORKSHOP_SUMMARY_PRIVATE_KEY_PEM).replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s+/g,'');
    const key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),c=>c.charCodeAt(0)),{name:'Ed25519'},false,['sign']);
-   const proof=await signWorkshopSummary810(summarize(grouped),{target:url.searchParams.get('target'),challenge:url.searchParams.get('challenge'),sourceCommit:env.CF_PAGES_COMMIT_SHA,signer:async bytes=>new Uint8Array(await crypto.subtle.sign('Ed25519',key,bytes))});
+   const proof=await signWorkshopSummary810(summarize(grouped),{target:params.get('target'),challenge:params.get('challenge'),sourceCommit:env.CF_PAGES_COMMIT_SHA,signer:async bytes=>new Uint8Array(await crypto.subtle.sign('Ed25519',key,bytes))});
    if(!proof)return json({ok:false,code:'WORKSHOP_SIGNER_HOLD',receiverVerified:false},503);
    return json({ok:true,workshop_summary_build:810,...proof});
   }
