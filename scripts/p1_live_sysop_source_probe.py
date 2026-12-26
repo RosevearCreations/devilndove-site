@@ -97,8 +97,17 @@ def probe(origin,pem):
         report["invalid_challenge_status"]=request(origin,PATH,headers={"x-rosevear-telemetry-challenge":"invalid"})[0]
         report["method_denial_status"]=request(origin,PATH,"POST")[0]
         report["query_scope_denial_status"]=request(origin,PATH+"?test=1",headers={"x-rosevear-telemetry-challenge":secrets.token_hex(32)})[0]
-        report["private_unauthorized_status"]=request(origin,"/api/integration/v1/shell/health")[0]
-        report["negative_checks_pass"]=report["missing_challenge_status"]==400 and report["invalid_challenge_status"]==400 and report["method_denial_status"]==405 and report["query_scope_denial_status"]==404 and report["private_unauthorized_status"] in (401,403,503)
+        status,private,cache=request(origin,"/api/integration/v1/shell/health")
+        report["private_unauthorized_status"]=status
+        # A platform outage or an HTML error must not count as the shell's explicit hold.
+        report["private_shell_hold"]=status==503 and private=={
+            "status":"HOLD_ORIGINAL_SIGNER_CHILD_ISOLATION_AND_TEST_APPROVAL",
+            "contract":"rosevear.shell.nonproduction.v1","shell_id":"devilndove",
+            "connection_state":"DISCONNECTED / HOLD","authenticated":False,
+            "child_data_included":False,"customer_data_included":False,
+            "provider_operations_enabled":False,"original_source_signer_verified":False
+        } and "no-store" in {v.strip().lower() for v in cache.split(",")}
+        report["negative_checks_pass"]=report["missing_challenge_status"]==400 and report["invalid_challenge_status"]==400 and report["method_denial_status"]==405 and report["query_scope_denial_status"]==404 and (status in (401,403) or report["private_shell_hold"])
     except Exception as exc: report["probe_error"]=type(exc).__name__
     report["source_acceptance_pass"]=bool(report["source_signed_verified"] and report.get("negative_checks_pass") and "probe_error" not in report)
     print("P1_LIVE_SOURCE_PROBE",json.dumps(report,sort_keys=True))
