@@ -14,7 +14,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 opener=urllib.request.build_opener(NoRedirect())
 def request(origin,path,method="GET",headers=None):
-    req=urllib.request.Request(origin+path,headers={"Accept":"application/json",**(headers or {})},method=method)
+    req=urllib.request.Request(origin+path,headers={"User-Agent":"devilndove-sysop-verification/1.0","Cache-Control":"no-cache","Accept":"application/json",**(headers or {})},method=method)
     try: res=opener.open(req,timeout=15)
     except urllib.error.HTTPError as err: res=err
     with res:
@@ -24,7 +24,12 @@ def request(origin,path,method="GET",headers=None):
         except (UnicodeError,ValueError): body={}
         return res.status,body,res.headers.get("Cache-Control","")
 def gh(path):
-    return subprocess.check_output(["gh","api",path],timeout=40)
+    # Provisioning job logs contain ANSI formatting. Capture them only in memory.
+    # Only the two typed public evidence records below may be parsed.
+    args=["gh","api",path]
+    if re.fullmatch(rf"repos/{REPO}/actions/jobs/[0-9]+/logs",path):
+        args.append("--allow-escape-sequences")
+    return subprocess.check_output(args,timeout=40)
 def original_public_key():
     runs=json.loads(gh(f"repos/{REPO}/actions/workflows/aidp-build432-cloudflare-signer-provision.yml/runs?branch=main&status=success&per_page=10"))["workflow_runs"]
     if not runs: raise ValueError("original_provisioning_run_missing")
@@ -92,8 +97,17 @@ def probe(origin,pem):
         report["invalid_challenge_status"]=request(origin,PATH,headers={"x-rosevear-telemetry-challenge":"invalid"})[0]
         report["method_denial_status"]=request(origin,PATH,"POST")[0]
         report["query_scope_denial_status"]=request(origin,PATH+"?test=1",headers={"x-rosevear-telemetry-challenge":secrets.token_hex(32)})[0]
-        report["private_unauthorized_status"]=request(origin,"/api/integration/v1/shell/health")[0]
-        report["negative_checks_pass"]=report["missing_challenge_status"]==400 and report["invalid_challenge_status"]==400 and report["method_denial_status"]==405 and report["query_scope_denial_status"]==404 and report["private_unauthorized_status"] in (401,403,503)
+        status,private,cache=request(origin,"/api/integration/v1/shell/health")
+        report["private_unauthorized_status"]=status
+        # A platform outage or an HTML error must not count as the shell's explicit hold.
+        report["private_shell_hold"]=status==503 and private=={
+            "status":"HOLD_ORIGINAL_SIGNER_CHILD_ISOLATION_AND_TEST_APPROVAL",
+            "contract":"rosevear.shell.nonproduction.v1","shell_id":"devilndove",
+            "connection_state":"DISCONNECTED / HOLD","authenticated":False,
+            "child_data_included":False,"customer_data_included":False,
+            "provider_operations_enabled":False,"original_source_signer_verified":False
+        } and "no-store" in {v.strip().lower() for v in cache.split(",")}
+        report["negative_checks_pass"]=report["missing_challenge_status"]==400 and report["invalid_challenge_status"]==400 and report["method_denial_status"]==405 and report["query_scope_denial_status"]==404 and (status in (401,403) or report["private_shell_hold"])
     except Exception as exc: report["probe_error"]=type(exc).__name__
     report["source_acceptance_pass"]=bool(report["source_signed_verified"] and report.get("negative_checks_pass") and "probe_error" not in report)
     print("P1_LIVE_SOURCE_PROBE",json.dumps(report,sort_keys=True))
@@ -102,7 +116,7 @@ if __name__=="__main__":
     pem=None
     try:
         pem,fp,run=original_public_key()
-        print("P1_ORIGINAL_SOURCE_PUBLIC_KEY_EVIDENCE",json.dumps({"run_id":run,"spki_sha256":fp}))
+        print("P1_ORIGINAL_SOURCE_PUBLIC_KEY_EVIDENCE",json.dumps({"run_id":run,"fingerprint_verified":True}))
     except Exception as exc: print("P1_ORIGINAL_SOURCE_KEY_EVIDENCE_UNAVAILABLE",type(exc).__name__)
     reports=[probe(origin,pem) for origin in ORIGINS]
     if "DND_EXPECTED_MAIN_SHA" in os.environ and not all(r["source_acceptance_pass"] for r in reports):

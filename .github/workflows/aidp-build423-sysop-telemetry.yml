@@ -1,8 +1,15 @@
 name: AIDP Build 423 Sysop Telemetry
 on:
+  workflow_run:
+    workflows: ["Production Pages Deploy"]
+    branches: [main]
+    types: [completed]
   pull_request:
     branches: [dev, main]
     paths:
+      - '.github/workflows/aidp-build423-sysop-telemetry.yml'
+      - 'scripts/p1_live_sysop_source_probe.py'
+      - 'scripts/test_p1_sysop_probe.py'
       - 'functions/api/_lib/sysopTelemetry423.mjs'
       - 'functions/internal/rosevear/sysop/telemetry/v1.js'
       - 'scripts/aidp_build423_sysop_telemetry.test.mjs'
@@ -10,6 +17,9 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/aidp-build423-sysop-telemetry.yml'
+      - 'scripts/p1_live_sysop_source_probe.py'
+      - 'scripts/test_p1_sysop_probe.py'
       - 'functions/api/_lib/sysopTelemetry423.mjs'
       - 'functions/internal/rosevear/sysop/telemetry/v1.js'
       - 'scripts/aidp_build423_sysop_telemetry.test.mjs'
@@ -17,6 +27,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,3 +37,42 @@ jobs:
       - run: node --check functions/api/_lib/sysopTelemetry423.mjs
       - run: node --check functions/internal/rosevear/sysop/telemetry/v1.js
       - run: node --test scripts/aidp_build423_sysop_telemetry.test.mjs
+      - run: python3 scripts/test_p1_sysop_probe.py
+  source-proof:
+    if: >-
+      github.repository == 'RosevearCreations/devilndove-site' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main') ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Resolve trusted production revision
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -eu
+          revision="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            test "$DEPLOYED_SHA" = "$revision"
+          fi
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || steps.release.outputs.sha }}
+          persist-credentials: false
+      - name: Verify current source on both origins without claiming receiver acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DND_EXPECTED_MAIN_SHA: ${{ steps.release.outputs.sha }}
+        run: python3 scripts/p1_live_sysop_source_probe.py
