@@ -50,3 +50,62 @@ test('810 signed aggregate excludes private source rows and separates receiver/a
  assert.equal((await reviewWorkshopReceipts810({...input,now:now+60000})).signedClaimsCorrelated,false);
  assert.equal((await reviewWorkshopReceipts810({...input,readback:null})).signedClaimsCorrelated,false);
 });
+
+import {onRequestGet as analytics} from '../functions/api/admin/system-operations-analytics.js';
+import {generateKeyPairSync} from 'node:crypto';
+
+test('810 signed request never falls back to ordinary analytics, even with an incomplete scope',async()=>{
+ const path='https://synthetic.invalid/api/admin/system-operations-analytics';
+ const challenge='5'.repeat(64),sourceCommit='a'.repeat(40);
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const key=await crypto.subtle.importKey('spki',publicKey.export({format:'der',type:'spki'}),'Ed25519',false,['verify']);
+ let reads=0,fail=false;
+ const DB={prepare(sql){
+   assert.match(sql,/^\s*SELECT/i);
+   return {
+     bind(){return this},
+     first:async()=>({user_id:1,resolved_user_id:1,is_active:1,role:'admin'}),
+     all:async()=>{
+       assert.match(sql,/LIMIT 101$/);
+       reads++;
+       if(fail && sql.includes('FROM creative_work_projects'))return {success:false};
+       return {success:true,results:Array.from({length:101},()=>({project_status:'active',private:'DO_NOT_SEND'}))};
+     }
+   };
+ }};
+ const env={DB,CF_PAGES_COMMIT_SHA:sourceCommit,ROSEVEAR_WORKSHOP_SUMMARY_ENABLED:'true',
+   ROSEVEAR_WORKSHOP_SUMMARY_PRIVATE_KEY_PEM:privateKey.export({format:'pem',type:'pkcs8'})};
+ const run=(params,settings=env,auth=true)=>analytics({env:settings,request:new Request(path+'?'+params,
+   {headers:auth?{Authorization:'Bearer synthetic-only'}:{}})});
+ const query='review=signed-workshop-summary&challenge='+challenge+'&target=';
+ assert.equal((await run(query+'ai-data-platform',env,false)).status,401);
+ for(const bad of ['target=ai-data-platform','challenge='+challenge,'review=unknown',
+   'review=ordinary&'+query+'ai-data-platform',query+'yw',query+'ai-data-platform&extra=1']){
+   assert.equal((await run(bad)).status,400);
+ }
+ assert.equal((await run(query+'ai-data-platform',{DB})).status,503);
+ assert.equal(reads,0);
+ for(const target of ['ai-data-platform','rosevear-comms-hub','rosevear-ai-hub']){
+   const result=await run(query+target);
+   assert.equal(result.status,200);
+   assert.match(result.headers.get('cache-control'),/no-store/);
+   const data=await result.json();
+   assert.equal(data.networkSent,false);
+   assert.equal(data.receiverVerified,false);
+   assert.equal(data.committedReadbackVerified,false);
+   assert.ok(!JSON.stringify(data).includes('DO_NOT_SEND'));
+   const {payload,signature}=data.envelope;
+   assert.equal(payload.audience,target);
+   assert.equal(payload.sourceCommit,sourceCommit);
+   assert.equal(payload.challenge,challenge);
+   assert.equal(payload.aggregate.counts.activeProjects,100);
+   assert.equal(payload.aggregate.limits.projects.truncated,true);
+   assert.ok(await crypto.subtle.verify('Ed25519',key,Buffer.from(signature,'hex'),bytes(payload)));
+ }
+ assert.equal(reads,21);
+ assert.equal((await (await run('')).json()).modules.projects.active,100);
+ fail=true;
+ const incomplete=await run(query+'ai-data-platform');
+ assert.equal(incomplete.status,503);
+ assert.equal((await incomplete.json()).envelope,undefined);
+});
