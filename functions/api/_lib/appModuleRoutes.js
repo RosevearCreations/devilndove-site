@@ -264,6 +264,8 @@ const FINANCIAL_ADMIN_APIS = Object.freeze([
   '/api/payment-providers',
 ]);
 const IT_ADMIN_APIS = Object.freeze([
+  '/api/admin/privacy-readiness-734',
+  '/api/admin/recovery-inbox-pilot-736',
   '/api/admin/privacy-retry-audit-741',
   '/api/admin/privacy-sender-ceremony-740',
   '/api/admin/account-help-review-738',
