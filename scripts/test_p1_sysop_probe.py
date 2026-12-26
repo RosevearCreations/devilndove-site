@@ -42,6 +42,14 @@ console.log(JSON.stringify([publicKey.export({format:'pem',type:'spki'}),respons
         self.assertFalse(report["central_ack_verified"] or report["private_peer_verified"])
         return report["source_acceptance_pass"]
 
+    def test_only_job_log_is_captured_as_raw_bytes(self):
+        raw=b"\\x1b[31mexample\\x1b[0m"
+        with patch.object(source.subprocess,"check_output",return_value=raw) as run:
+            self.assertEqual(source.gh(f"repos/{source.REPO}/actions/jobs/12/logs"),raw)
+            self.assertIn("--allow-escape-sequences",run.call_args.args[0])
+            source.gh(f"repos/{source.REPO}/actions/runs/12/jobs")
+            self.assertNotIn("--allow-escape-sequences",run.call_args.args[0])
+
     def test_source_only(self):
         self.assertTrue(self.exercise())
     def test_rejections(self):

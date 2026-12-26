@@ -14,7 +14,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 opener=urllib.request.build_opener(NoRedirect())
 def request(origin,path,method="GET",headers=None):
-    req=urllib.request.Request(origin+path,headers={"Accept":"application/json",**(headers or {})},method=method)
+    req=urllib.request.Request(origin+path,headers={"User-Agent":"devilndove-sysop-verification/1.0","Cache-Control":"no-cache","Accept":"application/json",**(headers or {})},method=method)
     try: res=opener.open(req,timeout=15)
     except urllib.error.HTTPError as err: res=err
     with res:
@@ -24,7 +24,12 @@ def request(origin,path,method="GET",headers=None):
         except (UnicodeError,ValueError): body={}
         return res.status,body,res.headers.get("Cache-Control","")
 def gh(path):
-    return subprocess.check_output(["gh","api",path],timeout=40)
+    # Provisioning job logs contain ANSI formatting. Capture them only in memory.
+    # Only the two typed public evidence records below may be parsed.
+    args=["gh","api",path]
+    if re.fullmatch(rf"repos/{REPO}/actions/jobs/[0-9]+/logs",path):
+        args.append("--allow-escape-sequences")
+    return subprocess.check_output(args,timeout=40)
 def original_public_key():
     runs=json.loads(gh(f"repos/{REPO}/actions/workflows/aidp-build432-cloudflare-signer-provision.yml/runs?branch=main&status=success&per_page=10"))["workflow_runs"]
     if not runs: raise ValueError("original_provisioning_run_missing")
@@ -102,7 +107,7 @@ if __name__=="__main__":
     pem=None
     try:
         pem,fp,run=original_public_key()
-        print("P1_ORIGINAL_SOURCE_PUBLIC_KEY_EVIDENCE",json.dumps({"run_id":run,"spki_sha256":fp}))
+        print("P1_ORIGINAL_SOURCE_PUBLIC_KEY_EVIDENCE",json.dumps({"run_id":run,"fingerprint_verified":True}))
     except Exception as exc: print("P1_ORIGINAL_SOURCE_KEY_EVIDENCE_UNAVAILABLE",type(exc).__name__)
     reports=[probe(origin,pem) for origin in ORIGINS]
     if "DND_EXPECTED_MAIN_SHA" in os.environ and not all(r["source_acceptance_pass"] for r in reports):
