@@ -26,6 +26,20 @@ try {
   globalThis.fetch=async()=>new Response('<html>'+ '<'.repeat(120000));
   const malformed=await onRequestPost({request:req(),env:{DB:db}});
   assert.equal(malformed.status,200);assert.equal((await malformed.json()).draft.item_name,'');
+  let stopped=false,fragments=0;
+  globalThis.fetch=async()=>new Response(new ReadableStream({
+    pull(c){fragments++;c.enqueue(new Uint8Array([65]))},
+    cancel(){stopped=true}
+  }));
+  const tiny=await onRequestPost({request:req(),env:{DB:db}});
+  assert.equal(tiny.status,502);
+  assert.equal(stopped,true);
+  assert.ok(fragments<=257);
+  assert.equal((await tiny.json()).asin,'B0BTJF9CDT');
+  const ld=name=>'<script type="application/ld+json">'+JSON.stringify({'@type':'Product',name})+'</script>';
+  globalThis.fetch=async()=>new Response(ld('First product')+ld('Later product'));
+  const valid=await onRequestPost({request:req(),env:{DB:db}});
+  assert.equal((await valid.json()).draft.item_name,'First product');
 } finally {globalThis.fetch=originalFetch;}
 console.log('P0 #1135 bounded preview, redirect denial, authorization, cancellation and streaming source checks PASS');
 
@@ -42,3 +56,41 @@ const load=inventory.slice(inventory.indexOf('async function loadList('),invento
 assert.match(load,/queuedListRefresh=listLoadPromise\.then/);
 assert.match(load,/requestedPage!==inventoryPage/);
 console.log('P0 #1135 duplicate PWA initialization and inventory refresh source checks PASS');
+
+const previewSource=inventory.slice(inventory.indexOf('let pendingAmazonPreview='),inventory.indexOf('function updateSiteInventoryImagePreview'));
+const fields={
+ siteInventoryAmazonImportUrl:{value:'https://www.amazon.ca/dp/B0BTJF9CDT'},
+ siteInventoryAmazonImportType:{value:'supply'},
+ siteInventoryAmazonPreviewButton:{disabled:false}
+};
+const pending=[],applied=[],messages=[];
+const preview=vm.runInNewContext(previewSource+';({previewAmazonLink,cancelAmazonPreview})',{
+ AbortController, document:{getElementById:id=>fields[id]},
+ window:{DDAuth:{apiFetch:(_,options)=>new Promise((resolve,reject)=>pending.push({options,resolve,reject}))}},
+ setAmazonLinkPreviewStatus:message=>messages.push(message),readApiPayload:async data=>data,
+ applyAmazonDraft:draft=>applied.push(draft.item_name)
+});
+const first=preview.previewAmazonLink();
+await preview.previewAmazonLink();
+assert.equal(pending.length,1,'Enter while busy must not duplicate the POST');
+preview.cancelAmazonPreview();
+assert.equal(pending[0].options.signal.aborted,true);
+const second=preview.previewAmazonLink();
+pending[0].resolve({draft:{item_name:'obsolete'}});
+await first;
+assert.equal(fields.siteInventoryAmazonPreviewButton.disabled,true);
+assert.deepEqual(applied,[]);
+pending[1].resolve({draft:{item_name:'current'}});
+await second;
+assert.deepEqual(applied,['current']);
+const changed=preview.previewAmazonLink();
+fields.siteInventoryAmazonImportType.value='tool';
+pending[2].resolve({draft:{item_name:'wrong type'}});
+await changed;
+assert.deepEqual(applied,['current']);
+const failed=preview.previewAmazonLink();
+pending[3].reject(new Error('Temporary failure'));
+await failed;
+assert.match(messages.at(-1),/Temporary failure/);
+assert.equal(fields.siteInventoryAmazonPreviewButton.disabled,false);
+console.log('P0 #1135 fragmented stream, duplicate submission and stale preview checks PASS');
