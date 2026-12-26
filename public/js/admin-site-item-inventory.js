@@ -370,10 +370,10 @@ preview.innerHTML='<div class="site-inventory-image-placeholder small">No image 
 return;
 }
 preview.innerHTML=`
-      <div class="site-inventory-image-preview-card">
-        <img src="${escapeHtml(imageUrl)}" alt="Inventory item preview" loading="lazy" onerror="this.closest('.site-inventory-image-preview-card').classList.add('is-broken')"/>
-        <a class="small" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer">Open image URL</a>
-      </div>`;
+ <div class="site-inventory-image-preview-card">
+  <img src="${escapeHtml(imageUrl)}" alt="Inventory item preview" loading="lazy" onerror="this.closest('.site-inventory-image-preview-card').classList.add('is-broken')"/>
+  <a class="small" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer">Open image URL</a>
+ </div>`;
 }
 
 function syncCategoryPresetSelection(value,processId=0){
@@ -567,9 +567,9 @@ const statusCounts=data.match_status_counts && typeof data.match_status_counts==
 ? Object.entries(data.match_status_counts).map(([key,value])=> `${escapeHtml(key)} ${escapeHtml(String(value))}`).join(' • ')
 :'';
 el.innerHTML=`
-      <strong>Last D1 reconciliation result</strong>
-      <div class="small">Scanned ${escapeHtml(String(Number(data.scanned || 0)))} • synced ${escapeHtml(String(Number(data.synced || 0)))} • inserted ${escapeHtml(String(Number(data.inserted || 0)))} • updated ${escapeHtml(String(Number(data.updated || 0)))} • failed ${escapeHtml(String(Number(data.failed || 0)))}</div>
-      <div class="small">This reconciliation copies missing D1 catalog rows into inventory in small batches and fills safe descriptive fields. It does not run Amazon matching or overwrite reviewed quantities, unit conversions, or costs.</div>
+ <strong>Last D1 reconciliation result</strong>
+ <div class="small">Scanned ${escapeHtml(String(Number(data.scanned || 0)))} • synced ${escapeHtml(String(Number(data.synced || 0)))} • inserted ${escapeHtml(String(Number(data.inserted || 0)))} • updated ${escapeHtml(String(Number(data.updated || 0)))} • failed ${escapeHtml(String(Number(data.failed || 0)))}</div>
+ <div class="small">This reconciliation copies missing D1 catalog rows into inventory in small batches and fills safe descriptive fields. It does not run Amazon matching or overwrite reviewed quantities, unit conversions, or costs.</div>
       ${statusCounts ? `<div class="small">Statuses:${statusCounts}</div>` : ''}
       ${errors}`;
 el.style.display='block';
@@ -665,17 +665,17 @@ const requested=Array.isArray(data?.requested_changes)
 :'';
 
 const table=rows.length ? `
-      <div class="table-wrap" style="margin-top:10px">
-        <table style="width:100%;border-collapse:collapse">
-          <thead>
-            <tr>
-              <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Item</th>
-              <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Type</th>
-              <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Current Cost</th>
-              <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Preview Cost</th>
-            </tr>
-          </thead>
-          <tbody>
+ <div class="table-wrap" style="margin-top:10px">
+  <table style="width:100%;border-collapse:collapse">
+  <thead>
+   <tr>
+   <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Item</th>
+   <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Type</th>
+   <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Current Cost</th>
+   <th style="text-align:left;padding:8px;border-bottom:1px solid #ddd">Preview Cost</th>
+   </tr>
+  </thead>
+  <tbody>
             ${rows.map((row) => `
 <tr>
 <td style="padding:8px;border-bottom:1px solid #ddd"><strong>${escapeHtml(row.item_name || '')}</strong><div class="small">#${escapeHtml(row.site_item_inventory_id)} · ${escapeHtml(row.category || '—')}</div></td>
@@ -684,13 +684,13 @@ const table=rows.length ? `
 <td style="padding:8px;border-bottom:1px solid #ddd">${escapeHtml(fmtMoney(row.preview_unit_cost_cents || 0))}</td>
 </tr>
 `).join('')}
-          </tbody>
-        </table>
-      </div>
+  </tbody>
+  </table>
+ </div>
     `:'<div class="small" style="margin-top:10px">No preview rows were returned.</div>';
 
 setBulkPreview(`
-      <div><strong>Preview</strong> · ${selectionLabel} · ${escapeHtml(String(Number(data?.matched_count || 0)))} matched inventory item(s)</div>
+ <div><strong>Preview</strong> · ${selectionLabel} · ${escapeHtml(String(Number(data?.matched_count || 0)))} matched inventory item(s)</div>
       ${requested ? `<ul style="margin:8px 0 0 18px">${requested}</ul>` : ''}
       ${table}
     `);
@@ -836,181 +836,181 @@ function render(){
 if (rendered) return;
 rendered=true;
 mountEl.innerHTML=`
-      <div class="card" style="margin-top:18px">
-        <h3 style="margin-top:0">Tools &amp; Supplies Inventory Operations</h3>
-        <p class="small" style="margin-top:0">Track quantities, reorder lists, do-not-reuse flags, supplier details, item images, movement history, and bulk unit-cost changes for tariffs, shipping, or packaging increases.</p>
-        <div id="siteInventoryMessage" class="small" style="display:none;margin-bottom:12px"></div>
-        <section class="card site-inventory-amazon-import" aria-labelledby="siteInventoryAmazonImportHeading">
-          <div>
-            <p class="inventory-operations-eyebrow">New review-first shortcut</p>
-            <h4 id="siteInventoryAmazonImportHeading">Add an item from an Amazon link</h4>
-            <p class="small">Paste the purchased product link. The system will try to fill the title, image, description, ASIN, supplier, and a suggested category. Nothing is added until you review the draft and press <strong>Add Inventory Item</strong>.</p>
-          </div>
-          <div class="grid cols-3 site-inventory-amazon-import-controls">
-            <div><label class="small" for="siteInventoryAmazonImportUrl">Amazon product URL</label><input id="siteInventoryAmazonImportUrl" type="url" inputmode="url" placeholder="https://www.amazon.ca/dp/..." /></div>
-            <div><label class="small" for="siteInventoryAmazonImportType">Inventory type</label><select id="siteInventoryAmazonImportType"><option value="supply">Consumable / supply</option><option value="tool">Tool / equipment</option></select></div>
-            <div class="site-inventory-amazon-import-action"><button class="btn primary" type="button" id="siteInventoryAmazonPreviewButton">Build Review Draft</button></div>
-          </div>
-          <div id="siteInventoryAmazonPreviewStatus" class="small inventory-feedback-panel" hidden aria-live="polite"></div>
-        </section>
-        <div class="grid cols-6" style="gap:12px;margin-bottom:12px">
-          <div class="card"><div class="small">Items</div><div id="siteInventoryTotalItems" style="font-size:1.15rem;font-weight:800">—</div></div>
-          <div class="card inventory-summary-card"><div class="small">Active</div><div id="siteInventoryActiveItems" style="font-size:1.15rem;font-weight:800">—</div></div>
-          <div class="card inventory-summary-card"><div class="small">Low Stock</div><div id="siteInventoryLowStock" style="font-size:1.15rem;font-weight:800">—</div></div>
-          <div class="card inventory-summary-card"><div class="small">Reserved</div><div id="siteInventoryReserved" style="font-size:1.15rem;font-weight:800">—</div></div>
-          <div class="card inventory-summary-card"><div class="small">Incoming</div><div id="siteInventoryIncoming" style="font-size:1.15rem;font-weight:800">—</div></div>
-          <div class="card inventory-summary-card"><div class="small">Reorder List</div><div id="siteInventoryReorderListCount" style="font-size:1.15rem;font-weight:800">—</div></div>
-        </div>
+ <div class="card" style="margin-top:18px">
+  <h3 style="margin-top:0">Tools &amp; Supplies Inventory Operations</h3>
+  <p class="small" style="margin-top:0">Track quantities, reorder lists, do-not-reuse flags, supplier details, item images, movement history, and bulk unit-cost changes for tariffs, shipping, or packaging increases.</p>
+  <div id="siteInventoryMessage" class="small" style="display:none;margin-bottom:12px"></div>
+  <section class="card site-inventory-amazon-import" aria-labelledby="siteInventoryAmazonImportHeading">
+  <div>
+   <p class="inventory-operations-eyebrow">New review-first shortcut</p>
+   <h4 id="siteInventoryAmazonImportHeading">Add an item from an Amazon link</h4>
+   <p class="small">Paste the purchased product link. The system will try to fill the title, image, description, ASIN, supplier, and a suggested category. Nothing is added until you review the draft and press <strong>Add Inventory Item</strong>.</p>
+  </div>
+  <div class="grid cols-3 site-inventory-amazon-import-controls">
+   <div><label class="small" for="siteInventoryAmazonImportUrl">Amazon product URL</label><input id="siteInventoryAmazonImportUrl" type="url" inputmode="url" placeholder="https://www.amazon.ca/dp/..." /></div>
+   <div><label class="small" for="siteInventoryAmazonImportType">Inventory type</label><select id="siteInventoryAmazonImportType"><option value="supply">Consumable / supply</option><option value="tool">Tool / equipment</option></select></div>
+   <div class="site-inventory-amazon-import-action"><button class="btn primary" type="button" id="siteInventoryAmazonPreviewButton">Build Review Draft</button></div>
+  </div>
+  <div id="siteInventoryAmazonPreviewStatus" class="small inventory-feedback-panel" hidden aria-live="polite"></div>
+  </section>
+  <div class="grid cols-6" style="gap:12px;margin-bottom:12px">
+  <div class="card"><div class="small">Items</div><div id="siteInventoryTotalItems" style="font-size:1.15rem;font-weight:800">—</div></div>
+  <div class="card inventory-summary-card"><div class="small">Active</div><div id="siteInventoryActiveItems" style="font-size:1.15rem;font-weight:800">—</div></div>
+  <div class="card inventory-summary-card"><div class="small">Low Stock</div><div id="siteInventoryLowStock" style="font-size:1.15rem;font-weight:800">—</div></div>
+  <div class="card inventory-summary-card"><div class="small">Reserved</div><div id="siteInventoryReserved" style="font-size:1.15rem;font-weight:800">—</div></div>
+  <div class="card inventory-summary-card"><div class="small">Incoming</div><div id="siteInventoryIncoming" style="font-size:1.15rem;font-weight:800">—</div></div>
+  <div class="card inventory-summary-card"><div class="small">Reorder List</div><div id="siteInventoryReorderListCount" style="font-size:1.15rem;font-weight:800">—</div></div>
+  </div>
 
-        <form id="siteInventoryForm" class="grid inventory-form-grid" style="gap:12px">
-          <div id="siteInventoryEditState" class="site-inventory-edit-state small" hidden aria-live="polite"></div>
-          <div class="grid cols-5" style="gap:12px">
-            <div><label class="small" for="siteInventorySourceType">Source Type</label><select id="siteInventorySourceType"><option value="tool">Tool</option><option value="supply">Supply</option><option value="product">Product</option><option value="other">Other</option></select></div>
-            <div><label class="small" for="siteInventorySeedSearch">Search existing tool / supply</label><input id="siteInventorySeedSearch" type="search" placeholder="type name, category, ASIN, Amazon title" /></div>
-            <div><label class="small" for="siteInventorySeedItem">Existing tool / supply</label><select id="siteInventorySeedItem"><option value="">Loading existing tool &amp; supply records…</option></select></div>
-            <div><label class="small" for="siteInventoryExternalKey">External Key</label><input id="siteInventoryExternalKey" type="text" placeholder="sku, source key, item id" /></div>
-            <div><label class="small" for="siteInventoryItemName">Item Name</label><input id="siteInventoryItemName" type="text" /></div>
-          </div>
-          <div class="grid cols-6" style="gap:12px">
-            <div><label class="small" for="siteInventoryCategoryPreset">Workstation / Category</label><select id="siteInventoryCategoryPreset"><option value="">Loading workshop categories…</option></select><input id="siteInventoryCategory" type="hidden" /><div class="small">Uses our canonical workshop categories, including All Stations for general-purpose items.</div></div>
-            <div><label class="small" for="siteInventoryWorkstationRole">Tool role</label><select id="siteInventoryWorkstationRole"><option value="associated">Associated tool / supply</option><option value="station">This tool is the workstation</option></select><div class="small">Mark machines such as a laser engraver or 3D printer as the workstation itself.</div></div>
-            <div><label class="small" for="siteInventoryParentStation">Specific station tool</label><select id="siteInventoryParentStation"><option value="">No specific station tool</option></select><div class="small">Where this item can be used or belongs; multiple station memberships remain supported.</div></div>
-            <div><label class="small" for="siteInventoryCurrentLocation">Current Location</label><select id="siteInventoryCurrentLocation"><option value="">Location not set</option></select><div class="small">Where this item is physically sitting now. This is independent of its workstation/category.</div></div>
-            <div class="site-inventory-image-field"><label class="small" for="siteInventoryImageUrl">Image URL</label><input id="siteInventoryImageUrl" type="url" placeholder="https://..." /><div id="siteInventoryImagePreview" class="site-inventory-image-preview"><div class="site-inventory-image-placeholder small">No image URL yet.</div></div><div class="small">Amazon fill can supply this only when the image is currently missing.</div></div>
-            <div><label class="small" for="siteInventoryIsActive">Status</label><select id="siteInventoryIsActive"><option value="1">Active</option><option value="0">Inactive</option></select></div>
-          </div>
-          <div class="grid cols-3" style="gap:12px">
-            <div><label class="small" for="siteInventorySourceUrl">Source URL</label><input id="siteInventorySourceUrl" type="url" placeholder="https://..." /></div>
-            <div><label class="small" for="siteInventoryAmazonUrl">Amazon URL</label><input id="siteInventoryAmazonUrl" type="url" placeholder="https://..." /></div>
-            <div class="small" style="align-self:end">Choose an existing tool or supply above to prefill the form, then adjust stock, supplier, and cost details.</div>
-          </div>
-          <div class="grid cols-5" style="gap:12px">
-            <div><label class="small" for="siteInventoryOnHand">On Hand (stock units)</label><input id="siteInventoryOnHand" type="number" min="0" step="0.001" value="1" /></div>
-            <div><label class="small" for="siteInventoryReservedInput">Reserved</label><input id="siteInventoryReservedInput" type="number" min="0" step="0.001" value="0" /></div>
-            <div><label class="small" for="siteInventoryIncomingInput">Incoming</label><input id="siteInventoryIncomingInput" type="number" min="0" step="0.001" value="0" /></div>
-            <div><label class="small" for="siteInventoryReorder">Reorder At</label><input id="siteInventoryReorder" type="number" min="0" step="0.001" value="0" /><div class="small">Choose “Reorder N/A” below for items we do not plan to replace.</div></div>
-            <div><label class="small" for="siteInventoryPreferredReorderQty">Preferred Reorder Qty</label><input id="siteInventoryPreferredReorderQty" type="number" min="0" step="0.001" value="0" /></div>
-          </div>
-          <div class="grid cols-6" style="gap:12px">
-            <div><label class="small" for="siteInventoryUnitCost">Unit Cost (CAD)</label><input id="siteInventoryUnitCost" type="number" min="0" step="0.01" value="0.00" placeholder="33.99" /></div>
-            <div><label class="small" for="siteInventoryStockUnitLabel">Stock Unit</label><select id="siteInventoryStockUnitLabel">${unitOptionsMarkup('unit')}</select></div>
-            <div><label class="small" for="siteInventoryUsageUnitLabel">Usage Unit</label><select id="siteInventoryUsageUnitLabel">${unitOptionsMarkup('unit')}</select></div>
-            <div><label class="small" for="siteInventoryUsageUnitsPerStock">Usage Units Per Stock Unit</label><input id="siteInventoryUsageUnitsPerStock" type="number" min="0.001" step="0.001" value="1" /></div>
-            <div><label class="small" for="siteInventorySupplierName">Supplier</label><input id="siteInventorySupplierName" type="text" /></div>
-            <div><label class="small" for="siteInventorySupplierSku">Supplier SKU</label><input id="siteInventorySupplierSku" type="text" /></div>
-          </div>
-          <div class="grid cols-4" style="gap:12px">
-            <div><label class="small" for="siteInventorySupplierContact">Supplier Contact</label><input id="siteInventorySupplierContact" type="text" placeholder="email or phone" /></div>
-            <div><label class="small" for="siteInventoryReuseStatus">Reuse Status</label><input id="siteInventoryReuseStatus" type="text" placeholder="wash, refill, one-time use" /></div>
-            <div><label class="small" for="siteInventoryUsageTrackingMode">Usage Tracking</label><select id="siteInventoryUsageTrackingMode"><option value="exact">Exact measured — reduce stock</option><option value="estimated">Estimated amount — reduce stock</option><option value="log_only">Log use only — do not reduce stock</option><option value="reusable">Reusable tool/equipment — do not reduce stock</option></select></div>
-            <div><label class="small" for="siteInventoryMinimumUsageIncrement">Smallest usage increment</label><input id="siteInventoryMinimumUsageIncrement" type="number" min="0.0001" step="0.0001" value="0.001" /></div>
-          </div>
-          <div class="grid cols-4" style="gap:12px">
-            <div><label class="small" for="siteInventoryClass">Inventory class</label><select id="siteInventoryClass"><option value="raw_material">Raw material</option><option value="consumable">Consumable</option><option value="packaging">Packaging</option><option value="reusable_equipment">Reusable equipment</option><option value="kit">Purchased kit / bundle</option><option value="component">Component / part</option><option value="finished_good">Finished good</option><option value="sample">Sample / test material</option><option value="waste">Waste / scrap</option><option value="other">Other</option></select></div>
-            <div><label class="small" for="siteInventoryLifecycleMode">Lifecycle</label><select id="siteInventoryLifecycleMode"><option value="consumable">Consumable</option><option value="reusable">Reusable</option><option value="kit">Kit — open into components</option><option value="stocked">Stocked</option><option value="nonstock">Non-stock / reference</option><option value="retired">Retired</option></select></div>
-            <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryLotRecommended" type="checkbox"/> Track by purchase lot / batch</label>
-            <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryExpiryRecommended" type="checkbox"/> Track expiry / best-before</label>
-          </div>
-          <div class="grid cols-2" style="gap:12px"><label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventorySourceMaterialRecommended" type="checkbox"/> This item should have supplier ingredient / INCI / allergen source-material data</label><div class="small">Use this for soap bases, fragrance/essential-oil blends, colourants and other materials whose supplier composition affects a finished product or label.</div></div>
-          <div class="small inventory-usage-help">Examples: a 500 g mica jar can be <strong>stock unit = jar</strong>, <strong>usage unit = gram</strong>, <strong>500 usage units per stock unit</strong>. If a few sprinkles cannot be weighed reliably, choose <strong>Log use only</strong>; the use is recorded without pretending the jar is empty. Exact or estimated usage can also be fractional.</div>
-          <div class="grid cols-4" style="gap:12px">
-            <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryOnReorderList" type="checkbox" /> On reorder list</label>
-            <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryDoNotReorder" type="checkbox" /> Reorder N/A / do not reorder</label>
-            <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryDoNotReuse" type="checkbox" /> Do not reuse</label>
-            <div></div>
-          </div>
-          <div class="grid cols-2" style="gap:12px">
-            <div><label class="small" for="siteInventoryItemDescription">Item Description</label><textarea id="siteInventoryItemDescription" rows="3" placeholder="Purpose, material, size, or safe-use details..."></textarea></div>
-            <div><label class="small" for="siteInventoryNotes">Reorder / Usage Notes</label><input id="siteInventoryNotes" type="text" /></div>
-          </div>
-          <div class="grid cols-2" style="gap:12px">
-            <div><label class="small" for="siteInventoryMovementNote">Movement Note</label><input id="siteInventoryMovementNote" type="text" placeholder="restock, count correction, incoming order..." /></div>
-            <div class="small" style="align-self:end">Full editing is available for every record. The external key stays fixed after creation. Tool ↔ supply classification can be corrected here and linked catalog/product-resource rows are updated with it.</div>
-          </div>
-          <div class="site-inventory-form-actions"><button class="btn primary" type="submit" id="siteInventorySaveButton">Add Inventory Item</button><button class="btn" type="button" id="siteInventoryResetButton">Start New Item</button><button class="btn" type="button" id="siteInventoryClearFieldsButton">Clear / Reset Fields</button></div>
-        </form>
+  <form id="siteInventoryForm" class="grid inventory-form-grid" style="gap:12px">
+  <div id="siteInventoryEditState" class="site-inventory-edit-state small" hidden aria-live="polite"></div>
+  <div class="grid cols-5" style="gap:12px">
+   <div><label class="small" for="siteInventorySourceType">Source Type</label><select id="siteInventorySourceType"><option value="tool">Tool</option><option value="supply">Supply</option><option value="product">Product</option><option value="other">Other</option></select></div>
+   <div><label class="small" for="siteInventorySeedSearch">Search existing tool / supply</label><input id="siteInventorySeedSearch" type="search" placeholder="type name, category, ASIN, Amazon title" /></div>
+   <div><label class="small" for="siteInventorySeedItem">Existing tool / supply</label><select id="siteInventorySeedItem"><option value="">Loading existing tool &amp; supply records…</option></select></div>
+   <div><label class="small" for="siteInventoryExternalKey">External Key</label><input id="siteInventoryExternalKey" type="text" placeholder="sku, source key, item id" /></div>
+   <div><label class="small" for="siteInventoryItemName">Item Name</label><input id="siteInventoryItemName" type="text" /></div>
+  </div>
+  <div class="grid cols-6" style="gap:12px">
+   <div><label class="small" for="siteInventoryCategoryPreset">Workstation / Category</label><select id="siteInventoryCategoryPreset"><option value="">Loading workshop categories…</option></select><input id="siteInventoryCategory" type="hidden" /><div class="small">Uses our canonical workshop categories, including All Stations for general-purpose items.</div></div>
+   <div><label class="small" for="siteInventoryWorkstationRole">Tool role</label><select id="siteInventoryWorkstationRole"><option value="associated">Associated tool / supply</option><option value="station">This tool is the workstation</option></select><div class="small">Mark machines such as a laser engraver or 3D printer as the workstation itself.</div></div>
+   <div><label class="small" for="siteInventoryParentStation">Specific station tool</label><select id="siteInventoryParentStation"><option value="">No specific station tool</option></select><div class="small">Where this item can be used or belongs; multiple station memberships remain supported.</div></div>
+   <div><label class="small" for="siteInventoryCurrentLocation">Current Location</label><select id="siteInventoryCurrentLocation"><option value="">Location not set</option></select><div class="small">Where this item is physically sitting now. This is independent of its workstation/category.</div></div>
+   <div class="site-inventory-image-field"><label class="small" for="siteInventoryImageUrl">Image URL</label><input id="siteInventoryImageUrl" type="url" placeholder="https://..." /><div id="siteInventoryImagePreview" class="site-inventory-image-preview"><div class="site-inventory-image-placeholder small">No image URL yet.</div></div><div class="small">Amazon fill can supply this only when the image is currently missing.</div></div>
+   <div><label class="small" for="siteInventoryIsActive">Status</label><select id="siteInventoryIsActive"><option value="1">Active</option><option value="0">Inactive</option></select></div>
+  </div>
+  <div class="grid cols-3" style="gap:12px">
+   <div><label class="small" for="siteInventorySourceUrl">Source URL</label><input id="siteInventorySourceUrl" type="url" placeholder="https://..." /></div>
+   <div><label class="small" for="siteInventoryAmazonUrl">Amazon URL</label><input id="siteInventoryAmazonUrl" type="url" placeholder="https://..." /></div>
+   <div class="small" style="align-self:end">Choose an existing tool or supply above to prefill the form, then adjust stock, supplier, and cost details.</div>
+  </div>
+  <div class="grid cols-5" style="gap:12px">
+   <div><label class="small" for="siteInventoryOnHand">On Hand (stock units)</label><input id="siteInventoryOnHand" type="number" min="0" step="0.001" value="1" /></div>
+   <div><label class="small" for="siteInventoryReservedInput">Reserved</label><input id="siteInventoryReservedInput" type="number" min="0" step="0.001" value="0" /></div>
+   <div><label class="small" for="siteInventoryIncomingInput">Incoming</label><input id="siteInventoryIncomingInput" type="number" min="0" step="0.001" value="0" /></div>
+   <div><label class="small" for="siteInventoryReorder">Reorder At</label><input id="siteInventoryReorder" type="number" min="0" step="0.001" value="0" /><div class="small">Choose “Reorder N/A” below for items we do not plan to replace.</div></div>
+   <div><label class="small" for="siteInventoryPreferredReorderQty">Preferred Reorder Qty</label><input id="siteInventoryPreferredReorderQty" type="number" min="0" step="0.001" value="0" /></div>
+  </div>
+  <div class="grid cols-6" style="gap:12px">
+   <div><label class="small" for="siteInventoryUnitCost">Unit Cost (CAD)</label><input id="siteInventoryUnitCost" type="number" min="0" step="0.01" value="0.00" placeholder="33.99" /></div>
+   <div><label class="small" for="siteInventoryStockUnitLabel">Stock Unit</label><select id="siteInventoryStockUnitLabel">${unitOptionsMarkup('unit')}</select></div>
+   <div><label class="small" for="siteInventoryUsageUnitLabel">Usage Unit</label><select id="siteInventoryUsageUnitLabel">${unitOptionsMarkup('unit')}</select></div>
+   <div><label class="small" for="siteInventoryUsageUnitsPerStock">Usage Units Per Stock Unit</label><input id="siteInventoryUsageUnitsPerStock" type="number" min="0.001" step="0.001" value="1" /></div>
+   <div><label class="small" for="siteInventorySupplierName">Supplier</label><input id="siteInventorySupplierName" type="text" /></div>
+   <div><label class="small" for="siteInventorySupplierSku">Supplier SKU</label><input id="siteInventorySupplierSku" type="text" /></div>
+  </div>
+  <div class="grid cols-4" style="gap:12px">
+   <div><label class="small" for="siteInventorySupplierContact">Supplier Contact</label><input id="siteInventorySupplierContact" type="text" placeholder="email or phone" /></div>
+   <div><label class="small" for="siteInventoryReuseStatus">Reuse Status</label><input id="siteInventoryReuseStatus" type="text" placeholder="wash, refill, one-time use" /></div>
+   <div><label class="small" for="siteInventoryUsageTrackingMode">Usage Tracking</label><select id="siteInventoryUsageTrackingMode"><option value="exact">Exact measured — reduce stock</option><option value="estimated">Estimated amount — reduce stock</option><option value="log_only">Log use only — do not reduce stock</option><option value="reusable">Reusable tool/equipment — do not reduce stock</option></select></div>
+   <div><label class="small" for="siteInventoryMinimumUsageIncrement">Smallest usage increment</label><input id="siteInventoryMinimumUsageIncrement" type="number" min="0.0001" step="0.0001" value="0.001" /></div>
+  </div>
+  <div class="grid cols-4" style="gap:12px">
+   <div><label class="small" for="siteInventoryClass">Inventory class</label><select id="siteInventoryClass"><option value="raw_material">Raw material</option><option value="consumable">Consumable</option><option value="packaging">Packaging</option><option value="reusable_equipment">Reusable equipment</option><option value="kit">Purchased kit / bundle</option><option value="component">Component / part</option><option value="finished_good">Finished good</option><option value="sample">Sample / test material</option><option value="waste">Waste / scrap</option><option value="other">Other</option></select></div>
+   <div><label class="small" for="siteInventoryLifecycleMode">Lifecycle</label><select id="siteInventoryLifecycleMode"><option value="consumable">Consumable</option><option value="reusable">Reusable</option><option value="kit">Kit — open into components</option><option value="stocked">Stocked</option><option value="nonstock">Non-stock / reference</option><option value="retired">Retired</option></select></div>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryLotRecommended" type="checkbox"/> Track by purchase lot / batch</label>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryExpiryRecommended" type="checkbox"/> Track expiry / best-before</label>
+  </div>
+  <div class="grid cols-2" style="gap:12px"><label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventorySourceMaterialRecommended" type="checkbox"/> This item should have supplier ingredient / INCI / allergen source-material data</label><div class="small">Use this for soap bases, fragrance/essential-oil blends, colourants and other materials whose supplier composition affects a finished product or label.</div></div>
+  <div class="small inventory-usage-help">Examples: a 500 g mica jar can be <strong>stock unit = jar</strong>, <strong>usage unit = gram</strong>, <strong>500 usage units per stock unit</strong>. If a few sprinkles cannot be weighed reliably, choose <strong>Log use only</strong>; the use is recorded without pretending the jar is empty. Exact or estimated usage can also be fractional.</div>
+  <div class="grid cols-4" style="gap:12px">
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryOnReorderList" type="checkbox" /> On reorder list</label>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryDoNotReorder" type="checkbox" /> Reorder N/A / do not reorder</label>
+   <label class="small" style="display:flex;gap:8px;align-items:center"><input id="siteInventoryDoNotReuse" type="checkbox" /> Do not reuse</label>
+   <div></div>
+  </div>
+  <div class="grid cols-2" style="gap:12px">
+   <div><label class="small" for="siteInventoryItemDescription">Item Description</label><textarea id="siteInventoryItemDescription" rows="3" placeholder="Purpose, material, size, or safe-use details..."></textarea></div>
+   <div><label class="small" for="siteInventoryNotes">Reorder / Usage Notes</label><input id="siteInventoryNotes" type="text" /></div>
+  </div>
+  <div class="grid cols-2" style="gap:12px">
+   <div><label class="small" for="siteInventoryMovementNote">Movement Note</label><input id="siteInventoryMovementNote" type="text" placeholder="restock, count correction, incoming order..." /></div>
+   <div class="small" style="align-self:end">Full editing is available for every record. The external key stays fixed after creation. Tool ↔ supply classification can be corrected here and linked catalog/product-resource rows are updated with it.</div>
+  </div>
+  <div class="site-inventory-form-actions"><button class="btn primary" type="submit" id="siteInventorySaveButton">Add Inventory Item</button><button class="btn" type="button" id="siteInventoryResetButton">Start New Item</button><button class="btn" type="button" id="siteInventoryClearFieldsButton">Clear / Reset Fields</button></div>
+  </form>
 
-        <datalist id="siteInventoryUnitPresets">${unitPresetOptions.map((value)=>`<option value="${escapeHtml(value)}"></option>`).join('')}</datalist>
-        <div id="siteInventorySyncResult" class="small card inventory-feedback-panel" style="display:none;margin-top:12px"></div>
-        <div class="grid cols-4 site-inventory-toolbar" style="gap:12px;align-items:end;margin-top:16px">
-          <div><label class="small" for="siteInventorySearch">Search</label><input id="siteInventorySearch" type="text" placeholder="name, category, supplier" /></div>
-          <div><label class="small" for="siteInventoryStockView">Stock view</label><select id="siteInventoryStockView"><option value="">All items</option><option value="low">Low stock</option><option value="reorder">Reorder list</option><option value="no_reuse">Do not reuse</option><option value="inactive">Inactive</option><option value="tool">Tools only</option><option value="supply">Supplies only</option></select></div>
-          <div class="site-inventory-toolbar-actions"><button class="btn" type="button" id="siteInventoryRefreshButton">Refresh</button><button class="btn" type="button" id="siteInventorySyncToolsButton">Reconcile D1 tools</button><button class="btn" type="button" id="siteInventorySyncSuppliesButton">Reconcile D1 supplies</button><button class="btn primary" type="button" id="siteInventorySyncAllButton">Reconcile D1 tools + supplies</button></div>
-          <div class="small" style="grid-column:1/-1">Maintenance only: this copies missing rows from the D1 catalog authority into working inventory in small batches. It is not required after ordinary Amazon/manual entry and does not re-import the legacy JSON masters.</div>
-        </div>
+  <datalist id="siteInventoryUnitPresets">${unitPresetOptions.map((value)=>`<option value="${escapeHtml(value)}"></option>`).join('')}</datalist>
+  <div id="siteInventorySyncResult" class="small card inventory-feedback-panel" style="display:none;margin-top:12px"></div>
+  <div class="grid cols-4 site-inventory-toolbar" style="gap:12px;align-items:end;margin-top:16px">
+  <div><label class="small" for="siteInventorySearch">Search</label><input id="siteInventorySearch" type="text" placeholder="name, category, supplier" /></div>
+  <div><label class="small" for="siteInventoryStockView">Stock view</label><select id="siteInventoryStockView"><option value="">All items</option><option value="low">Low stock</option><option value="reorder">Reorder list</option><option value="no_reuse">Do not reuse</option><option value="inactive">Inactive</option><option value="tool">Tools only</option><option value="supply">Supplies only</option></select></div>
+  <div class="site-inventory-toolbar-actions"><button class="btn" type="button" id="siteInventoryRefreshButton">Refresh</button><button class="btn" type="button" id="siteInventorySyncToolsButton">Reconcile D1 tools</button><button class="btn" type="button" id="siteInventorySyncSuppliesButton">Reconcile D1 supplies</button><button class="btn primary" type="button" id="siteInventorySyncAllButton">Reconcile D1 tools + supplies</button></div>
+  <div class="small" style="grid-column:1/-1">Maintenance only: this copies missing rows from the D1 catalog authority into working inventory in small batches. It is not required after ordinary Amazon/manual entry and does not re-import the legacy JSON masters.</div>
+  </div>
 
-        <div class="card" style="margin-top:16px">
-          <h4 style="margin-top:0">Bulk unit-cost updates</h4>
-          <p class="small" style="margin-top:0">Use this for supplier increases, tariff changes, shipping and packaging cost shifts, or one-time cost corrections before repricing finished products.</p>
-          <form id="siteInventoryBulkCostForm" class="grid" style="gap:12px">
-            <div class="grid cols-4" style="gap:12px">
-              <div>
-                <label class="small" for="siteInventoryBulkScope">Selection Scope</label>
-                <select id="siteInventoryBulkScope">
-                  <option value="ids">Selected inventory IDs</option>
-                  <option value="category">Entire category</option>
-                  <option value="source_type">Entire source type</option>
-                  <option value="all">Entire site inventory</option>
-                </select>
-              </div>
-              <div>
-                <label class="small" for="siteInventoryBulkIds">Inventory IDs</label>
-                <input id="siteInventoryBulkIds" type="text" placeholder="12, 15, 18" />
-              </div>
-              <div>
-                <label class="small" for="siteInventoryBulkCategory">Category</label>
-                <input id="siteInventoryBulkCategory" type="text" placeholder="packaging, resin, cleaning..." />
-              </div>
-              <div>
-                <label class="small" for="siteInventoryBulkSourceType">Source Type</label>
-                <select id="siteInventoryBulkSourceType">
-                  <option value="">Choose type</option>
-                  <option value="tool">Tool</option>
-                  <option value="supply">Supply</option>
-                  <option value="product">Product</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-            </div>
+  <div class="card" style="margin-top:16px">
+  <h4 style="margin-top:0">Bulk unit-cost updates</h4>
+  <p class="small" style="margin-top:0">Use this for supplier increases, tariff changes, shipping and packaging cost shifts, or one-time cost corrections before repricing finished products.</p>
+  <form id="siteInventoryBulkCostForm" class="grid" style="gap:12px">
+   <div class="grid cols-4" style="gap:12px">
+   <div>
+    <label class="small" for="siteInventoryBulkScope">Selection Scope</label>
+    <select id="siteInventoryBulkScope">
+    <option value="ids">Selected inventory IDs</option>
+    <option value="category">Entire category</option>
+    <option value="source_type">Entire source type</option>
+    <option value="all">Entire site inventory</option>
+    </select>
+   </div>
+   <div>
+    <label class="small" for="siteInventoryBulkIds">Inventory IDs</label>
+    <input id="siteInventoryBulkIds" type="text" placeholder="12, 15, 18" />
+   </div>
+   <div>
+    <label class="small" for="siteInventoryBulkCategory">Category</label>
+    <input id="siteInventoryBulkCategory" type="text" placeholder="packaging, resin, cleaning..." />
+   </div>
+   <div>
+    <label class="small" for="siteInventoryBulkSourceType">Source Type</label>
+    <select id="siteInventoryBulkSourceType">
+    <option value="">Choose type</option>
+    <option value="tool">Tool</option>
+    <option value="supply">Supply</option>
+    <option value="product">Product</option>
+    <option value="other">Other</option>
+    </select>
+   </div>
+   </div>
 
-            <div class="grid cols-3" style="gap:12px">
-              <div>
-                <label class="small" for="siteInventoryBulkCostAction">Cost Change</label>
-                <select id="siteInventoryBulkCostAction">
-                  <option value="">No change selected</option>
-                  <option value="set_cost_cents">Set exact unit cost</option>
-                  <option value="increase_percent">Increase by percent</option>
-                  <option value="decrease_percent">Decrease by percent</option>
-                  <option value="increase_cents">Increase by fixed amount</option>
-                  <option value="decrease_cents">Decrease by fixed amount</option>
-                </select>
-              </div>
-              <div>
-                <label class="small" for="siteInventoryBulkCostValue">Cost Value</label>
-                <input id="siteInventoryBulkCostValue" type="number" min="0" step="0.01" placeholder="e.g. 10 or 1.25" />
-              </div>
-              <div>
-                <label class="small" for="siteInventoryBulkReason">Reason / note</label>
-                <input id="siteInventoryBulkReason" type="text" maxlength="180" placeholder="Tariff increase, vendor shipping surcharge, packaging correction" />
-              </div>
-            </div>
+   <div class="grid cols-3" style="gap:12px">
+   <div>
+    <label class="small" for="siteInventoryBulkCostAction">Cost Change</label>
+    <select id="siteInventoryBulkCostAction">
+    <option value="">No change selected</option>
+    <option value="set_cost_cents">Set exact unit cost</option>
+    <option value="increase_percent">Increase by percent</option>
+    <option value="decrease_percent">Decrease by percent</option>
+    <option value="increase_cents">Increase by fixed amount</option>
+    <option value="decrease_cents">Decrease by fixed amount</option>
+    </select>
+   </div>
+   <div>
+    <label class="small" for="siteInventoryBulkCostValue">Cost Value</label>
+    <input id="siteInventoryBulkCostValue" type="number" min="0" step="0.01" placeholder="e.g. 10 or 1.25" />
+   </div>
+   <div>
+    <label class="small" for="siteInventoryBulkReason">Reason / note</label>
+    <input id="siteInventoryBulkReason" type="text" maxlength="180" placeholder="Tariff increase, vendor shipping surcharge, packaging correction" />
+   </div>
+   </div>
 
-            <div style="display:flex;gap:10px;flex-wrap:wrap">
-              <button class="btn" type="button" id="siteInventoryBulkPreviewButton">Preview Cost Update</button>
-              <button class="btn primary" type="submit" id="siteInventoryBulkApplyButton">Apply Cost Update</button>
-            </div>
-          </form>
-          <div id="siteInventoryBulkCostPreview" class="small" style="display:none;margin-top:12px"></div>
-        </div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap">
+   <button class="btn" type="button" id="siteInventoryBulkPreviewButton">Preview Cost Update</button>
+   <button class="btn primary" type="submit" id="siteInventoryBulkApplyButton">Apply Cost Update</button>
+   </div>
+  </form>
+  <div id="siteInventoryBulkCostPreview" class="small" style="display:none;margin-top:12px"></div>
+  </div>
 
-        <div class="site-inventory-view-toolbar" style="margin-top:12px">
-          <div><strong>Inventory table editor</strong><div class="small">Fit to screen keeps every editable field and Save row in each item's full-width grid without horizontal scrolling. Wide Table is optional; Card View remains available. Changes are saved only after pressing Save row. The existing guided Quick Edit handles deliberate stock-count/HST corrections.</div></div>
-          <div class="site-inventory-view-actions"><button class="btn" type="button" id="siteInventoryFitViewButton" aria-pressed="true">Fit to screen</button><button class="btn" type="button" id="siteInventoryCardViewButton" aria-pressed="false">Card View</button><button class="btn" type="button" id="siteInventoryWideViewButton" aria-pressed="false">Wide Table</button><button class="btn" type="button" id="siteInventoryTableModeButton" aria-pressed="true">Table editing: On</button></div>
-        </div>
-        <div class="admin-table-wrap site-inventory-table-wrap"><table class="site-inventory-admin-table"><thead><tr><th>Image / item</th><th>Category / supplier</th><th>Current location</th><th>On hand</th><th>Stock &amp; usage</th><th>Unit cost</th><th>Reorder at</th><th>Status</th><th>Actions</th></tr></thead><tbody id="siteInventoryList"><tr><td colspan="9" style="padding:8px">Loading inventory...</td></tr></tbody></table></div>
-        <div class="site-inventory-pagination" id="siteInventoryPagination" aria-live="polite"><button class="btn" type="button" id="siteInventoryPreviousPage">Previous</button><span class="small" id="siteInventoryPageStatus">Page 1</span><label class="small" for="siteInventoryPageJump">Jump to page</label><input id="siteInventoryPageJump" type="number" min="1" step="1" value="1" inputmode="numeric" style="width:6rem" aria-label="Inventory page number"/><button class="btn" type="button" id="siteInventoryGoToPage">Go</button><button class="btn" type="button" id="siteInventoryNextPage">Next</button></div>
-        <div class="card site-inventory-movements-card" style="margin-top:16px"><div class="section-heading-row"><div><h4 style="margin:0">Recent Inventory Movements</h4><div class="small">Not loaded during page startup so routine editing does not spend D1 reads on history.</div></div><button class="btn" type="button" id="siteInventoryLoadMovementsButton">Load recent movements</button></div><div class="admin-table-wrap site-inventory-movements-wrap"><table class="site-inventory-movements-table"><thead><tr><th>When</th><th>Item</th><th>Type</th><th>On Hand</th><th>Note</th></tr></thead><tbody id="siteInventoryMovementList"><tr><td colspan="5" style="padding:8px">Movement history is paused until requested.</td></tr></tbody></table></div></div>
-      </div>`;
+  <div class="site-inventory-view-toolbar" style="margin-top:12px">
+  <div><strong>Inventory table editor</strong><div class="small">Fit to screen keeps every editable field and Save row in each item's full-width grid without horizontal scrolling. Wide Table is optional; Card View remains available. Changes are saved only after pressing Save row. The existing guided Quick Edit handles deliberate stock-count/HST corrections.</div></div>
+  <div class="site-inventory-view-actions"><button class="btn" type="button" id="siteInventoryFitViewButton" aria-pressed="true">Fit to screen</button><button class="btn" type="button" id="siteInventoryCardViewButton" aria-pressed="false">Card View</button><button class="btn" type="button" id="siteInventoryWideViewButton" aria-pressed="false">Wide Table</button><button class="btn" type="button" id="siteInventoryTableModeButton" aria-pressed="true">Table editing: On</button></div>
+  </div>
+  <div class="admin-table-wrap site-inventory-table-wrap"><table class="site-inventory-admin-table"><thead><tr><th>Image / item</th><th>Category / supplier</th><th>Current location</th><th>On hand</th><th>Stock &amp; usage</th><th>Unit cost</th><th>Reorder at</th><th>Status</th><th>Actions</th></tr></thead><tbody id="siteInventoryList"><tr><td colspan="9" style="padding:8px">Loading inventory...</td></tr></tbody></table></div>
+  <div class="site-inventory-pagination" id="siteInventoryPagination" aria-live="polite"><button class="btn" type="button" id="siteInventoryPreviousPage">Previous</button><span class="small" id="siteInventoryPageStatus">Page 1</span><label class="small" for="siteInventoryPageJump">Jump to page</label><input id="siteInventoryPageJump" type="number" min="1" step="1" value="1" inputmode="numeric" style="width:6rem" aria-label="Inventory page number"/><button class="btn" type="button" id="siteInventoryGoToPage">Go</button><button class="btn" type="button" id="siteInventoryNextPage">Next</button></div>
+  <div class="card site-inventory-movements-card" style="margin-top:16px"><div class="section-heading-row"><div><h4 style="margin:0">Recent Inventory Movements</h4><div class="small">Not loaded during page startup so routine editing does not spend D1 reads on history.</div></div><button class="btn" type="button" id="siteInventoryLoadMovementsButton">Load recent movements</button></div><div class="admin-table-wrap site-inventory-movements-wrap"><table class="site-inventory-movements-table"><thead><tr><th>When</th><th>Item</th><th>Type</th><th>On Hand</th><th>Note</th></tr></thead><tbody id="siteInventoryMovementList"><tr><td colspan="5" style="padding:8px">Movement history is paused until requested.</td></tr></tbody></table></div></div>
+ </div>`;
 
 for (const id of ['siteInventoryAmazonImportUrl','siteInventoryAmazonImportType','siteInventoryForm']){
 const field=document.getElementById(id);
@@ -1188,12 +1188,12 @@ body.innerHTML='<tr><td colspan="5" class="site-inventory-empty-row">No inventor
 return;
 }
 body.innerHTML=movements.map((row)=> `<tr>
-      <td data-label="When">${escapeHtml(row.created_at || '—')}</td>
-      <td data-label="Item"><strong>${escapeHtml(row.item_name || 'Item')}</strong><div class="small">${escapeHtml(row.source_type || '—')} • ${escapeHtml(row.external_key || '—')}</div></td>
-      <td data-label="Type">${escapeHtml(row.movement_type || 'adjustment')}<div class="small">Δ ${row.quantity_delta || 0}</div></td>
-      <td data-label="On hand">${row.previous_on_hand_quantity || 0} → ${row.new_on_hand_quantity || 0}<div class="small">Reserved ${row.previous_reserved_quantity || 0} → ${row.new_reserved_quantity || 0} • Incoming ${row.previous_incoming_quantity || 0} → ${row.new_incoming_quantity || 0}</div></td>
-      <td data-label="Note">${escapeHtml(row.note || '—')}</td>
-    </tr>`).join('');
+ <td data-label="When">${escapeHtml(row.created_at || '—')}</td>
+ <td data-label="Item"><strong>${escapeHtml(row.item_name || 'Item')}</strong><div class="small">${escapeHtml(row.source_type || '—')} • ${escapeHtml(row.external_key || '—')}</div></td>
+ <td data-label="Type">${escapeHtml(row.movement_type || 'adjustment')}<div class="small">Δ ${row.quantity_delta || 0}</div></td>
+ <td data-label="On hand">${row.previous_on_hand_quantity || 0} → ${row.new_on_hand_quantity || 0}<div class="small">Reserved ${row.previous_reserved_quantity || 0} → ${row.new_reserved_quantity || 0} • Incoming ${row.previous_incoming_quantity || 0} → ${row.new_incoming_quantity || 0}</div></td>
+ <td data-label="Note">${escapeHtml(row.note || '—')}</td>
+ </tr>`).join('');
 }
 
 async function loadRecentMovements({ force=false }={}){
@@ -1397,14 +1397,14 @@ body.innerHTML='<tr><td colspan="9" class="site-inventory-empty-row">No site inv
 body.innerHTML=items.map((x)=>{
 const edit=inventoryTableEditMode;
 return `
-          <tr data-inventory-row="${x.site_item_inventory_id}" data-source-type="${escapeHtml(x.source_type || '')}">
-            <td data-label="Image / item">
-              <div class="site-inventory-grid-identity">
+  <tr data-inventory-row="${x.site_item_inventory_id}" data-source-type="${escapeHtml(x.source_type || '')}">
+   <td data-label="Image / item">
+   <div class="site-inventory-grid-identity">
                 ${x.image_url ? `<a class="site-inventory-list-thumb"href="${escapeHtml(x.image_url)}"target="_blank"rel="noopener noreferrer"><img src="${escapeHtml(x.image_url)}"alt="${escapeHtml(x.item_name)}"loading="lazy"/></a>` : '<div class="site-inventory-list-thumb is-empty small">No image</div>'}
-                <div>${edit ? `<input class="site-inventory-row-input"data-field="item_name"value="${escapeHtml(x.item_name)}"aria-label="Item name"/>${['tool','supply'].includes(String(x.source_type||'').toLowerCase()) ? `<select class="site-inventory-row-input" data-field="source_type" aria-label="Tool or supply classification"><option value="tool" ${String(x.source_type)==='tool'?'selected':''}>tool</option><option value="supply" ${String(x.source_type)==='supply'?'selected':''}>supply</option></select>`:`<span class="small">${escapeHtml(x.source_type||'other')}</span>`}` : `<strong>${escapeHtml(x.item_name)}</strong>`}<div class="small">#${x.site_item_inventory_id} · ${escapeHtml(x.external_key)}</div></div>
-              </div>
-            </td>
-            <td data-label="Category / supplier">
+    <div>${edit ? `<input class="site-inventory-row-input"data-field="item_name"value="${escapeHtml(x.item_name)}"aria-label="Item name"/>${['tool','supply'].includes(String(x.source_type||'').toLowerCase()) ? `<select class="site-inventory-row-input" data-field="source_type" aria-label="Tool or supply classification"><option value="tool" ${String(x.source_type)==='tool'?'selected':''}>tool</option><option value="supply" ${String(x.source_type)==='supply'?'selected':''}>supply</option></select>`:`<span class="small">${escapeHtml(x.source_type||'other')}</span>`}` : `<strong>${escapeHtml(x.item_name)}</strong>`}<div class="small">#${x.site_item_inventory_id} · ${escapeHtml(x.external_key)}</div></div>
+   </div>
+   </td>
+   <td data-label="Category / supplier">
               ${edit ? `
 <label class="small">Workstation / category<select class="site-inventory-row-input"data-field="inventory_process_id"aria-label="Workstation category">${processOptionsMarkup(x.inventory_process_id,x.category)}</select></label>
 <label class="small">Role<select class="site-inventory-row-input"data-field="workstation_role"aria-label="Workstation role"><option value="associated"${String(x.workstation_role||'associated')!=='station'?'selected':''}>Associated tool / supply</option><option value="station"${String(x.workstation_role||'')==='station'?'selected':''} ${String(x.source_type||'').toLowerCase()!=='tool'?'disabled':''}>This tool is the workstation</option></select></label>
@@ -1413,30 +1413,30 @@ return `
 <label class="small">Amazon link<input class="site-inventory-row-input"data-field="amazon_url"type="url"value="${escapeHtml(x.amazon_url || '')}"placeholder="https://www.amazon.ca/dp/..."aria-label="Amazon product URL"/></label>
 <button class="btn"type="button"data-amazon-fill-id="${x.site_item_inventory_id}"data-item='${escapeHtml(JSON.stringify(x))}'>Fill missing from Amazon</button>
 ` : `<strong>${escapeHtml(x.process_name || x.category || 'Unassigned')}</strong><div class="small">${escapeHtml(x.workstation_role==='station'? 'Workstation itself':(Array.isArray(x.workstation_item_names) && x.workstation_item_names.length ? 'Associated with '+ x.workstation_item_names.join(', ') :(x.workstation_item_name ? 'Associated with '+ x.workstation_item_name :'Associated item')))}</div><div class="small">${escapeHtml(x.supplier_name || '—')}</div>`}
-            </td>
-            <td data-label="Current location">${edit ? `<select class="site-inventory-row-input"data-field="current_location_site_item_inventory_id"aria-label="Current physical location">${currentLocationOptionsMarkup(x.current_location_site_item_inventory_id,x.site_item_inventory_id)}</select>` : `<strong>${escapeHtml(x.current_location_item_name || 'Not set')}</strong><div class="small">Physical location</div>`}</td>
-            <td data-label="On hand">${edit ? `<input class="site-inventory-row-number"data-field="on_hand_quantity"type="number"min="0"step="0.001"value="${Number(x.on_hand_quantity || 0)}"/>` : Number(x.on_hand_quantity || 0)}<div class="small">${escapeHtml(x.stock_unit_label || 'unit')}</div></td>
-            <td data-label="Stock & usage">
+   </td>
+   <td data-label="Current location">${edit ? `<select class="site-inventory-row-input"data-field="current_location_site_item_inventory_id"aria-label="Current physical location">${currentLocationOptionsMarkup(x.current_location_site_item_inventory_id,x.site_item_inventory_id)}</select>` : `<strong>${escapeHtml(x.current_location_item_name || 'Not set')}</strong><div class="small">Physical location</div>`}</td>
+   <td data-label="On hand">${edit ? `<input class="site-inventory-row-number"data-field="on_hand_quantity"type="number"min="0"step="0.001"value="${Number(x.on_hand_quantity || 0)}"/>` : Number(x.on_hand_quantity || 0)}<div class="small">${escapeHtml(x.stock_unit_label || 'unit')}</div></td>
+   <td data-label="Stock & usage">
               ${edit ? `<div class="site-inventory-inline-units">
 <label><span class="small">Stock unit</span><select class="site-inventory-row-input"data-field="stock_unit_label">${unitOptionsMarkup(x.stock_unit_label || 'unit')}</select></label>
 <label><span class="small">Usage unit</span><select class="site-inventory-row-input"data-field="usage_unit_label">${unitOptionsMarkup(x.usage_unit_label || 'unit')}</select></label>
 <label style="grid-column:1/-1"><span class="small">Usage units / stock unit</span><input class="site-inventory-row-number"data-field="usage_units_per_stock_unit"type="number"min="0.001"step="0.001"value="${Number(x.usage_units_per_stock_unit || 1)}"/></label>
 </div>` : `<strong>${escapeHtml(x.stock_unit_label || 'unit')}</strong> → ${Number(x.usage_units_per_stock_unit || 1)} ${escapeHtml(x.usage_unit_label || 'unit')}`}
-              <div class="small">Cost / usage: <strong data-cost-per-usage>${fmtMoney(Number(x.cost_per_usage_unit_cents ?? costPerUsageCents(x)))}</strong> / <span data-cost-per-usage-label>${escapeHtml(x.usage_unit_label || 'unit')}</span></div>
-            </td>
-            <td data-label="Unit cost">${edit ? `<input class="site-inventory-row-money"data-field="unit_cost_dollars"type="number"min="0"step="0.01"value="${escapeHtml(centsToDollarInput(x.unit_cost_cents || 0))}"/>` : fmtMoney(x.unit_cost_cents || 0)}<div class="small">CAD / ${escapeHtml(x.stock_unit_label || 'unit')}</div></td>
-            <td data-label="Reorder at">${edit ? `<select class="site-inventory-row-input"data-field="do_not_reorder"aria-label="Reorder mode"><option value="0"${Number(x.do_not_reorder||0)!==1?'selected':''}>Use reorder threshold</option><option value="1"${Number(x.do_not_reorder||0)===1?'selected':''}>N/A — do not reorder</option></select><input class="site-inventory-row-number"data-field="reorder_level"type="number"min="0"step="0.001"value="${Number(x.reorder_level || 0)}"${Number(x.do_not_reorder||0)===1?'disabled':''}/>` : (Number(x.do_not_reorder||0)===1 ? 'N/A' : Number(x.reorder_level || 0))}<div class="small">${Number(x.do_not_reorder||0)===1 ? 'Not reordered' : (x.needs_reorder ? 'Needs reorder' : 'Stock okay')}</div></td>
-            <td data-label="Status">${edit ? `<select class="site-inventory-row-input"data-field="is_active"><option value="1"${Number(x.is_active)!==0?'selected':''}>Active</option><option value="0"${Number(x.is_active)===0?'selected':''}>Inactive</option></select>` : (Number(x.is_active)===0?'Inactive':'Active')}<div class="small">${escapeHtml(x.usage_tracking_mode || (String(x.source_type||'').toLowerCase()==='tool'?'reusable':'exact'))} usage tracking</div></td>
-            <td class="site-inventory-row-actions" data-label="Actions"><div class="site-inventory-action-buttons">
+   <div class="small">Cost / usage: <strong data-cost-per-usage>${fmtMoney(Number(x.cost_per_usage_unit_cents ?? costPerUsageCents(x)))}</strong> / <span data-cost-per-usage-label>${escapeHtml(x.usage_unit_label || 'unit')}</span></div>
+   </td>
+   <td data-label="Unit cost">${edit ? `<input class="site-inventory-row-money"data-field="unit_cost_dollars"type="number"min="0"step="0.01"value="${escapeHtml(centsToDollarInput(x.unit_cost_cents || 0))}"/>` : fmtMoney(x.unit_cost_cents || 0)}<div class="small">CAD / ${escapeHtml(x.stock_unit_label || 'unit')}</div></td>
+   <td data-label="Reorder at">${edit ? `<select class="site-inventory-row-input"data-field="do_not_reorder"aria-label="Reorder mode"><option value="0"${Number(x.do_not_reorder||0)!==1?'selected':''}>Use reorder threshold</option><option value="1"${Number(x.do_not_reorder||0)===1?'selected':''}>N/A — do not reorder</option></select><input class="site-inventory-row-number"data-field="reorder_level"type="number"min="0"step="0.001"value="${Number(x.reorder_level || 0)}"${Number(x.do_not_reorder||0)===1?'disabled':''}/>` : (Number(x.do_not_reorder||0)===1 ? 'N/A' : Number(x.reorder_level || 0))}<div class="small">${Number(x.do_not_reorder||0)===1 ? 'Not reordered' : (x.needs_reorder ? 'Needs reorder' : 'Stock okay')}</div></td>
+   <td data-label="Status">${edit ? `<select class="site-inventory-row-input"data-field="is_active"><option value="1"${Number(x.is_active)!==0?'selected':''}>Active</option><option value="0"${Number(x.is_active)===0?'selected':''}>Inactive</option></select>` : (Number(x.is_active)===0?'Inactive':'Active')}<div class="small">${escapeHtml(x.usage_tracking_mode || (String(x.source_type||'').toLowerCase()==='tool'?'reusable':'exact'))} usage tracking</div></td>
+   <td class="site-inventory-row-actions" data-label="Actions"><div class="site-inventory-action-buttons">
               ${edit ? `<button class="btn primary"type="button"data-save-row-id="${x.site_item_inventory_id}"data-item='${escapeHtml(JSON.stringify(x))}'>Save row</button>` : ''}
-              <button class="btn" type="button" data-dd387-edit-id="${x.site_item_inventory_id}">Quick stock + HST</button>
-               <button class="btn" type="button" data-load-form-id="${x.site_item_inventory_id}" data-item='${escapeHtml(JSON.stringify(x))}'>Full edit</button>
-              <button class="btn" type="button" data-open-inventory-lots="${x.site_item_inventory_id}">Lots</button>
-              <button class="btn" type="button" data-adjust-action="receive" data-id="${x.site_item_inventory_id}">Receive</button>
-              <button class="btn" type="button" data-adjust-action="consume_usage" data-id="${x.site_item_inventory_id}" data-item='${escapeHtml(JSON.stringify(x))}'>Record use</button>
-              <button class="btn danger" type="button" data-delete-id="${x.site_item_inventory_id}">Delete</button>
-            </div></td>
-          </tr>`;
+   <button class="btn" type="button" data-dd387-edit-id="${x.site_item_inventory_id}">Quick stock + HST</button>
+   <button class="btn" type="button" data-load-form-id="${x.site_item_inventory_id}" data-item='${escapeHtml(JSON.stringify(x))}'>Full edit</button>
+   <button class="btn" type="button" data-open-inventory-lots="${x.site_item_inventory_id}">Lots</button>
+   <button class="btn" type="button" data-adjust-action="receive" data-id="${x.site_item_inventory_id}">Receive</button>
+   <button class="btn" type="button" data-adjust-action="consume_usage" data-id="${x.site_item_inventory_id}" data-item='${escapeHtml(JSON.stringify(x))}'>Record use</button>
+   <button class="btn danger" type="button" data-delete-id="${x.site_item_inventory_id}">Delete</button>
+   </div></td>
+  </tr>`;
 }).join('');
 body.querySelectorAll('[data-inventory-row]').forEach((row)=>{
 syncRowReorderState(row);
