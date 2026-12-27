@@ -16,8 +16,8 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20474000,
-    "max_runtime_source_files": 1890,
+    "max_runtime_source_bytes": 20496436,
+    "max_runtime_source_files": 1895,
     "max_inline_data_uri_bytes": 650000
   },
   "baseline_observed": {
@@ -33,6 +33,30 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "POD-007",
+      "date": "2026-12-27",
+      "prior_limit_bytes": 20495003,
+      "new_limit_bytes": 20496436,
+      "prior_limit_files": 1894,
+      "new_limit_files": 1895,
+      "delta_bytes": 1433,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Checkout amount reconciliation. Handler reduced from 17569 to 17535 bytes, plus one 1467-byte server helper. No additional client code. No new network request or writes. One bounded-to-order item query for PayPal mirrors existing Stripe reconciliation. Keep all unit-size and inline limits unchanged."
+    },
+    {
+      "build": "POD-011/002/003",
+      "date": "2026-12-27",
+      "measured_source_gate_job": 161251523278,
+      "measured_candidate_sha": "2e2e5476432a46f680eb62f58b18fc6aa9cfc90c",
+      "measured_runtime_source_bytes": 20495003,
+      "measured_runtime_source_files": 1894,
+      "prior_limit_bytes": 20474000,
+      "new_limit_bytes": 20495003,
+      "prior_limit_files": 1890,
+      "new_limit_files": 1894,
+      "review_reason": "Reviewed 21,491 bytes of runtime growth. Admin home adds only a 356 byte link. The 3,380 byte panel loads 6,647 bytes of dedicated UI and 8,898 bytes of shared calculation code on demand. A 2,210 byte admin handler reads configuration on this page only. Supplier lookup requires explicit enablement and user action. No new storefront requests, interval network calls, media or database writes. Set exact measured totals without spare allowance. Individual file, inline, worker and deployment checks unchanged."
+    },
     {
       "build": "Dovlin private jewellery sample gallery",
       "date": "2026-12-22",
