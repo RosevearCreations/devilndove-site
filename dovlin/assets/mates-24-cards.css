@@ -3,7 +3,7 @@
 .dov24-header{max-width:1000px;margin:0 auto 24px;text-align:center}
 .dov24-header h2{font-family:Georgia,serif;font-weight:600;font-size:clamp(1.9rem,3.5vw,3.1rem);line-height:1.2;margin:9px 0;color:#402751}
 .dov24-header p{font-size:1rem;line-height:1.6;color:#493953}
-.dov24-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;align-items:stretch}
+.dov24-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;align-items:start}
 .dov24-card{background:#fffdfa;color:#281a32;border:1px solid #decbd5;box-shadow:0 10px 22px #28182c17;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .dov24-art{aspect-ratio:4/4.5;display:grid;place-items:center;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 42%,#f9effa 0%,#ede4f3 60%,#d9cce6 100%)}
 .dov24-art img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;padding:14px 10px 5px;filter:drop-shadow(0 8px 7px #29112922)}
@@ -13,7 +13,7 @@
 .dov24-card h3{font:600 1.45rem/1.18 Georgia,serif;color:#38213f;margin:0}
 .dov24-subtitle{font-size:.9rem;color:#744d68;font-weight:700;margin:0}
 .dov24-story{font-size:.87rem;line-height:1.52;color:#423744;margin:5px 0 8px}
-.dov24-locks{border-top:1px solid #e8dfe9;padding-top:13px;display:grid;gap:8px;margin-top:auto}
+.dov24-locks{border-top:1px solid #e8dfe9;padding-top:13px;display:grid;gap:8px;margin-top:8px}
 .dov24-lock{display:grid;grid-template-columns:minmax(78px,95px) 16px 1fr;align-items:center;gap:6px;font-size:.82rem;line-height:1.25}
 .dov24-lock .swatch{width:15px;height:15px;display:inline-block;border:1px solid #7c6b7f60;border-radius:3px}
 .dov24-lock .no-swatch{width:15px;display:inline-block}
@@ -46,8 +46,8 @@ body[data-admin-page="dovlin-readiness"] .dov24-header p{color:#50385c}
 
 /* Full character silhouette and expandable matching product proofs. */
 .dov24-art{aspect-ratio:1}
-.dov24-art img{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;padding:12px;object-fit:contain}
-.dov24-art small{pointer-events:none;top:7px;left:7px}
+.dov24-art img{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;max-height:100%;padding:24px 10px 10px;object-fit:contain}
+.dov24-art small{pointer-events:none;top:5px;left:7px}
 .dov24-products{border:1px solid #e0d4e6;border-radius:9px;padding:10px;margin-top:6px}
 .dov24-products summary{cursor:pointer;font-weight:700;font-size:.85rem;color:#442e58}
 .dov24-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
@@ -55,3 +55,12 @@ body[data-admin-page="dovlin-readiness"] .dov24-header p{color:#50385c}
 .dov24-product a,.dov24-product-missing{width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;border:1px solid #decfdf;border-radius:6px;background:#f6f2f5;text-align:center}
 .dov24-product img{width:100%;height:100%;object-fit:contain;display:block}
 .dov24-product-missing{font-size:.7rem;padding:4px}
+
+/* Keep the owner's full portrait intact inside the assigned tile or canvas. */
+.dov24-revised img+img{width:83%;height:auto;max-height:88%;border-radius:9%;box-shadow:0 2px 7px #190e3040}
+.dov24-stage img:first-child{pointer-events:none}
+.dov24-products,.dov24-product *{box-sizing:border-box}
+.dov24-product a{min-width:0;min-height:0;grid-template:100% / 100%}
+.dov24-product figcaption{text-align:center;overflow-wrap:anywhere}
+.dov24-product a:focus-visible,.dov24-products summary:focus-visible{outline:3px solid #774994;outline-offset:2px}
+.dov24-missing{color:#563669;font-size:.88rem}

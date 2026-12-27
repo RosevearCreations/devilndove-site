@@ -41,7 +41,7 @@ footer{background:#121526;color:#decbe7;padding:45px 30px;text-align:center}foot
 #faq summary{cursor:pointer;font-weight:700;color:#43245d}
 #faq p{max-width:850px}
 @media(max-width:780px){nav{position:static}} /* prevent cramped sticky mobile navigation */
-</style><link rel="stylesheet" href="/dovlin/assets/mates-24-cards.css?v=261226-mates">
+</style><link rel="stylesheet" href="/dovlin/assets/mates-24-cards.css?v=261227-cards">
 </head>
 <body>
 <div class="topstrip">Devil n Dove Studio &bull; Dovlin &amp; His Mates &bull; All visuals are concepts, not stocked goods</div>
@@ -115,10 +115,10 @@ document.getElementById('original-sheets').innerHTML=seed.original_colourway_she
  const large=document.getElementById('dovlinLarge'),label=document.getElementById('dovlinImageLabel');let images=[],current=0,returnFocus=null;
  function view(i){if(!images.length)return;current=(i+images.length)%images.length;const a=images[current];large.src=a.dataset.full||a.currentSrc||a.src;large.alt=a.alt||'Dovlin concept';label.textContent=(current+1)+' / '+images.length+' — '+large.alt+' — Concept Preview';}
  document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const img=e.target.closest('#plush img[role=button],#workshop img[role=button],#colour-lab img[role=button]');if(!img)return;e.preventDefault();img.click();});
- document.addEventListener('click',e=>{const img=e.target.closest('#plush img,#workshop img,#colour-lab img');if(!img)return;images=[...document.querySelectorAll('#plush img,#workshop img,#colour-lab img')];current=images.indexOf(img);if(current<0)return;returnFocus=img;view(current);dialog.showModal();});
+ document.addEventListener('click',e=>{if(e.target.closest('.dov24-product'))return;const img=e.target.closest('#plush img,#workshop img,#colour-lab img');if(!img)return;images=[...document.querySelectorAll('#plush img,#workshop img,#colour-lab img')].filter(x=>!x.closest('.dov24-product')&&x.alt);current=images.indexOf(img);if(current<0)return;returnFocus=img;view(current);dialog.showModal();});
  document.getElementById('dovlinPrev').addEventListener('click',()=>view(current-1));document.getElementById('dovlinNext').addEventListener('click',()=>view(current+1));document.getElementById('dovlinClose').addEventListener('click',()=>dialog.close());
  dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();view(current-1)}if(e.key==='ArrowRight'){e.preventDefault();view(current+1)}});
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',()=>{large.removeAttribute('src');returnFocus?.focus?.()});
 })();</script>
-<script src="/dovlin/assets/mates-24-cards.js?v=261226-mates" defer></script>
+<script src="/dovlin/assets/mates-24-cards.js?v=261227-cards" defer></script>
 </body></html>
