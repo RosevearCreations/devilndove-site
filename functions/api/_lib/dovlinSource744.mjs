@@ -685,10 +685,14 @@ export const DOVLIN_SOURCE_744 = Object.freeze([
 export const DOVLIN_SOURCE_744_BY_ID = new Map(DOVLIN_SOURCE_744.map(record=>[record.id,record]));
 
 // Read-only private concept catalogue: CAIP remains the source and secure-review authority.
-const CATALOGUE_SQL = `
- SELECT cp.creative_project_id AS project_id, cwp.project_title, cwp.summary,
-        f.creative_asset_id AS asset_id, f.original_filename AS filename
- FROM creative_work_projects cwp
+// Strict, numbered Dovlin identity: no fuzzy matches or cross-character fallbacks.
+const MATE_IDS=["original-crimson","royal-amethyst","burgundy-shadow","midnight-eclipse","lavender-dream","ivory-dove","frost-dove","silver-moon","emerald-treasure","rose-quartz","amethyst","arctic-pearl","aurora","autumn-maple","cherry-blossom","cocoa-caramel","copper-ember","electric-lime","gold-edition","golden-sunrise","moonstone","ocean-tide","sapphire","shadow-ruby"];
+const MATE_ART_TYPES=['Portrait','Key_Fob','Bracelet','Lanyard','MDF_Keychain','White_Sublimation_Tee','Black_DTF_Tee','Tumbler','Metal_Sign'];
+function isMateAssetFilename(filename){
+ const value=String(filename||'').toLowerCase();
+ return MATE_IDS.some((id,i)=>MATE_ART_TYPES.some(type=>value===String(i+1).padStart(2,'0')+'_'+id.replaceAll('-','_')+'_'+type.toLowerCase()+'.webp'));
+}
+const CATALOGUE_FROM = ` FROM creative_work_projects cwp
  JOIN creative_projects cp ON cp.source_type='creative_work_project'
    AND cp.source_id=CAST(cwp.creative_work_project_id AS TEXT)
  JOIN caip_media_upload_files f ON f.creative_project_id=cp.creative_project_id
@@ -704,8 +708,23 @@ const CATALOGUE_SQL = `
    AND ca.rights_status IN ('needs_review','internal_only')
    AND f.media_type='image'
    AND f.creative_asset_id>0
- ORDER BY cp.creative_project_id DESC, f.original_filename ASC
- LIMIT 200`;
+`;
+const CATALOGUE_SQL = `
+ SELECT cp.creative_project_id AS project_id, cwp.project_title, cwp.summary,
+ f.creative_asset_id AS asset_id, f.original_filename AS filename
+ ${CATALOGUE_FROM}
+ ORDER BY cp.creative_project_id DESC, f.original_filename ASC, f.caip_media_upload_file_id DESC
+ LIMIT 400`;
+export async function findPrivateDovlinMateImage(db,project,asset){
+ if(!Number.isSafeInteger(project)||project<1||!Number.isSafeInteger(asset)||asset<1)return null;
+ const row=await db.prepare(`SELECT f.original_filename AS filename, f.object_key, f.mime_type, f.storage_provider, f.bucket_alias
+ ${CATALOGUE_FROM}
+ AND cp.creative_project_id=? AND f.creative_asset_id=? 
+ AND f.storage_provider='r2_private_caip' AND f.bucket_alias='CAIP_PRIVATE_MEDIA_BUCKET'
+ AND f.mime_type='image/webp'
+ ORDER BY f.caip_media_upload_file_id DESC LIMIT 1`).bind(project,asset).first();
+ return row&&isMateAssetFilename(row.filename)&&typeof row.object_key==='string'&&row.object_key?row:null;
+}
 export async function listDovlinPrivateJewellery(db) {
  const {results=[]}=await db.prepare(CATALOGUE_SQL).all();
  const projects=new Map();
