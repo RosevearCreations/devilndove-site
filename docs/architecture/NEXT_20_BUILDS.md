@@ -80,3 +80,32 @@ Exact comparison base: dev 87c7549a366d853c6dc00326948fdbb252bcd932. All six his
 | #377 | 1 / 5006 | Current manifest lists canonical0026 workstation membership migration. | Verify actual D1 schema and migration readback; no live restore or stale manifest merge. |
 
 Owner work is focused on real workshop/browser acceptance, original artwork decisions, provider approval when required, and genuine usability feedback. Do not repeat owner-attested MFA/computer validation (AIDP #1119). Engineering owns CI, import reconciliation, keys and nonsecret evidence, and private receiver integration. Keep original backups intact; rehearse recovery on an isolated copy, never replace current live data with an old snapshot.
+
+## Approved parallel queue — production capacity and printing, 26 December 2026
+
+[Owner scope, dependencies and acceptance checklist #1173](https://github.com/RosevearCreations/devilndove-site/issues/1173) extends [Maker’s Shop #1041](https://github.com/RosevearCreations/devilndove-site/issues/1041). This authorization covers the printing work below. It does not renumber or authorize unrelated proposals. Preserve incident #1135 priority. Advance independent work while live dependencies are missing.
+
+| ID | Deliverable | Existing work to extend |
+| --- | --- | --- |
+| POD-001 | Supplier model and four manufacturing modes | 805, 818–822, 828 |
+| POD-002 | Read-only Printify custom shop connection | 001, existing server secrets |
+| POD-003 | Selected provider, variant and shipping sync | 002, 828 |
+| POD-004 | Artwork placement, originals and mockups | 003, 817, 829–830 |
+| POD-005 | CAD margin, fees, tax, FX and settlement cash | 003, 823–824, 834 |
+| POD-006 | Workshop Availability and qualified overflow | 001, 003, 005, 820–822 |
+| POD-007 | Mixed cart and native checkout | 004–006, 808, 823–826 |
+| POD-008 | Authorized fulfilment, tracking and reconciliation | 007, 826, 831–833 |
+| POD-009 | Custom Printing Studio | 004, 007, 815, 835 |
+| POD-010 | Private merchandise for all 24 Dovlins | 004, 009, #987, 829–830 |
+| POD-011 | Manufacturing dashboard and exceptions | 001 onward, 809, 826, 834 |
+| POD-012 | Security, failure recovery and release acceptance | preceding items, 835–836 |
+
+Three-digit dependencies refer to the POD lane when zero-prefixed. Reuse the existing checkout-prepare-payment handler and order-fulfillment-workflow projection. No second cart, customer account or payment ledger. Keep current shop defaults unchanged. Only approved hybrid lines can overflow on matching design, variant, quantity, quality, destination, delivery and price. Freeze accepted terms at checkout. A proposed change requires separate review.
+
+### Start safely
+
+Run `node --test scripts/pod-printing.test.mjs` as part of Build 812. These are isolated planning and read-only adapter contracts with injected fixtures. Neither a production route nor durable order storage exists in this increment. Reconcile order and line references, immutable quote revisions and approval history with real order records before any dispatch. A simulation never proves a sale, supplier connection or production capacity.
+
+For the [single-merchant Printify API](https://developers.printify.com/), the owner already has an account. No token is needed for tests. When a protected server binding is ready, select a dedicated custom integration shop, keep production approval manual, and generate a scoped personal access token under My Profile → Connections. Start with shops.read, add catalog.read for selected blueprints and variants and print_providers.read for provider directory reads. Do not request write, publishing, order or upload scopes during discovery. Enter the token directly as an encrypted PRINTIFY_API_TOKEN secret in the authorized isolated Cloudflare Pages environment. Set PRINTIFY_SHOP_ID to the selected numeric ID. Never use a shared untrusted preview, public variables, browser storage, chat, Git or logs. Keep production unbound. Record expiry and rotate before one year or immediately if compromised. Validate the exact shop and custom_integration channel. Never silently choose the first account shop.
+
+No automatic publishing, paid plan, live supplier order, charge, external artwork transfer or Dovlin release. All customer interactions stay with Devil n Dove. Maintain the disabled sender and independent receiver requirements. Future providers are capability options, not live commitments.
