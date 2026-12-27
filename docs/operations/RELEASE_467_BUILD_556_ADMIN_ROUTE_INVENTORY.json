@@ -16,11 +16,11 @@
     "Settings & Configuration"
   ],
   "totals": {
-    "total": 160,
+    "total": 161,
     "keep": 5,
     "improve": 4,
     "rebuild": 0,
-    "review": 151
+    "review": 152
   },
   "routes": [
     {
@@ -30,7 +30,7 @@
       "reference_screen": "Admin Dashboard",
       "reason": "Existing Admin dashboard already received a dedicated shell/hero modernization. Preserve until owner review.",
       "evidence": {
-        "byte_length": 25682,
+        "byte_length": 26038,
         "stylesheets": 5,
         "scripts": 12,
         "forms": 0,
@@ -2374,6 +2374,21 @@
         "stylesheets": 3,
         "scripts": 8,
         "forms": 0,
+        "has_viewport": true
+      },
+      "owner_visual_acceptance": "PENDING"
+    },
+    {
+      "route": "/admin/workshop-capacity/",
+      "source": "admin/workshop-capacity/index.html",
+      "decision": "REVIEW",
+      "reference_screen": "Unassigned / contextual module",
+      "reason": "Not individually approved for a revamp; inspect actual signed-in UI and owner acceptance before changing.",
+      "evidence": {
+        "byte_length": 3380,
+        "stylesheets": 0,
+        "scripts": 1,
+        "forms": 1,
         "has_viewport": true
       },
       "owner_visual_acceptance": "PENDING"
