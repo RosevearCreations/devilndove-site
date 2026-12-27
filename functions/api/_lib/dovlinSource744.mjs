@@ -719,7 +719,7 @@ export async function findPrivateDovlinMateImage(db,project,asset){
  if(!Number.isSafeInteger(project)||project<1||!Number.isSafeInteger(asset)||asset<1)return null;
  const row=await db.prepare(`SELECT f.original_filename AS filename, f.object_key, f.mime_type, f.storage_provider, f.bucket_alias
  ${CATALOGUE_FROM}
- AND cp.creative_project_id=? AND f.creative_asset_id=? 
+ AND cp.creative_project_id=? AND f.creative_asset_id=?
  AND f.storage_provider='r2_private_caip' AND f.bucket_alias='CAIP_PRIVATE_MEDIA_BUCKET'
  AND f.mime_type='image/webp'
  ORDER BY f.caip_media_upload_file_id DESC LIMIT 1`).bind(project,asset).first();
