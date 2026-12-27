@@ -17,3 +17,11 @@ Run `node --test scripts/pod-printing.test.mjs` for the offline examples. To eva
 Retail excludes collected tax. Costs include production per unit, supplier freight and supplier tax for the line, plus CAD handling, packaging and processing. Enter Canadian or US cents. For USD, provide a dated rate in millionths of a Canadian dollar per US dollar. The one-day freshness window and 500 selected variant limit are conservative planning defaults. Fees and converted costs round up to the next cent. Minimum profit applies to the line and margin uses basis points. Enter the funds available to pay this supplier independently of unsettled customer payments.
 
 Treat HOLD as a request to review the input or find another qualified option. PRINT_ON_DEMAND is a suggestion only. Inspect the selected key, cash gap and economics before making any decision. If a snapshot or quote fails validation, the command exits with an error and produces no recommendation. Never treat an offline result as authorization to send a job.
+
+## POD-004 artwork evidence
+
+Each quote now requires artwork metadata for an external recommendation. See the synthetic art fixture in scripts/pod-printing.test.mjs. Missing evidence still permits cost review and in-house capacity. The estimates report the reason for a hold.
+
+Use a private immutable original, an authorized derivative and an independently approved mockup. Record distinct lowercase SHA-256 digests. Match the selected variant key and revision, local product, variant and design revision. Use the provider template digest and position. Dimensions and top-left offsets are whole pixels at template resolution. An exact fit is allowed. Pre-render transformations into the derivative before review. Any change to coordinates, dimensions, template or derivative requires matching proof.
+
+This offline check compares supplied records only. It cannot authenticate approvals or file contents. Never include files, URLs or secrets. A MATCHED result grants no upload, publication, transfer or dispatch authority.
