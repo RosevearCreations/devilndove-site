@@ -4,7 +4,7 @@
  */
 import {getDb,jsonResponse,auditAdminAction} from '../_lib/adminAudit.js';
 import {verifiedAdminFromModule} from '../_lib/verifiedAdmin398.mjs';
-import {DOVLIN_SOURCE_744,DOVLIN_SOURCE_744_BY_ID,listDovlinPrivateJewellery} from '../_lib/dovlinSource744.mjs';
+import {DOVLIN_SOURCE_744,DOVLIN_SOURCE_744_BY_ID,listDovlinPrivateJewellery,findPrivateDovlinMateImage} from '../_lib/dovlinSource744.mjs';
 
 const PREFIX='site.admin.dovlin.readiness.v744.';
 const VERSION=744;
@@ -165,6 +165,22 @@ function item(source,doc){
 export async function onRequestGet(ctx){
  const {admin,db,error}=owner(ctx);if(error)return error;
  const params=new URL(ctx.request.url).searchParams;
+ // Scoped original-Creator-only, same-origin character image views. No public bucket or grant creation.
+ if(params.has('mate_asset')){
+  const project=Number(params.get('project')),asset=Number(params.get('mate_asset'));
+  const site=ctx.request.headers.get('Sec-Fetch-Site');
+  if(site&&site!=='same-origin'&&site!=='none')return reply({ok:false,error:'Same-origin image view required.'},403);
+  try{
+   const image=await findPrivateDovlinMateImage(db,project,asset);
+   if(!image)return reply({ok:false,error:'Private character image not found.'},404);
+   const bucket=ctx.env.CAIP_PRIVATE_MEDIA_BUCKET;
+   if(!bucket)return reply({ok:false,error:'Private image storage unavailable.'},503);
+   const obj=await bucket.get(image.object_key);
+   if(!obj?.body||obj.httpMetadata?.contentType!=='image/webp'||Number(obj.size)>8000000)return reply({ok:false,error:'Private image unavailable.'},404);
+   return new Response(obj.body,{headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store, max-age=0','Vary':'Cookie','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer'}});
+  }catch{return reply({ok:false,error:'Private image unavailable.'},503);}
+ }
+
  if(params.get('jewellery')==='1'){
   try{return reply({ok:true,projects:await listDovlinPrivateJewellery(db),commercial_release:false});}
   catch{return reply({ok:false,error:'Private jewellery concepts unavailable.'},503);}
