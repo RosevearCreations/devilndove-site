@@ -74,6 +74,29 @@ export function quote(line,row,q,asOf=Date.now()){
   marginApproved,cashGap,reviewOnly:true,dispatchAllowed:false};
 }
 
+// POD-004. Metadata only, whole pixels at template resolution, no scaling.
+function artworkCheck(line,row,art){
+ const dim=n=>Number.isSafeInteger(n)&&n>0&&n<=100000;
+ const digest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+ if(!art)return 'MISSING_PROOF';
+ if(art.key!==row.key||art.revision!==row.revision||art.productId!==line.productId||
+    art.variant!==line.variant||art.designRevision!==line.designRevision)return 'WRONG_DESIGN';
+ const {original,derivative,proof,area,x,y}=art;
+ if(original?.private!==true||original.immutable!==true||!digest(original.hash)||
+    derivative?.authorized!==true||derivative.source!==original.hash||
+    !digest(derivative.hash)||derivative.hash===original.hash)return 'UNAPPROVED_ART';
+ if(typeof area?.position!=='string'||!/^[a-z0-9_-]{1,80}$/i.test(area.position)||
+    !digest(area.template)||!dim(area.width)||!dim(area.height)||!dim(derivative.width)||!dim(derivative.height)||
+    ![x,y].every(n=>Number.isSafeInteger(n)&&n>=0)||
+    x+derivative.width>area.width||y+derivative.height>area.height)return 'OUTSIDE_TEMPLATE';
+ const expected={source:derivative.hash,template:area.template,key:row.key,revision:row.revision,
+   position:area.position,x,y,width:derivative.width,height:derivative.height,
+   areaWidth:area.width,areaHeight:area.height};
+ if(proof?.approved!==true||!digest(proof.hash)||[original.hash,derivative.hash].includes(proof.hash)||
+    Object.keys(expected).some(k=>expected[k]!==proof[k]))return 'STALE_MOCKUP';
+ return 'MATCHED';
+}
+
 export function review({line,workshop,snapshot,previous,quotes},asOf=Date.now()){
  const rows=stage(snapshot,previous,asOf);
  const byId=new Map(rows.map(row=>[row.key,row]));
@@ -82,13 +105,14 @@ export function review({line,workshop,snapshot,previous,quotes},asOf=Date.now())
   check(!seen.has(q.key),'DUPLICATE_QUOTE');
   seen.add(q.key);
   const economics=quote(line,byId.get(q.key),q,asOf);
-  return {key:q.key,economics,offer:{...line,supplier:'printify',selectionKey:q.key,enabled:q.enabled===true,
-    approved:q.mappingApproved===true,qualityApproved:q.qualityApproved===true,
+  const artwork=artworkCheck(line,byId.get(q.key),q.artwork);
+  return {key:q.key,economics,artwork,offer:{...line,supplier:'printify',selectionKey:q.key,enabled:q.enabled===true,
+    approved:artwork==='MATCHED'&&q.mappingApproved===true,qualityApproved:q.qualityApproved===true,
     finishedGoods:q.finishedGoods===true,days:q.days,country:q.country,quoteCurrent:true,
     marginApproved:economics.marginApproved&&economics.cashGap===0,landedCadCents:economics.total}};
  });
  const decision=planLine(line,workshop,estimates.map(e=>e.offer));
- return {rows,estimates:estimates.map(({key,economics})=>({key,...economics})),decision};
+ return {rows,estimates:estimates.map(({key,economics,artwork})=>({key,...economics,artwork})),decision};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{

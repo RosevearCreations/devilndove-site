@@ -92,6 +92,12 @@ const q={...line,key:'printify/41/5/8/91',revision:1,quotedAt:now,expiresAt:now+
  packagingCad:600,handlingCad:900,feeBps:290,fixedFeeCad:30,minimumMarginBps:3000,
  minimumProfitCad:5000,settledSupplierFundsCad:15000,country:'CA',days:7,
  enabled:true,mappingApproved:true,qualityApproved:true,finishedGoods:true};
+const art=q.artwork={productId:42,variant:line.variant,designRevision:line.designRevision,key:q.key,revision:1,
+ original:{private:true,immutable:true,hash:'a'.repeat(64)},
+ derivative:{source:'a'.repeat(64),authorized:true,hash:'b'.repeat(64),width:900,height:600},
+ area:{position:'front',width:1000,height:700,template:'c'.repeat(64)},x:100,y:100,
+ proof:{approved:true,hash:'d'.repeat(64),source:'b'.repeat(64),key:q.key,revision:1,
+ template:'c'.repeat(64),position:'front',x:100,y:100,width:900,height:600,areaWidth:1000,areaHeight:700}};
 const batch={line,workshop:busy,snapshot,quotes:[q]};
 const staged=stage(snapshot,[],now);
 test('selected catalogue snapshot is isolated, repeatable and never publishes',async()=>{
@@ -108,7 +114,7 @@ test('selected catalogue snapshot is isolated, repeatable and never publishes',a
 });
 test('CAD profit excludes collected tax and includes supplier funding and processing',()=>{
  const report=review(batch,now);
- assert.deepEqual(report.estimates[0],{key:q.key,revenue:30000,gross:33900,dueCad:13860,fees:1014,
+ assert.deepEqual(report.estimates[0],{artwork:"MATCHED",key:q.key,revenue:30000,gross:33900,dueCad:13860,fees:1014,
    total:16374,profit:13626,marginBps:4542,marginApproved:true,cashGap:0,reviewOnly:true,dispatchAllowed:false});
  assert.equal(report.decision.selectionKey,q.key);
  assert.equal(report.decision.dispatchAllowed,false);
@@ -123,4 +129,20 @@ test('insufficient funding, changed conditions and missing evidence prevent rout
     {quantity:1},{designRevision:'other'},{feeBps:-1},{unitCost:0},{shippingCost:null}])
    assert.throws(()=>review({...batch,quotes:[{...q,...patch}]},now));
  assert.throws(()=>review({...batch,quotes:[q,q]},now),/DUPLICATE_QUOTE/);
+});
+
+test('artwork evidence must match template, placement, approved source and variant',()=>{
+ for(const artwork of [null,{...art,key:'other'},{...art,designRevision:'old'},
+  {...art,original:{...art.original,private:false}},
+  {...art,derivative:{...art.derivative,authorized:false}},
+  {...art,derivative:{...art.derivative,source:'e'.repeat(64)}},
+  ...[{x:-1},{x:101},{y:101},{y:0.1},{x:99}].map(p=>({...art,...p})),
+  ...[{approved:false},{key:'other'},{position:'back'},{source:null},{revision:2},{template:'f'.repeat(64)},
+   {areaWidth:1001}].map(m=>({...art,proof:{...art.proof,...m}}))]){
+   const result=review({...batch,quotes:[{...q,artwork}]},now);
+   assert.equal(result.decision.route,'HOLD');
+   assert.notEqual(result.estimates[0].artwork,'MATCHED');
+   assert.ok(!JSON.stringify(result).includes(art.original.hash));
+ }
+ assert.equal(review({...batch,workshop:free,quotes:[{...q,artwork:null}]},now).decision.route,'IN_HOUSE');
 });
