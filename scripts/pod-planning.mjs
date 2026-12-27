@@ -4,8 +4,8 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const key = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(s);
 
 export function planLine(line, workshop, offers = []) {
-  const decision = (route, reason, supplier = null) => Object.freeze({
-    route, reason, supplier, dispatchAllowed:false, stockReserved:false
+  const decision = (route, reason, supplier = null, selectionKey = null) => Object.freeze({
+    route, reason, supplier, selectionKey, dispatchAllowed:false, stockReserved:false
   });
   const hold = reason => decision('HOLD', reason);
   if (!line || !modes.has(line.mode) || !positive(line.productId) ||
@@ -32,7 +32,7 @@ export function planLine(line, workshop, offers = []) {
   // Only prefer local production for equally priced, qualifying offers.
   eligible.sort((a,b) => a.landedCadCents-b.landedCadCents ||
     Number(b.country==='CA')-Number(a.country==='CA') || a.days-b.days);
-  return eligible.length ? decision('PRINT_ON_DEMAND','REVIEW_REQUIRED',eligible[0].supplier)
+  return eligible.length ? decision('PRINT_ON_DEMAND','REVIEW_REQUIRED',eligible[0].supplier,eligible[0].selectionKey)
                          : hold('NO_APPROVED_MATCH');
 }
 
