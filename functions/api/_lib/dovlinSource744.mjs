@@ -72,10 +72,9 @@ export const DOVLIN_SOURCE_744 = Object.freeze([
 ]);
 export const DOVLIN_SOURCE_744_BY_ID = new Map(DOVLIN_SOURCE_744.map(record=>[record.id,record]));
 
-// Read-only private concept catalogue: CAIP remains the source and secure-review authority.
-// Strict, numbered Dovlin identity: no fuzzy matches or cross-character fallbacks.
+// Private CAIP only. Require exact character number, name and product.
 const MATE_IDS=["original-crimson","royal-amethyst","burgundy-shadow","midnight-eclipse","lavender-dream","ivory-dove","frost-dove","silver-moon","emerald-treasure","rose-quartz","amethyst","arctic-pearl","aurora","autumn-maple","cherry-blossom","cocoa-caramel","copper-ember","electric-lime","gold-edition","golden-sunrise","moonstone","ocean-tide","sapphire","shadow-ruby"];
-const MATE_ART_TYPES=['Portrait','Key_Fob','Bracelet','Lanyard','MDF_Keychain','White_Sublimation_Tee','Black_DTF_Tee','Tumbler','Metal_Sign'];
+const MATE_ART_TYPES=['Portrait','Key_Fob','Bracelet','Lanyard','MDF_Keychain','White_Sublimation_Tee','Black_DTF_Tee','Tumbler','Metal_Sign','Mug','Sweatshirt','Hoodie','Hat','Sticker','Decal','Poster','Earrings','Necklace','Ring','Charm','Patch'];
 function isMateAssetFilename(filename){
  const value=String(filename||'').toLowerCase();
  return MATE_IDS.some((id,i)=>MATE_ART_TYPES.some(type=>value===String(i+1).padStart(2,'0')+'_'+id.replaceAll('-','_')+'_'+type.toLowerCase()+'.webp'));

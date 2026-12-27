@@ -234,7 +234,7 @@
  });
 })();
 
-/* Private jewellery preview: never produces a public copy or auto-grants asset access. */
+/* Private preview. */
 (() => {
  const mount=document.getElementById('privateJewellery');
  if(!mount)return;
@@ -242,7 +242,7 @@
  const el=(tag,t,cls)=>{const node=document.createElement(tag);if(t)node.textContent=t;if(cls)node.className=cls;return node;};
  function clear(){grid.replaceChildren();}
  function slug(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'');}
- function matchedMate(filename){return /^(?:0[1-9]|1[0-9]|2[0-4])_[a-z]+(?:_[a-z]+)*_(?:Portrait|Key_Fob|Bracelet|Lanyard|MDF_Keychain|White_Sublimation_Tee|Black_DTF_Tee|Tumbler|Metal_Sign)\.webp$/i.test(filename);}
+ function matchedMate(filename){return /^(?:0[1-9]|1[0-9]|2[0-4])_[a-z]+(?:_[a-z]+)*_(?:Portrait|Key_Fob|Bracelet|Lanyard|MDF_Keychain|White_Sublimation_Tee|Black_DTF_Tee|Tumbler|Metal_Sign|Mug|Sweatshirt|Hoodie|Hat|Sticker|Decal|Poster|Earrings|Necklace|Ring|Charm|Patch)\.webp$/i.test(filename);}
  function category(filename){return /^earrings_/i.test(filename)?'Earrings':/^necklace_/i.test(filename)?'Necklaces':/^ring_/i.test(filename)?'Rings':'Other concepts';}
  function name(filename){return filename.replace(/^(earrings|necklace|ring)_/i,'').replace(/\.[^.]+$/,'').replace(/_/g,' ').replace(/\b\w/g,ch=>ch.toUpperCase());}
  function detail(summary,c,n){const line=summary.split('\n').find(x=>x.toUpperCase().startsWith(c.toUpperCase()));if(!line)return '';return line.slice(line.indexOf(':')+1).split(';').map(x=>x.trim()).find(x=>slug(x.split('—')[0])===slug(n))||'';}
