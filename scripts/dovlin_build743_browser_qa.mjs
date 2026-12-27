@@ -1,5 +1,6 @@
 // Build 743: real headless Chromium local-source acceptance (not Cloudflare production).
 // This never authenticates to customer accounts or changes inventory, payments, orders or private media.
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -99,6 +100,33 @@ try {
     assert.ok(galleryOverflow<=3,device+' gallery horizontal overflow '+galleryOverflow);
     await page.screenshot({path:'/tmp/dovlin-browser-'+device+'-evidence-gallery.png',fullPage:true,animations:'disabled'});
     assert.deepEqual(responses,[],device+' local assets all loaded without HTTP errors');
+    // Exercise the authenticated branch separately, using synthetic image responses only.
+    const catalog=JSON.parse(readFileSync(new URL('../dovlin/data/mates_24_product_cards.json',import.meta.url)));
+    const assets=catalog.characters.flatMap((mate,i)=>{
+      const prefix=String(mate.number).padStart(2,'0')+'_'+mate.id.replaceAll('-','_')+'_';
+      return ['Portrait','Key_Fob','Bracelet','Lanyard','MDF_Keychain','White_Sublimation_Tee',
+        'Black_DTF_Tee','Tumbler',...(i===0?['Metal_Sign']:[]),...(i===6?['Mug']:[])]
+        .map((kind,j)=>({filename:prefix+kind+'.webp',asset_id:100*(i+1)+j}));
+    });
+    assets.unshift({filename:'03_frost_dove_Portrait.webp',asset_id:1});
+    await page.route('**/api/admin/dovlin-readiness-744?*',route=>{
+      if(new URL(route.request().url()).searchParams.has('jewellery'))
+        return route.fulfill({json:{ok:true,projects:[{project_id:9,assets}]}});
+      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"/>'});
+    });
+    await page.goto(base+'/dovlin/',{waitUntil:'networkidle'});
+    assert.equal(await page.locator('.dov24-products[open]').count(),24);
+    assert.equal(await page.locator('.dov24-product img').count(),170);
+    assert.equal(await page.locator('.dov24-product-missing').count(),23);
+    assert.ok(await page.locator('.dov24-card').evaluateAll(cards=>cards.every((card,i)=>{
+      const main=card.querySelector('.dov24-art img');
+      const layers=[...card.querySelectorAll('.dov24-stage img+img')];
+      return Number(new URL(main.src).searchParams.get('mate_asset'))===100*(i+1) &&
+        main.dataset.full===main.src && layers.length===2 && layers.every(img=>img.src===main.src) &&
+        [...card.querySelectorAll('.dov24-product img')].every(img=>
+          Math.floor(Number(new URL(img.src).searchParams.get('mate_asset'))/100)===i+1);
+    })),device+' all portraits, proofs and products match the numbered character');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=3));
     assert.deepEqual(errors,[],device+' no uncaught JavaScript errors');
     console.log('BUILD 743 '+device.toUpperCase()+' BROWSER PASS: collection 24+38+20, approved legend, filters, modal and gallery 68, material disclosure, mobile overflow '+galleryOverflow);
     await page.close();

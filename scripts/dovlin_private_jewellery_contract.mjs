@@ -25,3 +25,9 @@ assert.equal(await findPrivateDovlinMateImage(imageDB,39,55),null);
 img.filename='04_Midnight_Eclipse_MDF_Keychain.webp';
 assert.equal(await findPrivateDovlinMateImage(imageDB,39,55),img);
 console.log('PASS: scoped authenticated image identity rejects mismatched numbers, arbitrary types, and invalid identifiers.');
+for(const kind of ['Mug','Sweatshirt','Hoodie','Hat','Sticker','Decal','Poster','Earrings','Necklace','Ring','Charm','Patch']){
+ img.filename='07_Frost_Dove_'+kind+'.webp';
+ assert.equal(await findPrivateDovlinMateImage(imageDB,39,55),img);
+ img.filename='08_Frost_Dove_'+kind+'.webp';
+ assert.equal(await findPrivateDovlinMateImage(imageDB,39,55),null);
+}
