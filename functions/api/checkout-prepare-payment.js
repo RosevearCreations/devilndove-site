@@ -1,3 +1,4 @@
+import {checkoutLines} from './_lib/checkoutLines.js';
 import { paymentExecutionStatus } from './_lib/paymentExecution.js';
 import { paypalJsonHeaders, paypalOrderRequestId } from './_lib/paypalDevelopment.js';
 import {
@@ -252,7 +253,7 @@ async function createPaypalOrder(request, env, order, paymentRecord) {
   };
 }
 
-async function createStripeCheckoutSession(request, env, order, paymentRecord) {
+async function createStripeCheckoutSession(request, env, order, paymentRecord, lineItems) {
   const db = getDb(env);
   const secretKey = normalizeText(env.STRIPE_SECRET_KEY);
   if (!secretKey) return null;
@@ -260,47 +261,6 @@ async function createStripeCheckoutSession(request, env, order, paymentRecord) {
   const baseUrl = getBaseUrl(request, env);
   const successUrl = `${baseUrl}/checkout/confirmation/?order_id=${encodeURIComponent(String(order.order_id || ""))}&order_number=${encodeURIComponent(String(order.order_number || ""))}&payment_provider=stripe&provider=stripe&session_id={CHECKOUT_SESSION_ID}`;
   const cancelUrl = `${baseUrl}/checkout/?order_id=${encodeURIComponent(String(order.order_id || ""))}`;
-
-  const orderItemsResult = await db.prepare(`
-    SELECT product_name, quantity, unit_price_cents
-    FROM order_items
-    WHERE order_id = ?
-    ORDER BY order_item_id ASC
-  `).bind(Number(order.order_id || 0)).all();
-
-  const orderItems = normalizeResults(orderItemsResult);
-  const lineItems = orderItems.map((item) => ({
-    price_data: {
-      currency: String(order.currency || "CAD").toLowerCase(),
-      product_data: {
-        name: String(item.product_name || "Devil n Dove item").slice(0, 200)
-      },
-      unit_amount: Math.max(0, Number(item.unit_price_cents || 0))
-    },
-    quantity: Math.max(1, Number(item.quantity || 1))
-  }));
-
-  if (Number(order.shipping_cents || 0) > 0) {
-    lineItems.push({
-      price_data: {
-        currency: String(order.currency || "CAD").toLowerCase(),
-        product_data: { name: "Shipping" },
-        unit_amount: Math.max(0, Number(order.shipping_cents || 0))
-      },
-      quantity: 1
-    });
-  }
-
-  if (Number(order.tax_cents || 0) > 0) {
-    lineItems.push({
-      price_data: {
-        currency: String(order.currency || "CAD").toLowerCase(),
-        product_data: { name: "Tax" },
-        unit_amount: Math.max(0, Number(order.tax_cents || 0))
-      },
-      quantity: 1
-    });
-  }
 
   const params = new URLSearchParams();
   params.set("mode", "payment");
@@ -468,10 +428,34 @@ export async function onRequestPost(context) {
     return json({ ok: false, error: `Payments can no longer be prepared for ${currentOrderStatus} orders.` }, 409);
   }
 
+  let lineItems;
+  if (provider === "paypal" || provider === "stripe") {
+    if (["paid","refunded","partially_refunded"].includes(normalizeText(order.payment_status).toLowerCase())) {
+      return json({ok:false, code:"PAYMENT_ALREADY_SETTLED", error:"Review the existing payment."}, 409);
+    }
+    const orderItemsResult = await db.prepare(`
+      SELECT product_name, quantity, unit_price_cents
+      FROM order_items
+      WHERE order_id = ?
+      ORDER BY order_item_id ASC
+    `).bind(Number(order.order_id || 0)).all();
+
+    const orderItems = normalizeResults(orderItemsResult);
+    lineItems = checkoutLines(order, orderItems);
+    if (!lineItems) {
+      return json({ok:false, code:"ORDER_BALANCE_REVIEW", error:"Check order lines, credit and remaining balance before payment."}, 409);
+    }
+  }
+
   const paymentRecord = await getOrCreatePendingPayment(env, order_id, provider, order);
 
   if (!paymentRecord) {
     return json({ ok: false, error: "A pending payment record could not be created." }, 500);
+  }
+
+  if (lineItems && (paymentRecord.amount_cents !== order.total_cents ||
+      paymentRecord.currency !== order.currency || normalizeText(paymentRecord.payment_status).toLowerCase() !== "pending")) {
+    return json({ok:false, code:"PAYMENT_BALANCE_REVIEW", error:"Review the existing payment before continuing."}, 409);
   }
 
   let preparation;
@@ -480,7 +464,7 @@ export async function onRequestPost(context) {
     if (provider === "paypal") {
       preparation = await createPaypalOrder(request, env, order, paymentRecord);
     } else if (provider === "stripe") {
-      preparation = await createStripeCheckoutSession(request, env, order, paymentRecord);
+      preparation = await createStripeCheckoutSession(request, env, order, paymentRecord, lineItems);
     }
   } catch (error) {
     await db.prepare(`
