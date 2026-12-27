@@ -81,3 +81,46 @@ test('no secret reflection, automatic retry or redirect follow',async()=>{
   await assert.rejects(printifyReader(env,async()=>{throw Error(env.PRINTIFY_API_TOKEN)}).verifyShop(),
     /^Error: TRANSPORT_UNAVAILABLE$/);
 });
+
+import {stage,quote,review} from './pod-capacity-review.mjs';
+const now=Date.UTC(2026,11,27,12);
+const snapshot={shopId:41,provider:8,blueprint:5,complete:true,observedAt:now,selected:[91],
+ variants:[{supplier:'printify',blueprint:5,provider:8,variantId:91,title:'White 11oz'}]};
+const q={...line,key:'printify/41/5/8/91',revision:1,quotedAt:now,expiresAt:now+60000,
+ currency:'USD',fxAt:now,fxSource:'synthetic',cadMicrosPerUnit:1400000,unitCost:700,
+ shippingCost:1500,supplierTax:0,shippingCollectedCad:1200,taxCollectedCad:3900,
+ packagingCad:600,handlingCad:900,feeBps:290,fixedFeeCad:30,minimumMarginBps:3000,
+ minimumProfitCad:5000,settledSupplierFundsCad:15000,country:'CA',days:7,
+ enabled:true,mappingApproved:true,qualityApproved:true,finishedGoods:true};
+const batch={line,workshop:busy,snapshot,quotes:[q]};
+const staged=stage(snapshot,[],now);
+test('selected catalogue snapshot is isolated, repeatable and never publishes',async()=>{
+ const reader=fixture({variants:[{id:91,title:'White 11oz'},{id:99,title:'Other'}]});
+ const variants=await reader.selectedVariants(5,8);
+ assert.deepEqual(stage({...snapshot,variants},staged,now),staged);
+ assert.equal(staged.length,1);assert.equal(staged[0].published,false);
+ const retired=stage({...snapshot,variants:[],observedAt:now+1},staged,now+1);
+ assert.equal(retired[0].status,'MISSING');assert.equal(retired[0].revision,2);
+ assert.throws(()=>quote(line,retired[0],q,now+1),/VARIANT_REVIEW/);
+ for(const patch of [{complete:false},{provider:9},{selected:[91,91]},
+   {variants:[]},{observedAt:now-1},{variants:[...variants,...variants]}])
+   assert.throws(()=>stage({...snapshot,...patch},staged,now));
+});
+test('CAD profit excludes collected tax and includes supplier funding and processing',()=>{
+ const report=review(batch,now);
+ assert.deepEqual(report.estimates[0],{key:q.key,revenue:30000,gross:33900,dueCad:13860,fees:1014,
+   total:16374,profit:13626,marginBps:4542,marginApproved:true,cashGap:0,reviewOnly:true,dispatchAllowed:false});
+ assert.equal(report.decision.selectionKey,q.key);
+ assert.equal(report.decision.dispatchAllowed,false);
+ assert.equal(review({...batch,workshop:free},now).decision.route,'IN_HOUSE');
+ assert.equal(quote(line,staged[0],{...q,currency:'CAD'},now).dueCad,9900);
+});
+test('insufficient funding, changed conditions and missing evidence prevent routing',()=>{
+ for(const patch of [{settledSupplierFundsCad:13000},{minimumMarginBps:4543},
+    {minimumProfitCad:13627},{qualityApproved:false},{mappingApproved:false},{days:9}])
+   assert.equal(review({...batch,quotes:[{...q,...patch}]},now).decision.route,'HOLD');
+ for(const patch of [{fxAt:now-90000000},{currency:'EUR'},{revision:2},{expiresAt:now},
+    {quantity:1},{designRevision:'other'},{feeBps:-1},{unitCost:0},{shippingCost:null}])
+   assert.throws(()=>review({...batch,quotes:[{...q,...patch}]},now));
+ assert.throws(()=>review({...batch,quotes:[q,q]},now),/DUPLICATE_QUOTE/);
+});

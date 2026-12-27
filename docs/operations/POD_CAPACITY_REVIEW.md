@@ -1,0 +1,19 @@
+# Workshop overflow review
+
+This local tool supports [the printing queue](https://github.com/RosevearCreations/devilndove-site/issues/1173) before checkout. It reads a selected variant snapshot, a workshop capacity figure and supplier estimates. It cannot reserve stock, send artwork, create orders or publish a product.
+
+Run `node --test scripts/pod-printing.test.mjs` for the offline examples. To evaluate a private planning file, run `node scripts/pod-capacity-review.mjs < review.json` from the repository root. Keep real planning files outside Git. Use only product references, aggregate costs and destination regions. Do not include addresses, credentials, customer identities or artwork.
+
+## Input
+
+- `line` holds the native product ID, variant, design revision, destination, quantity, four-mode policy and retail unit price in CAD cents. Use QUOTE stage only. Private products and unapproved substitutions remain on hold.
+- `workshop` contains the availability switch and remaining quantity. Evaluate one whole line at a time. This tool does not split jobs or decrement capacity between independent reviews.
+- `snapshot` must represent a complete, recent read for one shop, blueprint and print provider. Use the normalized variants from the read-only Printify adapter. Supply a nonempty list of selected numeric variant IDs. Dates are UTC milliseconds. An incomplete read must never retire a product.
+- `previous` optionally holds the last returned rows for that scope. Save those rows locally for comparison. The same snapshot is repeatable. Changed titles and removed options advance the revision and require review.
+- `quotes` use exact staged keys and revisions. See the synthetic batch and tests in [pod-printing.test.mjs](../../scripts/pod-printing.test.mjs). Approvals are simulated inputs here. The future Admin integration must derive them from authenticated evidence and verify the account, merchant SKU, artwork rights, quality and real stock independently.
+
+## Result
+
+Retail excludes collected tax. Costs include production per unit, supplier freight and supplier tax for the line, plus CAD handling, packaging and processing. Enter Canadian or US cents. For USD, provide a dated rate in millionths of a Canadian dollar per US dollar. The one-day freshness window and 500 selected variant limit are conservative planning defaults. Fees and converted costs round up to the next cent. Minimum profit applies to the line and margin uses basis points. Enter the funds available to pay this supplier independently of unsettled customer payments.
+
+Treat HOLD as a request to review the input or find another qualified option. PRINT_ON_DEMAND is a suggestion only. Inspect the selected key, cash gap and economics before making any decision. If a snapshot or quote fails validation, the command exits with an error and produces no recommendation. Never treat an offline result as authorization to send a job.
