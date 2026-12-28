@@ -25,3 +25,13 @@ Each quote now requires artwork metadata for an external recommendation. See the
 Use a private immutable original, an authorized derivative and an independently approved mockup. Record distinct lowercase SHA-256 digests. Match the selected variant key and revision, local product, variant and design revision. Use the provider template digest and position. Dimensions and top-left offsets are whole pixels at template resolution. An exact fit is allowed. Pre-render transformations into the derivative before review. Any change to coordinates, dimensions, template or derivative requires matching proof.
 
 This offline check compares supplied records only. It cannot authenticate approvals or file contents. Never include files, URLs or secrets. A MATCHED result grants no upload, publication, transfer or dispatch authority.
+
+## Admin comparison and selected catalogue reads
+
+Open Admin → Workshop capacity & Printify. Load the synthetic mug example, change available units, pause production or exclude Printify from the comparison. Download the example for the current input shape. Open a local JSON plan to compare alternatives. Inputs remain in browser memory. Prices, capacity and switches are estimates for this tab only. They are never written to orders or stock.
+
+An active admin session is required to read configuration status. Only presence flags are shown. Keep PRINTIFY_READ_ENABLED unset until an approved scoped read token is stored as the server secret PRINTIFY_API_TOKEN and PRINTIFY_SHOP_ID identifies the merchant's custom shop. Record expiry in the private credential manager, rotate before expiry, verify the replacement and revoke the retired credential. Never put tokens in planning files, tickets or browser fields.
+
+With PRINTIFY_READ_ENABLED set to true, Check selection verifies the configured shop then reads a single provider catalogue, showing only the selected IDs (maximum 50). Missing variants stay on hold. This lookup does not replace reviewed quotes, save a catalogue or establish prices, shipping or approval. Remove the flag to disable reads immediately on the next deployment. There is no order or artwork transfer endpoint here.
+
+Run node --test scripts/pod-*.test.mjs with Node 22.18+ or 24. These tests use fake transport and sessions.
