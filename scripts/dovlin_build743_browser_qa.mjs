@@ -112,9 +112,22 @@ try {
     await page.route('**/api/admin/dovlin-readiness-744?*',route=>{
       if(new URL(route.request().url()).searchParams.has('jewellery'))
         return route.fulfill({json:{ok:true,projects:[{project_id:9,assets}]}});
-      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"/>'});
+      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#fdf6ed"/><circle cx="60" cy="60" r="38" fill="#80335c"/></svg>'});
     });
     await page.goto(base+'/dovlin/',{waitUntil:'networkidle'});
+    await page.locator('.dov24-art img,.dov24-stage img+img').evaluateAll(images=>Promise.all(images.map(img=>{
+      img.loading='eager';return img.decode();
+    })));
+    await page.waitForFunction(()=>document.querySelectorAll('.dov24-cutout').length===72);
+    const alpha=await page.locator('.dov24-stage img+img').first().evaluate(async img=>{
+      const mask=new Image();
+      mask.src=getComputedStyle(img).maskImage.slice(5,-2);
+      await mask.decode();
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(mask,0,0);
+      return [0,60].map(n=>ctx.getImageData(n,n,1,1).data[3]);
+    });
+    assert.deepEqual(alpha,[0,255],device+' private background clear, face opaque');
     assert.equal(await page.locator('.dov24-products[open]').count(),24);
     assert.equal(await page.locator('.dov24-product img').count(),170);
     assert.equal(await page.locator('.dov24-product-missing').count(),23);

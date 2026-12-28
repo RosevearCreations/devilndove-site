@@ -56,8 +56,8 @@ body[data-admin-page="dovlin-readiness"] .dov24-header p{color:#50385c}
 .dov24-product img{width:100%;height:100%;object-fit:contain;display:block}
 .dov24-product-missing{font-size:.7rem;padding:4px}
 
-/* Keep the owner's full portrait intact inside the assigned tile or canvas. */
-.dov24-revised img+img{width:83%;height:auto;max-height:88%;border-radius:9%;box-shadow:0 2px 7px #190e3040}
+.dov24-revised img+img{width:96%;height:96%;object-fit:contain}
+.dov24-cutout{mask-size:contain;mask-position:center;mask-repeat:no-repeat;mask-origin:content-box;mask-clip:content-box}
 .dov24-stage img:first-child{pointer-events:none}
 .dov24-products,.dov24-product *{box-sizing:border-box}
 .dov24-product a{min-width:0;min-height:0;grid-template:100% / 100%}
