@@ -1,12 +1,15 @@
 // Server-side contract for a single merchant. No global fetch fallback or write methods.
-// The integration harness injects a fake transport. No production binding or HTTP route.
+// The admin route injects fetch. Tests use a fake transport.
+const title = s => typeof s==='string' ? s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase() : '';
 const id = n => Number.isSafeInteger(n) && n > 0;
 const fail = code => { throw new Error(code); };
 export function printifyReader(env, transport) {
   const token = env?.PRINTIFY_API_TOKEN;
-  const shop = Number(env?.PRINTIFY_SHOP_ID);
-  if (typeof token !== 'string' || !/^[!-~]+$/.test(token) || !id(shop) ||
-      String(shop) !== String(env.PRINTIFY_SHOP_ID) || typeof transport !== 'function')
+  const raw = String(env?.PRINTIFY_SHOP_ID ?? '');
+  const shop = Number(raw);
+  const name = title(env?.PRINTIFY_SHOP_NAME);
+  if (typeof token !== 'string' || !/^[!-~]+$/.test(token) || (!raw && !name) ||
+      (raw && (!id(shop) || String(shop) !== raw)) || typeof transport !== 'function')
     fail('CONFIG_REQUIRED');
   async function read(path) {
     let response;
@@ -26,10 +29,13 @@ export function printifyReader(env, transport) {
     async verifyShop() {
       const rows = await read('shops.json');
       if (!Array.isArray(rows)) fail('INVALID_RESPONSE');
-      const matches = rows.filter(x => x?.id === shop);
-      if (matches.length !== 1 || matches[0].sales_channel !== 'custom_integration')
-        fail('SHOP_MISMATCH');
-      return {supplier:'printify',shopId:shop,dispatchAllowed:false};
+      const matches = rows.filter(x => raw ? x?.id === shop : title(x?.title) === name);
+      if (!raw && matches.length > 1) fail('DUPLICATE_NAME');
+      const match = matches[0];
+      if (matches.length !== 1 || !id(match.id) || (name && title(match.title) !== name) ||
+          rows.some(x => x !== match && x?.id === match.id)) fail('SHOP_MISMATCH');
+      if (match.sales_channel !== 'custom_integration') fail(raw ? 'SHOP_MISMATCH' : 'WRONG_CHANNEL');
+      return {supplier:'printify',shopId:match.id,dispatchAllowed:false};
     },
     async selectedVariants(blueprint,provider) {
       if (!id(blueprint) || !id(provider)) fail('INVALID_SELECTION');
