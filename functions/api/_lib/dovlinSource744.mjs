@@ -102,6 +102,33 @@ const CATALOGUE_SQL = `
  ${CATALOGUE_FROM}
  ORDER BY cp.creative_project_id DESC, f.original_filename ASC, f.caip_media_upload_file_id DESC
  LIMIT 400`;
+// The second artwork is one reference sheet. Keep both generations in private storage.
+// Pin the sheet and first-edition records to their original project, never match by upload order.
+const sheetId=251;
+const ringSpecs=[
+ [57,'DD-R001',10,'Sterling silver','None'],
+ [55,'DD-R002',10,'Sterling silver','Round garnet'],
+ [54,'DD-R003',8,'Sterling silver','Heart-shaped garnet'],
+ [56,'DD-R004',8,'14K yellow gold','Round amethyst']
+];
+function ringSource(project,asset,filename){
+ if(project!==38)return false;
+ if(asset===sheetId)return filename==='ring_collection_v2.webp';
+ return ringSpecs.some(([id])=>id===asset)&&/^ring_[a-z]+(?:_[a-z]+)+\.webp$/.test(filename);
+}
+function attachRingVersions(project){
+ const source=id=>project.assets.find(a=>a.asset_id===id&&ringSource(project.project_id,id,a.filename));
+ if(!source(sheetId))return;
+ const rings=[];
+ for(const [index,[original,id,size,metal,stone]] of ringSpecs.entries()){
+  const first=source(original);
+  if(!first)continue;
+  const name=first.filename.slice(5,-5).split('_').map(w=>w==='of'?w:w[0].toUpperCase()+w.slice(1)).join(' ');
+  rings.push({id,name,size,metal,stone,original,index});
+ }
+ project.ringSheet=sheetId;
+ project.rings=rings;
+}
 export async function findPrivateDovlinMateImage(db,project,asset){
  if(!Number.isSafeInteger(project)||project<1||!Number.isSafeInteger(asset)||asset<1)return null;
  const row=await db.prepare(`SELECT f.original_filename AS filename, f.object_key, f.mime_type, f.storage_provider, f.bucket_alias
@@ -110,7 +137,7 @@ export async function findPrivateDovlinMateImage(db,project,asset){
  AND f.storage_provider='r2_private_caip' AND f.bucket_alias='CAIP_PRIVATE_MEDIA_BUCKET'
  AND f.mime_type='image/webp'
  ORDER BY f.caip_media_upload_file_id DESC LIMIT 1`).bind(project,asset).first();
- return row&&isMateAssetFilename(row.filename)&&typeof row.object_key==='string'&&row.object_key?row:null;
+ return row&&(isMateAssetFilename(row.filename)||ringSource(project,asset,row.filename))&&typeof row.object_key==='string'&&row.object_key?row:null;
 }
 export async function listDovlinPrivateJewellery(db) {
  const {results=[]}=await db.prepare(CATALOGUE_SQL).all();
@@ -123,5 +150,6 @@ export async function listDovlinPrivateJewellery(db) {
   if(!project.assets.some(x=>x.asset_id===asset))
    project.assets.push({asset_id:asset,filename:String(row.filename||'')});
  }
+ for(const project of projects.values())attachRingVersions(project);
  return [...projects.values()];
 }
