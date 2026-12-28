@@ -94,7 +94,7 @@ setInterval(paint,30000);
 async function api(options={}){
  const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',redirect:'error',...options});
  const data=await response.json();
- if(!response.ok||data.dispatchAllowed!==false)throw Error();
+ if(!response.ok||data.dispatchAllowed!==false)throw Error(data.error||'UNAVAILABLE');
  return data;
 }
 el('lookup').onsubmit=async event=>{
@@ -110,13 +110,30 @@ el('lookup').onsubmit=async event=>{
   const rows=stage(snapshot,[],snapshot.observedAt);
   out.replaceChildren();
   for(const row of rows)add(out,'p',row.key+' · '+(row.title||'Missing')+' · '+words(row.status));
- }catch{out.textContent='Selection unverified. Check admin access, shop configuration and up to 50 distinct variant IDs.'}
+ }catch(e){out.textContent=e.message==='ACCESS_DENIED'?'Access denied. Check token expiry, shops.read and catalog.read.':'Selection unverified. Check admin access, shop configuration and up to 50 distinct variant IDs.'}
  finally{el('verify').disabled=false}
 };
 try{
  const data=await api();
  el('status').textContent='Planning only · No live orders';
- el('connection').textContent='Token '+(data.tokenPresent?'present':'absent')+' · Shop ID '+(data.shopPresent?'present':'absent')+' · Catalogue checks '+(data.enabled?'enabled':'off');
- el('verify').disabled=!data.enabled;
  el('panel').hidden=false;
+ const status=el('connection');
+ status.textContent=!data.tokenPresent?'API token missing':!data.shopPresent?'Shop name or ID missing':
+   !data.enabled?'Printify reads off':'Verifying Printify shop…';
+ if(data.enabled){
+  try{
+   const result=await api({method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"discover"}'});
+   if(!Number.isSafeInteger(result.shopId)||result.channel!=='custom_integration')throw Error();
+   status.textContent='Printify shop verified · Shop ID '+result.shopId+' · Custom API integration';
+   el('verify').disabled=false;
+  }catch(e){
+   status.textContent=({
+    DUPLICATE_NAME:'Multiple shops match. Pin the correct PRINTIFY_SHOP_ID.',
+    SHOP_MISMATCH:'Check the configured Printify shop name and ID.',
+    WRONG_CHANNEL:'Matching shop found. A custom API integration is required.',
+    ACCESS_DENIED:'Access denied. Check token expiry and shops.read.',
+    RATE_LIMITED:'Printify rate limit reached. Try later.'
+   })[e.message]||'Shop unverified. Check configuration and retry later.';
+  }
+ }
 }catch{el('status').textContent='Administrator access required or service unavailable. Return to Admin and sign in.'}
