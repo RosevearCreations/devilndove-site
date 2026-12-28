@@ -14,8 +14,9 @@ export function printifyReader(env, transport) {
   async function read(path) {
     let response;
     try {
+      // Manual mode works on the pinned Workers date. Reject every non-200 below.
       response = await transport('https://api.printify.com/v1/'+path,{
-        method:'GET', redirect:'error', signal:AbortSignal.timeout(5000),
+        method:'GET', redirect:'manual', signal:AbortSignal.timeout(5000),
         headers:{Authorization:'Bearer '+token,'User-Agent':'DevilnDove/1.0',Accept:'application/json'}
       });
     } catch { fail('TRANSPORT_UNAVAILABLE'); }

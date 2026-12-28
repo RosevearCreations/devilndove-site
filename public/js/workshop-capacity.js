@@ -128,12 +128,12 @@ try{
    el('verify').disabled=false;
   }catch(e){
    status.textContent=({
-    DUPLICATE_NAME:'Multiple shops match. Pin the correct PRINTIFY_SHOP_ID.',
-    SHOP_MISMATCH:'Check the configured Printify shop name and ID.',
-    WRONG_CHANNEL:'Matching shop found. A custom API integration is required.',
+    DUPLICATE_NAME:'Multiple matches. Set PRINTIFY_SHOP_ID.',
+    SHOP_MISMATCH:'Check Printify shop name and ID.',
+    WRONG_CHANNEL:'Shop needs a custom API integration.',
     ACCESS_DENIED:'Access denied. Check token expiry and shops.read.',
     RATE_LIMITED:'Printify rate limit reached. Try later.'
-   })[e.message]||'Shop unverified. Check configuration and retry later.';
+   })[e.message]||'Shop unverified · '+words(/^[A-Z_]+$/.test(e.message)?e.message:'UNAVAILABLE');
   }
  }
 }catch{el('status').textContent='Administrator access required or service unavailable. Return to Admin and sign in.'}

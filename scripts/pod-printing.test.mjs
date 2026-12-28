@@ -55,7 +55,7 @@ test('authenticate only to fixed Printify URLs, discard other account data',asyn
   assert.deepEqual(calls.map(x=>x[0]),['https://api.printify.com/v1/shops.json',
     'https://api.printify.com/v1/catalog/blueprints/5/print_providers/8/variants.json']);
   for(const [,i] of calls){
-    assert.equal(i.method,'GET');assert.equal(i.redirect,'error');
+    assert.equal(i.method,'GET');assert.equal(i.redirect,'manual');
     assert.equal(i.headers.Authorization,'Bearer '+env.PRINTIFY_API_TOKEN);
     assert.ok(i.headers['User-Agent']);assert.ok(i.signal);
   }
@@ -72,7 +72,7 @@ test('no implicit production access, invalid shops or mixed variants',async()=>{
   await assert.rejects(fixture({variants:[v,v]}).selectedVariants(1,2),/INVALID_VARIANT/);
 });
 test('no secret reflection, automatic retry or redirect follow',async()=>{
-  for(const status of [301,401,403,429,500,200]){
+  for(const status of [301,302,303,307,308,401,403,429,500,200]){
     let count=0;
     const client=printifyReader(env,async()=>{count++;return new Response(env.PRINTIFY_API_TOKEN,{status})});
     await assert.rejects(client.verifyShop(),e=>!e.message.includes(env.PRINTIFY_API_TOKEN));
