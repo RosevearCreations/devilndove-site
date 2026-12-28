@@ -31,3 +31,16 @@ for(const kind of ['Mug','Sweatshirt','Hoodie','Hat','Sticker','Decal','Poster',
  img.filename='08_Frost_Dove_'+kind+'.webp';
  assert.equal(await findPrivateDovlinMateImage(imageDB,39,55),null);
 }
+
+const ringRows=[[251,'ring_collection_v2'],[54,'ring_red_heart'],[55,'ring_red_wings'],[56,'ring_gold_dove'],[57,'ring_wing_of_night']].map(([asset_id,f])=>({project_id:38,asset_id,filename:f+'.webp'}));
+const list=async rows=>(await listDovlinPrivateJewellery({prepare:()=>({all:async()=>({results:rows})})}))[0];
+const group=await list(ringRows);
+assert.deepEqual(group.rings.map(r=>[r.id,r.size,r.original,r.index]),[['DD-R001',10,57,0],['DD-R002',10,55,1],['DD-R003',8,54,2],['DD-R004',8,56,3]]);
+assert.equal(group.rings[0].name,'Wing of Night');
+assert.equal((await list(ringRows.slice(1))).rings,undefined);
+assert.equal((await list(ringRows.filter(r=>r.asset_id!==55))).rings[1].index,2);
+const sourceDB={prepare:()=>({bind:()=>({first:async()=>({...img,filename:'ring_collection_v2.webp'})})})};
+assert.ok(await findPrivateDovlinMateImage(sourceDB,38,251));
+assert.equal(await findPrivateDovlinMateImage(sourceDB,39,251),null);
+assert.equal(await findPrivateDovlinMateImage(sourceDB,38,252),null);
+console.log('PASS: version pairing, missing artwork, scoped private ring access.');
