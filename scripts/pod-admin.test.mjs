@@ -28,7 +28,7 @@ test('access, configuration and shape guards precede any supplier traffic',async
 test('verify custom shop before reading selected variants and discard other titles',async t=>{
  const fetch=t.mock.method(globalThis,'fetch',async(url,init)=>{
   assert.equal(init.method,'GET');
-  assert.equal(init.redirect,'error');
+  assert.equal(init.redirect,'manual');
   return Response.json(url.endsWith('/shops.json')?[{id:41,sales_channel:'custom_integration'}]:
     {variants:[{id:91,title:'White mug'},{id:92,title:'Unselected'}]});
  });
