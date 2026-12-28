@@ -70,6 +70,62 @@ async function loadPrivateProducts(cat){
 const $=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=String(txt);return e};
 const bgName=(catalog,id)=>catalog.background_names?.[id]||id.replace(/^[CT][0-9]+_/,'').replaceAll('_',' ');
 function lock(label,name,hex){const row=$('div','dov24-lock');row.append($('dt','',label));const sw=$('span',hex?'swatch':'no-swatch');if(hex)sw.style.backgroundColor=hex;row.append(sw);row.append($('dd','',name));return row;}
+// Private preview mask only. Keep the same protected img source and original lightbox.
+const masks=new Map();
+function revealBackground(img){
+ if(!img.naturalWidth||img.naturalWidth!==img.naturalHeight)return;
+ let mask=masks.get(img.src);
+ if(!mask){
+  const n=Math.min(512,img.naturalWidth),canvas=$('canvas');
+  canvas.width=canvas.height=n;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(img,0,0,n,n);
+  const pixels=ctx.getImageData(0,0,n,n),d=pixels.data;
+  // Only matte the warm paper used for this portrait series.
+  const paper=i=>Math.max(Math.abs(d[i]-253),Math.abs(d[i+1]-246),Math.abs(d[i+2]-237),
+   Math.abs(d[i]-d[i+2]-16)*1.4);
+  if(![0,n-1,n*n-n,n*n-1].every(k=>d[k*4+3]===255&&paper(k*4)<11))return;
+  const alpha=new Uint8ClampedArray(n*n);
+  for(let k=0;k<alpha.length;k++){
+   const i=k*4,x=(k%n)/n,y=Math.floor(k/n)/n;
+   // Protect both eyes, highlights and muzzle. Allow enclosed wing gaps.
+   if(x>.32&&x<.68&&y>.19&&y<.5)alpha[k]=255;
+   else if(y>.875&&x>.435&&x<.56&&d[i+2]>90&&d[i]-d[i+2]<65)
+    alpha[k]=(235-d[i+1])*0.9;
+   else alpha[k]=(paper(i)-8)*30;
+  }
+  // Restore tiny enclosed highlights on horns, claws and jewellery.
+  const seen=new Uint8Array(n*n),queue=new Int32Array(n*n);
+  for(let k=0;k<alpha.length;k++){
+   if(seen[k]||alpha[k]===255)continue;
+   let count=1;queue[0]=k;seen[k]=1;
+   for(let p=0;p<count;p++){
+    const m=queue[p];
+    for(const q of [m-1,m+1,m-n,m+n])if(alpha[q]<255&&!seen[q]){
+     seen[q]=1;queue[count++]=q;
+    }
+   }
+   if(count<n*n/3500)for(let p=0;p<count;p++)alpha[queue[p]]=255;
+  }
+  // Trim the light fringe at the edge, especially around dark wings.
+  const edge=alpha.slice();
+  for(let k=n;k<alpha.length-n;k++){
+   const rate=d[k*4+1]<210?0.65:1;
+   const low=Math.min(alpha[k-1],alpha[k+1],alpha[k-n],alpha[k+n]);
+   if(low<alpha[k])edge[k]=alpha[k]*(1-rate)+low*rate;
+  }
+  for(let k=0;k<alpha.length;k++){
+   const i=k*4;
+   d[i]=d[i+1]=d[i+2]=0;
+   d[i+3]=(4*edge[k]+(edge[k-1]||0)+(edge[k+1]||0)+(edge[k-n]||0)+(edge[k+n]||0))/8;
+  }
+  ctx.putImageData(pixels,0,0);
+  mask='url('+canvas.toDataURL()+')';
+  masks.set(img.src,mask);
+ }
+ img.style.maskImage=mask;
+ img.classList.add('dov24-cutout');
+}
 function productPreview(c, kind, cat){
  const id=c[kind+'_background'];
  const title=kind==='tile'?'Tile':'Canvas';
@@ -84,7 +140,7 @@ function productPreview(c, kind, cat){
  layers.forEach((image,i)=>{
    image.alt=i?c.name+' on '+bgName(cat,id)+(c.art_quality==='provisional_match'?' (provisional)':''):'';
    image.loading='lazy';
-   image.onload=()=>{if(++loaded===2)stage.classList.add('ready')};
+   image.onload=()=>{if(i&&privateImages)revealBackground(image);if(++loaded===2)stage.classList.add('ready')};
    image.onerror=unavailable;
    if(!sources[i])return unavailable();
    image.src=sources[i];
@@ -99,6 +155,7 @@ function figure(c,mode,cat){
  const lab=$('small','',c.art_quality==='provisional_match'?'Provisional artwork':'Concept artwork');media.append(lab);
  if(privateImages){
   lab.textContent='Revised private concept';
+  img.addEventListener('load',()=>revealBackground(img),{once:true});
   const missing=()=>media.replaceChildren($('span','dov24-missing','Private portrait unavailable'));
   if(!portrait)missing();else img.addEventListener('error',missing,{once:true});
  }
