@@ -262,7 +262,7 @@
  }
  function render(projects){
   clear();
-  projects=projects.map(project=>({...project,assets:project.assets.filter(asset=>!matchedMate(asset.filename))})).filter(project=>project.assets.length);
+  projects=projects.map(project=>({...project,assets:project.assets.filter(asset=>!matchedMate(asset.filename)&&asset.asset_id!==project.ringSheet&&!project.rings?.some(r=>r.original===asset.asset_id))})).filter(project=>project.assets.length);
   for(const project of projects){
    const section=el('section',null,'jewellery-project');
    section.append(el('h3',project.title));

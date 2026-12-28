@@ -4,7 +4,7 @@ const DATA='/dovlin/data/mates_24_product_cards.json';
 const MATE_PRODUCTS=[['Key_Fob','Paracord key fob'],['Bracelet','Paracord bracelet'],['Lanyard','Paracord lanyard'],['MDF_Keychain','MDF keychain'],['White_Sublimation_Tee','White sublimation T-shirt'],['Black_DTF_Tee','Black DTF T-shirt'],['Tumbler','Tumbler'],['Metal_Sign','Metal wall sign']];
 const OTHER_PRODUCTS=["Mug","Sweatshirt","Hoodie","Hat","Sticker","Decal","Poster","Earrings","Necklace","Ring","Charm","Patch"].map(kind=>[kind,kind]);
 const PRIVATE_API='/api/admin/dovlin-readiness-744';
-let privateImages=null;
+let privateImages=null,ringProject=null;
 function mateFilename(c,kind){return String(c.number).padStart(2,'0')+'_'+c.id.replaceAll('-','_')+'_'+kind+'.webp';}
 function buildPrivateImages(cat,projects){
  const expected=new Map(cat.characters.flatMap(c=>['Portrait',...MATE_PRODUCTS.concat(OTHER_PRODUCTS).map(([k])=>k)].map(k=>[mateFilename(c,k).toLowerCase(),[c.id,k]])));
@@ -63,6 +63,7 @@ async function loadPrivateProducts(cat){
   const response=await fetch(PRIVATE_API+'?jewellery=1',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
   if(!response.ok)return;
   const result=await response.json();if(!result.ok||!Array.isArray(result.projects))return;
+  ringProject=result.projects.find(p=>p.ringSheet&&p.rings?.length);
   privateImages=buildPrivateImages(cat,result.projects);
  }catch{/* Public/anonymous visitors never receive private artwork or identifiers. */}
 }
@@ -206,7 +207,57 @@ function adminPage(cat){
  const main=document.getElementById('main');if(!main)return;const shell=$('section','dov24-wrap dov24-admin');shell.id='owner-dovlin-24-card-preview';shell.append(intro(cat));const grid=$('div');shell.append(grid);renderCards(grid,cat,'admin');const note=$('p','dov24-note','Reference only: these product and character cards do not modify the private maker evidence, original artwork fingerprints, material BOM, safety verification or production-release decisions.');shell.append(note);
  const old=main.querySelector('section.card');main.insertBefore(shell,old||main.firstChild);
 }
+function renderRings(){
+ if(!ringProject)return;
+ const anchor=document.querySelector('#privateJewellery,#workshop,#dovlin-character-cards');
+ if(!anchor)return;
+ const section=$('section','dov-rings');
+ section.id='dovlin-rings';
+ section.setAttribute('aria-labelledby','ring-heading');
+ const heading=$('h2','','Dovlin™ Rings');
+ heading.id='ring-heading';
+ const grid=$('div','ring-grid');
+ section.append(heading,$('p','','Private design collection · Version 2 · Not for sale'),grid);
+ if(anchor.id==='dovlin-character-cards')anchor.after(section);
+ else anchor.before(section);
+ const nav=document.querySelector('nav[aria-label="Collection navigation"] .links, nav[aria-label="Administrator navigation"]');
+ if(nav){const link=$('a','','Rings');link.href='#dovlin-rings';nav.append(link);}
+ const src=id=>PRIVATE_API+'?project='+ringProject.project_id+'&mate_asset='+id;
+ // Pixel bounds in the owner's 1536 × 1024 sheet. Exclude captions and workshop panels.
+ const panels=[[32,387],[420,354],[775,354],[1130,374]];
+ const sheet=new Image();
+ const views=[];
+ for(const ring of ringProject.rings){
+  const card=$('article','ring-card');
+  card.id='ring-'+ring.id;
+  const canvas=$('canvas');
+  canvas.width=392;canvas.height=240;
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',ring.name+' ring, version 2');
+  views.push([canvas,panels[ring.index]]);
+  const archive=$('details');
+  archive.append($('summary','','View version 1'));
+  archive.addEventListener('toggle',()=>{
+   if(!archive.open||archive.childElementCount>1)return;
+   const img=$('img');img.alt=ring.name+' ring, version 1';
+   img.onerror=()=>img.replaceWith($('p','','Earlier artwork unavailable.'));
+   img.src=src(ring.original);archive.append(img);
+  });
+  card.append(canvas,$('small','',ring.id+' · US size '+ring.size),$('h3','',ring.name),$('p','',ring.metal),$('p','',ring.stone==='None'?'No gemstone':ring.stone),archive);
+  grid.append(card);
+ }
+ sheet.onerror=()=>{for(const [canvas] of views)canvas.replaceWith($('p','','Version 2 artwork unavailable.'));};
+ sheet.onload=()=>{
+  if(sheet.naturalWidth!==1536||sheet.naturalHeight!==1024)return sheet.onerror();
+  for(const [canvas,[x,width]] of views){
+   const ctx=canvas.getContext('2d');
+   ctx.drawImage(sheet,x,130,width,236,(392-width)/2,2,width,236);
+  }
+ };
+ sheet.src=src(ringProject.ringSheet);
+ if(location.hash==='#dovlin-rings')section.scrollIntoView();
+}
 function error(text){const where=document.getElementById('plush-grid')||document.getElementById('main');if(!where)return;const msg=$('p','dov24-error',text);where.prepend(msg);}
-async function run(){try{const r=await fetch(DATA,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status);const cat=await r.json();if(cat.schema_version!=='dovlin-24-character-cards-v1'||!Array.isArray(cat.characters)||cat.characters.length!==24||new Set(cat.characters.map(c=>c.id)).size!==24)throw Error('Unexpected 24-character catalogue structure');await loadPrivateProducts(cat);if(document.getElementById('plush-grid'))publicPage(cat);else if(document.getElementById('galleryGrid'))galleryPage(cat);else if(document.body.dataset.adminPage==='dovlin-readiness')adminPage(cat);updateArchive(cat);}catch(e){error('24-mate character cards are temporarily unavailable; the existing concept gallery has not been replaced. '+e.message)}}
+async function run(){try{const r=await fetch(DATA,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status);const cat=await r.json();if(cat.schema_version!=='dovlin-24-character-cards-v1'||!Array.isArray(cat.characters)||cat.characters.length!==24||new Set(cat.characters.map(c=>c.id)).size!==24)throw Error('Unexpected 24-character catalogue structure');await loadPrivateProducts(cat);if(document.getElementById('plush-grid'))publicPage(cat);else if(document.getElementById('galleryGrid'))galleryPage(cat);else if(document.body.dataset.adminPage==='dovlin-readiness')adminPage(cat);updateArchive(cat);renderRings();}catch(e){error('24-mate character cards are temporarily unavailable; the existing concept gallery has not been replaced. '+e.message)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 })();
