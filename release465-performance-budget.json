@@ -16,7 +16,7 @@
     "max_js_bytes": 600000,
     "max_css_bytes": 500000,
     "max_html_bytes": 500000,
-    "max_runtime_source_bytes": 20496436,
+    "max_runtime_source_bytes": 20497624,
     "max_runtime_source_files": 1895,
     "max_inline_data_uri_bytes": 650000
   },
@@ -33,6 +33,15 @@
     "production_mutation": false
   },
   "budget_reviews": [
+    {
+      "build": "POD-002 discovery",
+      "prior_limit_bytes": 20496436,
+      "new_limit_bytes": 20497624,
+      "delta_bytes": 1188,
+      "runtime_file_limit_unchanged": 1895,
+      "independent_ci_measurement_required": true,
+      "review_reason": "Admin shop discovery on demand at dashboard open. Reviewed exact growth in handler and dedicated module. One authenticated GET to shops.json after explicit server opt-in. No storefront requests, new routes or images. No change to per-file caps."
+    },
     {
       "build": "POD-007",
       "date": "2026-12-27",
