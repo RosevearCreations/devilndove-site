@@ -74,7 +74,6 @@ body[data-admin-page="dovlin-readiness"] .dov24-header p{color:#50385c}
 .dov-rings canvas,.dov-rings img{display:block;width:100%;height:auto;background:#0b0606}
 .dov-rings small{display:block;color:#f7bf9c;letter-spacing:.06em;margin:16px 0 8px}
 .dov-rings h3{font-size:1.24rem;padding:0 6px}
-.dov-rings details{margin:12px 10px 0;border-top:1px solid #614552}
-.dov-rings summary{cursor:pointer;color:#ffdbb7;padding:12px 2px 4px}
+.dov-rings img{aspect-ratio:392/240;object-fit:contain}
 @media(max-width:980px){.dov-rings .ring-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.dov-rings .ring-grid{grid-template-columns:1fr}}

@@ -102,32 +102,36 @@ const CATALOGUE_SQL = `
  ${CATALOGUE_FROM}
  ORDER BY cp.creative_project_id DESC, f.original_filename ASC, f.caip_media_upload_file_id DESC
  LIMIT 400`;
-// The second artwork is one reference sheet. Keep both generations in private storage.
-// Pin the sheet and first-edition records to their original project, never match by upload order.
+// Four panels on one private sheet and four standalone private images.
 const sheetId=251;
-const ringSpecs=[
- [57,'DD-R001',10,'Sterling silver','None'],
- [55,'DD-R002',10,'Sterling silver','Round garnet'],
- [54,'DD-R003',8,'Sterling silver','Heart-shaped garnet'],
- [56,'DD-R004',8,'14K yellow gold','Round amethyst']
+const sheetRings=[
+ ['DD-R001','Guardian of Mischief',10,'Sterling silver','None'],
+ ['DD-R002','Crimson Wings',10,'Sterling silver','Round garnet'],
+ ['DD-R003','Crimson Heart',8,'Sterling silver','Heart-shaped garnet'],
+ ['DD-R004','Golden Serenity',8,'14K yellow gold','Round amethyst']
+];
+const singleRings=[
+ [57,'DD-R005','Dove of Mischief',10,'Antiqued sterling silver','None'],
+ [55,'DD-R006','Twilight Wings',10,'Sterling silver','Round garnet'],
+ [54,'DD-R007','Heart in Flight',8,'Sterling silver','Heart-shaped garnet'],
+ [56,'DD-R008','Amethyst Grace',8,'14K yellow gold','Round amethyst']
 ];
 function ringSource(project,asset,filename){
  if(project!==38)return false;
  if(asset===sheetId)return filename==='ring_collection_v2.webp';
- return ringSpecs.some(([id])=>id===asset)&&/^ring_[a-z]+(?:_[a-z]+)+\.webp$/.test(filename);
+ return singleRings.some(([id])=>id===asset)&&/^ring_[a-z]+(?:_[a-z]+)+\.webp$/.test(filename);
 }
-function attachRingVersions(project){
- const source=id=>project.assets.find(a=>a.asset_id===id&&ringSource(project.project_id,id,a.filename));
- if(!source(sheetId))return;
+function attachRings(project){
+ const source=id=>project.assets.some(a=>a.asset_id===id&&ringSource(project.project_id,id,a.filename));
  const rings=[];
- for(const [index,[original,id,size,metal,stone]] of ringSpecs.entries()){
-  const first=source(original);
-  if(!first)continue;
-  const name=first.filename.slice(5,-5).split('_').map(w=>w==='of'?w:w[0].toUpperCase()+w.slice(1)).join(' ');
-  rings.push({id,name,size,metal,stone,original,index});
+ if(source(sheetId)){
+  project.ringSheet=sheetId;
+  sheetRings.forEach(([id,name,size,metal,stone],index)=>rings.push({id,name,size,metal,stone,index}));
  }
- project.ringSheet=sheetId;
- project.rings=rings;
+ for(const [original,id,name,size,metal,stone] of singleRings){
+  if(source(original))rings.push({id,name,size,metal,stone,original});
+ }
+ if(rings.length)project.rings=rings;
 }
 export async function findPrivateDovlinMateImage(db,project,asset){
  if(!Number.isSafeInteger(project)||project<1||!Number.isSafeInteger(asset)||asset<1)return null;
@@ -150,6 +154,6 @@ export async function listDovlinPrivateJewellery(db) {
   if(!project.assets.some(x=>x.asset_id===asset))
    project.assets.push({asset_id:asset,filename:String(row.filename||'')});
  }
- for(const project of projects.values())attachRingVersions(project);
+ for(const project of projects.values())attachRings(project);
  return [...projects.values()];
 }
