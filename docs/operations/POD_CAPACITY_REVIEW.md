@@ -35,3 +35,12 @@ An active admin session is required to read configuration status. Configuration 
 With PRINTIFY_READ_ENABLED set to true, Check selection verifies the configured shop then reads a single provider catalogue, showing only the selected IDs (maximum 50). Missing variants stay on hold. This lookup does not replace reviewed quotes, save a catalogue or establish prices, shipping or approval. Remove the flag to disable reads immediately on the next deployment. There is no order or artwork transfer endpoint here.
 
 Run node --test scripts/pod-*.test.mjs with Node 22.18+ or 24. These tests use fake transport and sessions.
+
+
+## Private studio and split shipping
+
+Open Admin → Workshop capacity. Choose a design or enter a design ID, give it a revision such as r1 and tick the products. Review the selections before saving. Load a saved revision to check it. For changes enter a new revision, copy the previous selections and review again. Retry failed items with unchanged inputs. Successful drafts are retained. A conflict needs a fresh revision.
+
+Browse Printify reads product templates, providers and variants. Sync selected variants records only the selection and recent changes for private planning. Treat shipping as an estimate and check stock, currency and the exact destination before approval. Drafts are references and estimates. No artwork upload, supplier submission or publication occurs.
+
+In Split shipping rehearsal, check the synthetic order. The two parcels should show CAD 6 and CAD 9 shipping, CAD 93 due after credit and one uncertain shipment. Edit the sample to test delays, split quantities or duplicate events. Use only TEST- IDs. Resolve uncertain events with confirmed, failed or cancelled. Editing clears the report. No order, tracking event or payment is sent or stored. Refresh to reset.
