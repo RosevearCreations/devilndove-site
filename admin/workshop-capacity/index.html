@@ -1,13 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Workshop capacity | Devil n Dove Admin</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#12121f;color:#f7f3ff;font:1rem/1.55 system-ui}main{width:min(1080px,92%);margin:2rem auto 5rem}a{color:#eac7ff}h1{font:clamp(2rem,5vw,3.6rem)/1.1 Georgia;margin:.6em 0 .3em}h2,h3,p{margin:0 0 .8rem}section,article{padding:clamp(1rem,3vw,1.6rem);border:1px solid #534561;border-radius:16px;background:#201e31;margin:1rem 0;overflow-wrap:anywhere}article{background:#151625}label{display:block}input,button{font:inherit;max-width:100%;padding:.58rem;border-radius:8px;border:1px solid #9e8aac;background:#191728;color:inherit}input:not([type=checkbox]){display:block;width:100%;margin-top:.25rem}input[type=checkbox]{width:1.1rem;height:1.1rem;accent-color:#dac3ff}button{background:#e6c8ff;color:#231632;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:default}.row{display:flex;align-items:end;gap:1rem;flex-wrap:wrap;margin:.9rem 0}.row label{flex:1 1 170px;min-width:0}strong,h3{color:#a7efdc}small{color:#d9cce6}button:focus-visible,input:focus-visible{outline:3px solid #8af4de;outline-offset:3px}
-</style></head><body><main>
+<link rel="stylesheet" href="/assets/printing/workshop.css?v=1"></head><body><main>
 <a href="/admin/">← Admin home</a><h1>Workshop capacity</h1>
 <p>Compare in-house production with Printify before checkout. This page cannot place orders, reserve stock or send artwork.</p>
 <p id="status" role="status">Checking administrator access…</p>
 <div id="panel" hidden>
+<div id="studio"></div>
 <section><h2>Production plan</h2>
 <p>Start with the 12-mug example or open a <a href="#format">planning file</a>. Estimates stay in this tab.</p>
 <div class="row"><button id="example">Load example</button><label>Open local JSON<input type="file" id="file" accept=".json"></label></div>
@@ -27,4 +26,4 @@
 <div id="catalogue" role="status"></div></section>
 <section id="format"><h2>Planning files</h2><p>Use a capacity planning JSON file under 1 MB. Include one product line, workshop availability, a dated supplier snapshot and quotes with artwork references. Omit personal data, images and credentials.</p>
 <button id="download">Download example JSON</button></section></div>
-</main><script type="module" src="/public/js/workshop-capacity.js?v=1188"></script></body></html>
+</main><script type="module" src="/public/js/workshop-capacity.js?v=1229"></script></body></html>
