@@ -73,3 +73,99 @@ test('name discovery only discloses the verified ID and checks it again for cata
  remote.mock.mockImplementation(async()=>new Response(null,{status:403}));
  assert.equal((await call({config,data}))[1].error,'ACCESS_DENIED');
 });
+
+function storage(){
+ const rows=new Map();
+ const db={rows,fail:'',prepare(sql){return {bind(...args){
+  return {first:async()=>sql.includes('sessions')?{user_id:7,is_active:1,role:'admin'}:rows.get(args[0]),
+   all:async()=>({results:[...rows].filter(([k,v])=>k.startsWith(args[0].slice(0,-1))&&!v.is_public).map(([,v])=>v)}),
+   run:async()=>{
+    const update=sql.startsWith('UPDATE');
+    const [key,value]=update?[args[2],args[0]]:args;
+    if(db.fail&&key.endsWith(db.fail))throw Error('fixture');
+    if(update?rows.get(key)?.setting_value!==args[3]:rows.has(key))return {meta:{changes:0}};
+    rows.set(key,{setting_value:value,is_public:0});return {meta:{changes:1}};
+   }};
+ }}}};
+ return db;
+}
+const sample=type=>({type,colour:'Navy',size:'M',area:'Front',x:5,y:2,mockup:'TEST-1',cost:1200,price:2500,route:'workshop',variant:''});
+const batch={action:'create',design:'test-maple',revision:'r1',items:['shirt','sweatshirt','canvas'].map(sample)};
+test('private studio review, partial retry, immutable revisions and opt-outs without provider access',async t=>{
+ const DB=storage(),remote=t.mock.method(globalThis,'fetch',()=>{throw Error('unexpected')});
+ const send=async data=>(await call({data,enabled:'false',config:{DB}}))[1];
+ const statuses=async data=>(await send(data)).results.map(x=>x.status);
+ assert.deepEqual(await statuses({...batch,action:'review'}),['READY','READY','READY']);
+ assert.equal(DB.rows.size,0);
+ DB.fail='.canvas';
+ assert.deepEqual(await statuses(batch),['CREATED','CREATED','RETRY']);
+ DB.fail='';
+ assert.deepEqual(await statuses(batch),['EXISTS','EXISTS','CREATED']);
+ assert.deepEqual(await statuses({...batch,items:[{...sample('shirt'),price:999}]}),['CONFLICT']);
+ const lookup={design:batch.design,revision:'r1',action:'load'};
+ const {drafts}=await send(lookup);
+ assert.equal(drafts.length,3);
+ assert.ok(drafts.every(d=>!d.published&&!d.dispatchAllowed&&d.options.type!=='mug'));
+ await send({...batch,revision:'r2',items:drafts.filter(d=>d.options.type!=='shirt').map(d=>d.options)});
+ assert.equal((await send({...lookup,revision:'r2'})).drafts.length,2);
+ assert.deepEqual((await send(lookup)).drafts,drafts);
+ assert.equal(remote.mock.callCount(),0);
+});
+test('studio rejects unauthorized actions, extra fields, duplicate types and namespace escapes',async()=>{
+ for(const options of [{auth:false},{role:'customer'},{source:'https://other.invalid'}])assert.equal((await call({data:batch,...options}))[0],403);
+ for(const patch of [{design:'%'},{revision:'a_b'},{items:[]},{items:[sample('mug'),sample('mug')]},{publish:true}]){
+  assert.equal((await call({data:{...batch,...patch}}))[0],400);
+ }
+ for(const patch of [{cost:-1},{image:'secret'},{area:'<tag>'},{x:3.2},{price:1.5},{route:'order'}]){
+  assert.equal((await call({data:{...batch,items:[{...sample('shirt'),...patch}]}}))[1].results[0].status,'INVALID');
+ }
+});
+test('variant sync isolates selected rows, keeps changes and blocks missing or stale choices',async t=>{
+ const DB=storage();
+ let variants=[{id:91,title:'Navy'},{id:92,title:'Unselected'}],now=Date.now();
+ t.mock.method(Date,'now',()=>++now);
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(init.method,'GET');
+  return Response.json(url.endsWith('shops.json')?[{id:41,sales_channel:'custom_integration'}]:{variants});
+ });
+ const send=async data=>(await call({data,config:{DB}}))[1];
+ const sync=()=>send({...selection,action:'sync'});
+ const {records}=await sync();
+ assert.deepEqual(records.map(r=>r.row.status),['STAGED','MISSING']);
+ assert.equal((await sync()).records[0].history.length,1);
+ assert.equal(DB.rows.size,2);
+ const draft={...batch,items:[{...sample('shirt'),route:'printify',variant:records[0].row.key}]};
+ assert.equal((await send(draft)).results[0].status,'CREATED');
+ now+=86400001;draft.revision='r2';
+ assert.equal((await send(draft)).results[0].status,'CHECK_VARIANT');
+ variants=[];
+ assert.equal((await sync()).records[0].history.length,2);
+ assert.equal((await send(draft)).results[0].status,'CHECK_VARIANT');
+});
+
+test('catalogue picker limits fields and binds Canadian estimates to exact selected IDs',async t=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ const profile={variant_ids:[91],countries:['CA'],first_item:{cost:650,currency:'USD'},additional_items:{cost:120,currency:'USD'}};
+ let profiles=[profile];
+ const remote=t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(init.method,'GET');
+  if(url.endsWith('/shops.json'))return Response.json([{id:41,sales_channel:'custom_integration'}]);
+  if(url.endsWith('/shipping.json'))return Response.json({profiles});
+  if(url.endsWith('/variants.json?show-out-of-stock=0'))return Response.json({variants:[{id:91,title:'White M'}]});
+  return Response.json([{id:5,title:'Cotton',other:'discard'}]);
+ });
+ for(const patch of [{},{blueprint:5}])assert.deepEqual((await send({action:'catalogue',...patch})).choices,[{id:5,title:'Cotton'}]);
+ assert.deepEqual((await send({action:'catalogue',blueprint:5,provider:8})).choices,[{id:91,title:'White M'}]);
+ assert.equal(DB.rows.size,0);
+ const count=remote.mock.callCount();
+ for(const patch of [{provider:8},{blueprint:'../'},{url:'example'}])assert.equal((await send({action:'catalogue',...patch})).error,'SELECTION');
+ assert.equal(remote.mock.callCount(),count);
+ const sync=async()=> (await send({...selection,action:'sync'})).records;
+ const first=await sync();
+ assert.deepEqual(first[0].shipping,{country:'CA',currency:'USD',first:650,additional:120});
+ assert.equal(first[1].shipping,null);
+ profiles=[profile,profile];
+ const next=await sync();
+ assert.equal(next[0].shipping,null);
+ assert.equal(next[0].row.revision,2);
+});
