@@ -46,6 +46,7 @@ export async function studio(db,actor,input,reply){
  const {action,design,revision,items}=input;
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
  const group='draft.'+design+'.'+revision+'.';
+ if(['proof','estimate','inspect'].includes(action))return proofReview(db,actor,input,reply,group);
  if(action==='load'&&exact(input,'action design revision')){
   // Only the 12 exact keys in this revision. No wildcard scan of shared settings.
   const keys=types.map(type=>prefix+group+type);
@@ -88,4 +89,60 @@ export async function studio(db,actor,input,reply){
   }catch{results.push({type,status:'RETRY'});}
  }
  return reply({results});
+}
+
+// Private planning receipts never authorize a supplier job, publication or a stock change.
+const number=(n,max,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+function proofShape(p){
+ return exact(p,'available capacity feeBps fixed funds handling height image margin minimum packaging qty shipping shippingPaid tax templateH templateW width')&&
+  typeof p.image==='string'&&/^[0-9a-f]{64}$/.test(p.image)&&
+  [p.templateW,p.templateH,p.width,p.height].every(n=>number(n,20000,1))&&p.width*p.height<=24000000&&
+  number(p.qty,10000,1)&&number(p.capacity,1000000)&&typeof p.available==='boolean'&&
+  [p.feeBps,p.margin].every(n=>number(n,10000))&&
+  [p.shipping,p.shippingPaid,p.funds,p.tax,p.fixed,p.handling,p.packaging,p.minimum].every(n=>number(n,1000000000));
+}
+async function proofReview(db,actor,input,reply,group){
+ const {action,type,design,revision,plan}=input;
+ if(!types.includes(type)||!exact(input,action!=='inspect'?'action design plan revision type':'action design revision type')||
+    (action!=='inspect'&&!proofShape(plan)))return reply({error:'PROOF_INPUT'},400);
+ const draft=await read(db,group+type);
+ if(!draft||draft.design!==design||draft.revision!==revision||draft.options?.type!==type||!valid(draft.options))
+  return reply({error:'DRAFT_REQUIRED'},409);
+ const key='proof.'+design+'.'+revision+'.'+type;
+ const prior=await read(db,key);
+ const o=draft.options,holds=[];
+ if(o.variant){
+  const current=await read(db,'catalogue.'+o.variant);
+  const row=current?.row;
+  const age=Date.now()-row?.observedAt;
+  if(!row||row.key!==o.variant||row.status!=='STAGED'||row.revision!==draft.variantRevision||
+     !(age>=0&&age<86400000))holds.push('Supplier variant changed or expired');
+  if(!current?.shipping)holds.push('Canadian shipping unavailable');
+  holds.push('Verify supplier quote, FX and delivery promise');
+ }
+ if(action==='inspect')return reply({draft,receipt:prior,holds});
+ if(prior){
+  if(Object.keys(plan).some(k=>plan[k]!==prior.plan[k]))return reply({error:'REVISION_CONFLICT'},409);
+  return reply({receipt:prior,holds,duplicate:true});
+ }
+ if(!o.area.trim()||o.x+plan.width>plan.templateW||o.y+plan.height>plan.templateH)
+  return reply({error:'PRINT_BOUNDS'},400);
+ if(!o.cost||!o.price)return reply({error:'MISSING_PRICES'},409);
+ if(!o.variant&&(!plan.available||plan.capacity<plan.qty))holds.push('Workshop paused or short of capacity');
+ const revenue=o.price*plan.qty+plan.shippingPaid;
+ const due=o.cost*plan.qty+plan.shipping;
+ const fees=Number((BigInt(revenue+plan.tax)*BigInt(plan.feeBps)+9999n)/10000n)+plan.fixed;
+ const total=due+plan.packaging+plan.handling+fees;
+ const profit=revenue-total;
+ const marginBps=Number(BigInt(profit)*10000n/BigInt(revenue));
+ if(profit<plan.minimum||BigInt(profit)*10000n<BigInt(plan.margin)*BigInt(revenue))holds.push('Below profit or margin target');
+ const gap=o.variant?Math.max(0,due-plan.funds):0;
+ if(gap)holds.push('Insufficient settled supplier funds');
+ const receipt={design,revision,type,plan,actor,at:Date.now(),draftAt:draft.at,variantRevision:draft.variantRevision,
+  route:o.route,variant:o.variant,area:o.area,x:o.x,y:o.y,colour:o.colour,size:o.size,mockup:o.mockup,
+  cost:o.cost,price:o.price,revenue,due,fees,total,profit,marginBps,gap,holds,
+  status:holds.length?'HOLD':'REVIEW_ONLY',published:false,dispatchAllowed:false};
+ if(action==='estimate')return reply({receipt,holds,preview:true});
+ if(!await write(db,key,receipt,actor,null))return reply({error:'RELOAD'},409);
+ return reply({receipt,holds,duplicate:false});
 }
