@@ -142,3 +142,30 @@ test('variant sync isolates selected rows, keeps changes and blocks missing or s
  assert.equal((await sync()).records[0].history.length,2);
  assert.equal((await send(draft)).results[0].status,'CHECK_VARIANT');
 });
+
+test('catalogue picker limits fields and binds Canadian estimates to exact selected IDs',async t=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ const profile={variant_ids:[91],countries:['CA'],first_item:{cost:650,currency:'USD'},additional_items:{cost:120,currency:'USD'}};
+ let profiles=[profile];
+ const remote=t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(init.method,'GET');
+  if(url.endsWith('/shops.json'))return Response.json([{id:41,sales_channel:'custom_integration'}]);
+  if(url.endsWith('/shipping.json'))return Response.json({profiles});
+  if(url.endsWith('/variants.json?show-out-of-stock=0'))return Response.json({variants:[{id:91,title:'White M'}]});
+  return Response.json([{id:5,title:'Cotton',other:'discard'}]);
+ });
+ for(const patch of [{},{blueprint:5}])assert.deepEqual((await send({action:'catalogue',...patch})).choices,[{id:5,title:'Cotton'}]);
+ assert.deepEqual((await send({action:'catalogue',blueprint:5,provider:8})).choices,[{id:91,title:'White M'}]);
+ assert.equal(DB.rows.size,0);
+ const count=remote.mock.callCount();
+ for(const patch of [{provider:8},{blueprint:'../'},{url:'example'}])assert.equal((await send({action:'catalogue',...patch})).error,'SELECTION');
+ assert.equal(remote.mock.callCount(),count);
+ const sync=async()=> (await send({...selection,action:'sync'})).records;
+ const first=await sync();
+ assert.deepEqual(first[0].shipping,{country:'CA',currency:'USD',first:650,additional:120});
+ assert.equal(first[1].shipping,null);
+ profiles=[profile,profile];
+ const next=await sync();
+ assert.equal(next[0].shipping,null);
+ assert.equal(next[0].row.revision,2);
+});

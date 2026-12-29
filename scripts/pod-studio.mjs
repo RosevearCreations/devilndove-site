@@ -19,7 +19,7 @@ async function write(db,key,entry,actor,prior){
  return res.meta?.changes===1;
 }
 // A single key per variant. Absence in a complete response holds only the requested variant.
-export async function saveSelection(db,actor,snapshot){
+export async function saveSelection(db,actor,snapshot,rates=new Map()){
  const results=[];
  for(const candidate of stage(snapshot,[],snapshot.observedAt)){
   const key='catalogue.'+candidate.key;
@@ -27,8 +27,10 @@ export async function saveSelection(db,actor,snapshot){
    const prior=await read(db,key);
    const row=stage({...snapshot,selected:[candidate.variantId]},prior?[prior.row]:[],snapshot.observedAt)[0];
    const history=[...(prior?.history||[])];
-   if(row.revision!==prior?.row.revision)history.push({at:row.observedAt,actor,status:row.status,title:row.title,revision:row.revision});
-   const record={row,history:history.slice(-10),currency:null,availability:'UNVERIFIED',actor};
+   const shipping=row.status==='STAGED'?rates.get(row.variantId)||null:null;
+   if(prior&&row.revision===prior.row.revision&&JSON.stringify(prior.shipping)!==JSON.stringify(shipping))row.revision++;
+   if(row.revision!==prior?.row.revision)history.push({at:row.observedAt,actor,status:row.status,title:row.title,revision:row.revision,shipping});
+   const record={row,history:history.slice(-10),shipping,currency:shipping?.currency||null,availability:row.status==='STAGED'?'LISTED_IN_STOCK':'HOLD',actor};
    results.push(await write(db,key,record,actor,prior)?record:{key:candidate.key,error:'REFRESH_CONFLICT'});
   }catch{results.push({key:candidate.key,error:'RECHECK'});}
  }

@@ -21,7 +21,8 @@ export function mount(api){
  <div class="row"><button id="reviewBatch">Review selections</button><button id="saveBatch" disabled>Save private drafts</button></div>
  </fieldset><div role="status" id="draftStatus"></div></section>
  <section><h2>Save a Printify selection</h2>
- <p>Enter the IDs in the Printify catalogue form below. Sync saves only those variants for draft planning. Missing items go on hold. Verify shipping, stock and currency separately.</p>
+ <p>Find a product, then choose its provider and variants. You can also enter known IDs in the catalogue form below. Sync saves only those variants for draft planning. Missing items go on hold. Verify shipping, stock and currency separately.</p>
+ <button id="browse">Browse Printify</button><div id="finder"></div>
  <button id="syncSelection">Sync selected variants</button><div role="status" id="syncResult"></div></section>`;
  const post=data=>api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
@@ -134,6 +135,45 @@ export function mount(api){
   finally{fields.disabled=false}
  }
  for(const [id,action] of Object.entries({loadDraft:'load',copyDraft:'copy',reviewBatch:'review',saveBatch:'create'}))el(id).onclick=()=>run(action);
+ const finder=el('finder');
+ const status=text(finder,'p','');status.setAttribute('role','status');
+ const levels=['Product','Print provider','In-stock variants'].map(title=>{
+  const wrap=text(finder,'div','');wrap.hidden=true;
+  const label=text(wrap,'label',title),select=text(label,'select','');
+  return {wrap,select};
+ });
+ let request=0;
+ async function browse(level){
+  const current=++request;
+  const params={action:'catalogue'};
+  if(level>0)params.blueprint=Number(levels[0].select.value);
+  if(level>1)params.provider=Number(levels[1].select.value);
+  for(const {wrap,select} of levels.slice(level)){wrap.hidden=true;select.replaceChildren()}
+  el('blueprint').value=params.blueprint||'';
+  el('provider').value=params.provider||'';
+  el('variants').value='';
+  status.textContent='Reading Printify catalogue…';
+  try{
+   if(level&&!levels[level-1].select.value){status.textContent='Choose an option.';return}
+   const {choices}=await post(params);
+   if(current!==request)return;
+   if(!choices.length){status.textContent='No matches available.';return}
+   const {select,wrap}=levels[level];
+   if(level!==2)select.add(new Option('Choose…',''));
+   else{select.multiple=true;select.size=Math.min(8,Math.max(3,choices.length))}
+   for(const c of choices.sort((a,b)=>a.title.localeCompare(b.title)))select.add(new Option(c.title+' · '+c.id,c.id));
+   wrap.hidden=false;
+   status.textContent=level===2?'Choose up to 50 variants. Use Ctrl or Command to select several.':'Choose an option to continue.';
+   select.onchange=()=>{
+    if(level<2){browse(level+1);return}
+    el('variants').value=Array.from(select.selectedOptions,o=>o.value).join(', ');
+   };
+  }catch{if(current===request)status.textContent='Catalogue unavailable. Check the shop, read permissions or rate limit.'}
+ }
+ el('browse').onclick=()=>browse(0);
+ el('lookup').addEventListener('input',()=>{
+  ++request;for(const {wrap} of levels)wrap.hidden=true;status.textContent='Using manually entered IDs.';
+ });
  el('syncSelection').onclick=async e=>{
   const btn=e.currentTarget,result=el('syncResult');
   if(!el('lookup').reportValidity())return;
@@ -149,6 +189,8 @@ export function mount(api){
     const article=text(result,'article','');
     text(article,'strong',r.title||'Unavailable');
     text(article,'p',r.key+' · '+r.status+' · Revision '+r.revision+' · '+new Date(r.observedAt).toLocaleString());
+    const rate=record.shipping;
+    text(article,'p',rate?'Canada · '+rate.currency+' '+(rate.first/100).toFixed(2)+' first, '+(rate.additional/100).toFixed(2)+' additional · estimate only':'Canadian shipping unverified · on hold');
     if(r.status==='STAGED'){
      const select=text(article,'select','');select.setAttribute('aria-label','Product for '+r.key);
      for(const [k,v] of Object.entries(types))select.add(new Option(v,k));

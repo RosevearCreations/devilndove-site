@@ -30,21 +30,30 @@ export async function onRequest({request,env}){
   catch{return reply({error:'DRAFT_UNAVAILABLE'},503)}
  }
  if(!enabled)return reply({error:'READ_DISABLED'},409);
+ const browse=input?.action==='catalogue';
  const sync=input?.action==='sync';
  if(sync)delete input.action;
  const {blueprint,provider,selected}=input||{};
  const discover=input?.action==='discover'&&Object.keys(input).length===1;
- if(!discover&&(!id(blueprint)||!id(provider)||!Array.isArray(selected)||!selected.length||selected.length>50||
+ if(browse&&(!['action','action blueprint','action blueprint provider'].includes(Object.keys(input).sort().join(' '))||
+    ('blueprint' in input&&!id(blueprint))||('provider' in input&&!id(provider))))return reply({error:'SELECTION'},400);
+ if(!discover&&!browse&&(!id(blueprint)||!id(provider)||!Array.isArray(selected)||!selected.length||selected.length>50||
     !selected.every(id)||new Set(selected).size!==selected.length||
     Object.keys(input).length!==3))return reply({error:'SELECTION'},400);
  try{
   const reader=printifyReader(env,fetch);
   const {shopId}=await reader.verifyShop();
   if(discover)return reply({shopId,channel:'custom_integration'});
-  const rows=await reader.selectedVariants(blueprint,provider);
+  if(browse&&!provider)return reply({choices:await reader.listChoices(blueprint)});
+  const rows=await reader.selectedVariants(blueprint,provider,sync||browse);
+  if(browse)return reply({choices:rows.map(v=>({id:v.variantId,title:v.title}))});
   const variants=rows.filter(v=>selected.includes(v.variantId));
   const snapshot={shopId,blueprint,provider,selected,variants,observedAt:Date.now(),complete:true};
-  if(sync)return reply({records:await saveSelection(getDb(env),admin.user_id,snapshot)});
+  if(sync){
+   let rates=new Map();
+   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{/* Leave unverified shipping on hold. */}
+   return reply({records:await saveSelection(getDb(env),admin.user_id,snapshot,rates)});
+  }
   return reply({snapshot});
  }catch(e){
   return reply({error:errors.has(e.message)?e.message:'READ_FAILED'},502);
