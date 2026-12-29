@@ -47,8 +47,18 @@ export async function studio(db,actor,input,reply){
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
  const group='draft.'+design+'.'+revision+'.';
  if(action==='load'&&exact(input,'action design revision')){
-  const {results}=await db.prepare('SELECT setting_value FROM app_settings WHERE setting_key LIKE ? AND is_public=0 ORDER BY setting_key LIMIT 12').bind(prefix+group+'%').all();
-  return reply({drafts:results.map(r=>JSON.parse(r.setting_value))});
+  // Only the 12 exact keys in this revision. No wildcard scan of shared settings.
+  const keys=types.map(type=>prefix+group+type);
+  const marks=keys.map(()=>'?').join(',');
+  const {results}=await db.prepare('SELECT setting_key,setting_value FROM app_settings WHERE is_public=0 AND setting_key IN ('+marks+') ORDER BY setting_key')
+   .bind(...keys).all();
+  const drafts=results.map(row=>{
+   const entry=JSON.parse(row.setting_value);
+   if(entry.design!==design||entry.revision!==revision||!types.includes(entry.options?.type)||
+      row.setting_key!==prefix+group+entry.options.type)throw Error('INVALID_DRAFT');
+   return entry;
+  });
+  return reply({drafts});
  }
  if(!exact(input,'action design items revision')||!['review','create'].includes(action)||!Array.isArray(items)||
     !items.length||items.length>types.length||items.some(i=>!types.includes(i?.type))||new Set(items.map(i=>i.type)).size!==items.length)
@@ -79,3 +89,4 @@ export async function studio(db,actor,input,reply){
  }
  return reply({results});
 }
+
