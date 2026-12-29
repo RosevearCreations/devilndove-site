@@ -238,3 +238,56 @@ test('no automatic reroute when capacity, profitability or funding fails',async(
  assert.equal(print.gap,3000);assert.equal(print.status,'HOLD');
  assert.ok(print.holds.some(x=>x.includes('expired')));assert.equal(print.dispatchAllowed,false);
 });
+
+test('manufacturing list isolates private keys and pages by design without exposing proof hashes',async()=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ await send(batch);await send(proof);
+ for(let i=0;i<5;i++)await send({...batch,revision:'r'+(i+2)});
+ await send({...batch,design:'another'});
+ DB.rows.get('site.admin.printing.v1.draft.test-maple.r1.canvas').is_public=1;
+ const prepare=DB.prepare;
+ DB.prepare=sql=>!sql.includes('LEFT JOIN')?prepare(sql):{bind:(receipts,offset,start,end)=>({all:async()=>{
+  assert.match(sql,/d.is_public=0/);assert.match(sql,/p.is_public=0/);assert.match(sql,/LIMIT 13/);
+  return {results:[...DB.rows.keys()].sort().filter(k=>k>start&&k<end&&!DB.rows.get(k).is_public).slice(0,13)
+    .map(k=>({setting_key:k,setting_value:DB.rows.get(k).setting_value,receipt:DB.rows.get(receipts+k.slice(offset-1))?.setting_value}))};
+ }})};
+ const query={action:'queue',filter:'test-map',after:''};
+ const a=await send(query),b=await send({...query,after:a.next});
+ assert.equal(a.records.length,12);assert.equal(b.records.length,5);assert.equal(b.next,'');
+ assert.equal(new Set([...a.records,...b.records].map(r=>r.revision+r.type)).size,17);
+ assert.equal(a.records.find(x=>x.status==='REVIEW_ONLY').profit,2089);
+ assert.ok(!JSON.stringify(a).includes(plan.image));
+ assert.ok(!JSON.stringify(a).includes('actor'));
+ for(const patch of [{filter:'%'},{filter:'a',after:a.next},{after:'..'},{raw:true}])
+  assert.equal((await send({...query,...patch})).error,'QUEUE_FILTER');
+ assert.equal((await call({data:query,role:'customer'}))[0],403);
+});
+
+test('shared product pauses, conflicting edits, stale review and recovery never authorize transfer',async()=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ const get={action:'capacity',type:'shirt'};
+ const pause={...get,units:1,available:false,version:0};
+ await send(batch);
+ assert.equal((await send(get)).policy,null);
+ assert.equal((await send(pause)).policy.version,1);
+ assert.equal((await send({...pause,units:100})).error,'CAPACITY_CHANGED');
+ assert.equal((await send({...pause,units:-1,version:1})).error,'CAPACITY_INPUT');
+ const estimate=await send({...proof,action:'estimate'});
+ assert.equal(estimate.receipt.status,'HOLD');
+ assert.equal(estimate.receipt.capacityRevision,1);
+ assert.equal(estimate.receipt.holds.length,2);
+ assert.equal((await send({...proof,version:0})).error,'CAPACITY_CHANGED');
+ assert.equal((await send({...proof,version:1})).receipt.status,'HOLD');
+ assert.equal((await send({...pause,available:true,units:5,version:1})).policy.version,2);
+ const old=await send(inspect);
+ assert.equal(old.receipt.status,'HOLD');
+ assert.ok(old.holds.some(h=>h.includes('changed')));
+ assert.equal((await send(get)).history.length,2);
+ assert.equal((await send({...get,type:'canvas'})).policy,null);
+ await send({...batch,revision:'r2'});
+ const current=(await send({...proof,revision:'r2',version:2})).receipt;
+ assert.equal(current.status,'REVIEW_ONLY');
+ assert.equal(current.dispatchAllowed,false);
+ for(const opts of [{auth:false},{role:'customer'},{source:'https://other.invalid'}])
+  assert.equal((await call({data:pause,...opts}))[0],403);
+});

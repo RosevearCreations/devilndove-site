@@ -50,3 +50,11 @@ In Split shipping rehearsal, check the synthetic order. The two parcels should s
 Save a product with an area, unit cost and retail price excluding tax. Enter its design ID and revision, select the saved product under Artwork and cost review and open it. Choose the actual PNG to print, up to 12 MiB and 24 megapixels. The file stays on this device. Keep your original and the approved supplier template separately. Enter the template dimensions at print resolution. Artwork uses the saved left and top offsets without resizing. Check the preview for clipped wings, wrong eyes, white backgrounds and colour mismatches. A fit check cannot establish image quality or rights.
 
 Enter all batch charges in CAD. Include any currency conversion and supplier taxes in your cost estimates. Collected tax affects processing fees but does not count as revenue. The review stores a fingerprint, dimensions, placement, amounts, operator, time and any holds. Open the same product to read it again. For changes use a new revision. Historical reviews do not reserve workshop capacity or authorize production. Confirm current supplier terms, exchange rates, funds and delivery before any commitment. No supplier transfer is available.
+
+## Saved products
+
+Choose Find saved products for an alphabetical page of up to twelve private entries. Narrow the list by design prefix or use Next 12. Counts apply only to the displayed page. Awaiting review means no private cost review has been recorded. Held means a review recorded an exception. Reviewed privately is a historical estimate only. View saved details checks the current catalogue reference without changing any unsaved work. Use the listed design ID and revision in the studio to load or copy the batch. Refresh the list after saving.
+
+## Shared workshop limits
+
+Select a workshop product and read its current capacity. Enter a whole number of units and save. Tick Pause this product to flag subsequent reviews for that product across all designs. To resume, read again, check available units, clear the pause and save. The last 20 changes are retained. If another operator changed the setting, reload before editing. A saved review remains historical. Reopen it to see changed capacity warnings. Limits are planning inputs only and do not decrement, change checkout or send any job.
