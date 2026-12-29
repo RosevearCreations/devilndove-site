@@ -63,7 +63,7 @@ async function loadPrivateProducts(cat){
   const response=await fetch(PRIVATE_API+'?jewellery=1',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
   if(!response.ok)return;
   const result=await response.json();if(!result.ok||!Array.isArray(result.projects))return;
-  ringProject=result.projects.find(p=>p.ringSheet&&p.rings?.length);
+  ringProject=result.projects.find(p=>p.rings?.length);
   privateImages=buildPrivateImages(cat,result.projects);
  }catch{/* Public/anonymous visitors never receive private artwork or identifiers. */}
 }
@@ -217,7 +217,7 @@ function renderRings(){
  const heading=$('h2','','Dovlin™ Rings');
  heading.id='ring-heading';
  const grid=$('div','ring-grid');
- section.append(heading,$('p','','Private design collection · Version 2 · Not for sale'),grid);
+ section.append(heading,$('p','','Private design collection · Not for sale'),grid);
  if(anchor.id==='dovlin-character-cards')anchor.after(section);
  else anchor.before(section);
  const nav=document.querySelector('nav[aria-label="Collection navigation"] .links, nav[aria-label="Administrator navigation"]');
@@ -230,23 +230,24 @@ function renderRings(){
  for(const ring of ringProject.rings){
   const card=$('article','ring-card');
   card.id='ring-'+ring.id;
-  const canvas=$('canvas');
-  canvas.width=392;canvas.height=240;
-  canvas.setAttribute('role','img');
-  canvas.setAttribute('aria-label',ring.name+' ring, version 2');
-  views.push([canvas,panels[ring.index]]);
-  const archive=$('details');
-  archive.append($('summary','','View version 1'));
-  archive.addEventListener('toggle',()=>{
-   if(!archive.open||archive.childElementCount>1)return;
-   const img=$('img');img.alt=ring.name+' ring, version 1';
-   img.onerror=()=>img.replaceWith($('p','','Earlier artwork unavailable.'));
-   img.src=src(ring.original);archive.append(img);
-  });
-  card.append(canvas,$('small','',ring.id+' · US size '+ring.size),$('h3','',ring.name),$('p','',ring.metal),$('p','',ring.stone==='None'?'No gemstone':ring.stone),archive);
+  if(ring.original){
+   const image=$('img');
+   image.alt=ring.name+' ring';
+   image.onerror=()=>image.replaceWith($('p','','Ring artwork unavailable.'));
+   image.src=src(ring.original);
+   card.append(image);
+  }else{
+   const canvas=$('canvas');
+   canvas.width=392;canvas.height=240;
+   canvas.setAttribute('role','img');
+   canvas.setAttribute('aria-label',ring.name+' ring');
+   views.push([canvas,panels[ring.index]]);
+   card.append(canvas);
+  }
+  card.append($('small','',ring.id+' · US size '+ring.size),$('h3','',ring.name),$('p','',ring.metal),$('p','',ring.stone==='None'?'No gemstone':ring.stone));
   grid.append(card);
  }
- sheet.onerror=()=>{for(const [canvas] of views)canvas.replaceWith($('p','','Version 2 artwork unavailable.'));};
+ sheet.onerror=()=>{for(const [canvas] of views)canvas.replaceWith($('p','','Ring artwork unavailable.'));};
  sheet.onload=()=>{
   if(sheet.naturalWidth!==1536||sheet.naturalHeight!==1024)return sheet.onerror();
   for(const [canvas,[x,width]] of views){
@@ -254,7 +255,7 @@ function renderRings(){
    ctx.drawImage(sheet,x,130,width,236,(392-width)/2,2,width,236);
   }
  };
- sheet.src=src(ringProject.ringSheet);
+ if(views.length)sheet.src=src(ringProject.ringSheet);
  if(location.hash==='#dovlin-rings')section.scrollIntoView();
 }
 function error(text){const where=document.getElementById('plush-grid')||document.getElementById('main');if(!where)return;const msg=$('p','dov24-error',text);where.prepend(msg);}
