@@ -89,4 +89,3 @@ export async function studio(db,actor,input,reply){
  }
  return reply({results});
 }
-
