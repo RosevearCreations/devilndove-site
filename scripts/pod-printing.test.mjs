@@ -146,3 +146,42 @@ test('artwork evidence must match template, placement, approved source and varia
  }
  assert.equal(review({...batch,workshop:free,quotes:[{...q,artwork:null}]},now).decision.route,'IN_HOUSE');
 });
+
+
+import {checkoutLines} from '../functions/api/_lib/checkoutLines.js';
+import {reconcile,example as shipmentExample} from '../assets/printing/shipments.js';
+test('mixed parcel plan preserves native credit and checkout totals',()=>{
+ const x=shipmentExample(), before=structuredClone(x);
+ const result=reconcile(x);
+ assert.equal(result.total,checkoutLines(x.order,x.items)[0].price_data.unit_amount);
+ assert.equal(result.holds,1);
+ assert.deepEqual(x,before);
+ x.order.discount_cents=0;x.order.total_cents+=2000;
+ assert.equal(reconcile(x).total,checkoutLines(x.order,x.items).reduce((s,i)=>s+i.price_data.unit_amount*i.quantity,0));
+});
+test('reject unallocated, excess, substituted or repriced goods and shipping',()=>{
+ for(const mutate of [x=>x.parcels.pop(),x=>x.parcels[1].parts[0].quantity++,x=>x.parcels[0].route='PRINT_ON_DEMAND',
+ x=>x.items[0].unit_price_cents++,x=>x.parcels[0].shipping_cents++,x=>x.order.total_cents++,x=>x.items[0].promised='2027-02-30']){
+  const x=shipmentExample();mutate(x);assert.throws(()=>reconcile(x));
+ }
+});
+test('one line in two parcels with a late delivery',()=>{
+ const x=shipmentExample(),p=x.parcels[1];
+ p.parts[0].quantity=1;
+ x.parcels.push({...p,id:'TEST-extra',shipping_cents:0,expected:'2027-01-11'});
+ assert.equal(reconcile(x).holds,2);
+});
+test('hold uncertain deliveries, deduplicate, reject conflicts and reconcile before shipping',()=>{
+ const x=shipmentExample(),e=x.events.at(-1);
+ x.events.push({...e});
+ assert.equal(reconcile(x).duplicates,1);
+ for(const change of [{state:'failed'},{id:'TEST-other',state:'shipped',tracking:'TEST-track'},{order:'TEST-other'}]){
+  assert.throws(()=>reconcile({...x,events:[...x.events,{...e,...change}]}));
+ }
+ x.events.push({...e,id:'TEST-check',state:'confirmed'},{...e,id:'TEST-send',state:'shipped',tracking:'TEST-456'},
+  {...e,id:'TEST-done',state:'delivered'});
+ assert.equal(reconcile(x).delivered,1);
+ assert.equal(reconcile(x).holds,0);
+ x.events.push({...e,id:'TEST-return',state:'returned'});
+ assert.equal(reconcile(x).holds,1);
+});

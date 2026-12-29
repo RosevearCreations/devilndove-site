@@ -1,3 +1,4 @@
+import {mountShipments} from './shipments.js';
 const types={shirt:'T-shirt',sweatshirt:'Sweatshirt',canvas:'Canvas',mug:'Mug',hoodie:'Hoodie',hat:'Hat',tumbler:'Tumbler',poster:'Poster',sticker:'Sticker',decal:'Decal',tile:'Tile',gift:'Personalized gift'};
 const messages={READY:'Ready for a private draft',CREATED:'Private draft saved',EXISTS:'Already saved',CONFLICT:'Different draft saved. Choose a new revision.',RETRY:'Save failed. Review and retry.',RELOAD:'Concurrent change. Load saved drafts.',CHECK_VARIANT:'Sync a current variant below.',INVALID:'Check the fields. Use short labels and whole pixel positions.'};
 const cash=value=>value===''?null:Math.round(Number(value)*100);
@@ -24,6 +25,7 @@ export function mount(api){
  <p>Find a product, then choose its provider and variants. You can also enter known IDs in the catalogue form below. Sync saves only those variants for draft planning. Missing items go on hold. Verify shipping, stock and currency separately.</p>
  <button id="browse">Browse Printify</button><div id="finder"></div>
  <button id="syncSelection">Sync selected variants</button><div role="status" id="syncResult"></div></section>`;
+ mountShipments(host);
  const post=data=>api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();

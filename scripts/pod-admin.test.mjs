@@ -78,7 +78,11 @@ function storage(){
  const rows=new Map();
  const db={rows,fail:'',prepare(sql){return {bind(...args){
   return {first:async()=>sql.includes('sessions')?{user_id:7,is_active:1,role:'admin'}:rows.get(args[0]),
-   all:async()=>({results:[...rows].filter(([k,v])=>k.startsWith(args[0].slice(0,-1))&&!v.is_public).map(([,v])=>v)}),
+   all:async()=>{
+    assert.match(sql,/setting_key IN /);
+    assert.equal(new Set(args).size,12);
+    return {results:[...rows].filter(([k,v])=>args.includes(k)&&!v.is_public).map(([setting_key,v])=>({setting_key,...v}))};
+   },
    run:async()=>{
     const update=sql.startsWith('UPDATE');
     const [key,value]=update?[args[2],args[0]]:args;
@@ -168,4 +172,19 @@ test('catalogue picker limits fields and binds Canadian estimates to exact selec
  const next=await sync();
  assert.equal(next[0].shipping,null);
  assert.equal(next[0].row.revision,2);
+});
+
+
+test('load reads only private exact product keys and refuses mismatched records',async()=>{
+ const DB=storage(),send=async data=>call({data,config:{DB}});
+ await send(batch);
+ const [key,record]=[...DB.rows][0];
+ DB.rows.set(key+'.bad',{setting_value:'not a draft',is_public:0});
+ const lookup={action:'load',design:batch.design,revision:'r1'};
+ assert.equal((await send(lookup))[1].drafts.length,3);
+ record.is_public=1;
+ assert.equal((await send(lookup))[1].drafts.length,2);
+ record.is_public=0;
+ record.setting_value=JSON.stringify({...JSON.parse(record.setting_value),revision:'r2'});
+ assert.equal((await send(lookup))[0],503);
 });
