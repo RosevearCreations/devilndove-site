@@ -188,3 +188,53 @@ test('load reads only private exact product keys and refuses mismatched records'
  record.setting_value=JSON.stringify({...JSON.parse(record.setting_value),revision:'r2'});
  assert.equal((await send(lookup))[0],503);
 });
+
+const inspect={action:'inspect',design:batch.design,revision:'r1',type:'shirt'};
+const plan={width:100,height:80,templateW:105,templateH:82,image:'a'.repeat(64),qty:2,available:true,capacity:2,
+ shipping:600,shippingPaid:500,tax:715,packaging:100,handling:100,feeBps:290,fixed:30,funds:0,margin:3000,minimum:1500};
+const proof={...inspect,action:'proof',plan};
+test('bind private receipt to saved offsets and prices, preserve first review and exclude tax',async t=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ t.mock.method(globalThis,'fetch',()=>{throw Error('no outside access')});
+ assert.equal((await send(proof)).error,'DRAFT_REQUIRED');
+ await send(batch);
+ for(const change of [{width:101},{height:81},{templateH:81}])
+  assert.equal((await send({...proof,plan:{...plan,...change}})).error,'PRINT_BOUNDS');
+ const preview=await send({...proof,action:'estimate'});
+ assert.equal(preview.preview,true);
+ assert.equal(preview.receipt.profit,2089);
+ assert.equal(DB.rows.size,3);
+ const {receipt:r}=await send(proof);
+ assert.deepEqual([r.revenue,r.due,r.fees,r.total,r.profit,r.status],[5500,3000,211,3411,2089,'REVIEW_ONLY']);
+ assert.equal(r.dispatchAllowed,false);
+ assert.equal((await send(proof)).duplicate,true);
+ assert.equal((await send({...proof,plan:{...plan,image:'b'.repeat(64)}})).error,'REVISION_CONFLICT');
+ assert.deepEqual((await send(inspect)).receipt,r);
+ assert.equal((await send({...inspect,type:'canvas'})).receipt,null);
+ assert.equal(DB.rows.size,4);
+});
+test('reject extra data, non-admin, foreign origins, oversized and fractional proofs',async()=>{
+ const DB=storage();
+ await call({data:batch,config:{DB}});
+ for(const patch of [{url:'private'},{qty:0},{width:20001},{width:6000,height:6000},{image:'data:any'},{tax:-1},{fixed:1.2},{margin:10001},{price:100}]){
+  assert.equal((await call({data:{...proof,plan:{...plan,...patch}},config:{DB}}))[0],400);
+ }
+ for(const opts of [{auth:false},{role:'customer'},{source:'https://other.invalid'}])
+  assert.equal((await call({data:proof,...opts}))[0],403);
+ assert.equal(DB.rows.size,3);
+});
+test('no automatic reroute when capacity, profitability or funding fails',async()=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ await send(batch);
+ const {receipt}=await send({...proof,plan:{...plan,capacity:1,margin:4500}});
+ assert.equal(receipt.status,'HOLD');assert.equal(receipt.holds.length,2);assert.equal(receipt.route,'workshop');
+ const variant='printify/41/5/8/91';
+ const row={key:variant,revision:1,observedAt:Date.now(),status:'STAGED'};
+ const entry={is_public:0,setting_value:JSON.stringify({row})};
+ DB.rows.set('site.admin.printing.v1.catalogue.'+variant,entry);
+ await send({...batch,revision:'r2',items:[{...sample('shirt'),route:'printify',variant}]});
+ row.revision++;entry.setting_value=JSON.stringify({row});
+ const print=(await send({...proof,revision:'r2'})).receipt;
+ assert.equal(print.gap,3000);assert.equal(print.status,'HOLD');
+ assert.ok(print.holds.some(x=>x.includes('expired')));assert.equal(print.dispatchAllowed,false);
+});

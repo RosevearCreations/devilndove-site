@@ -25,7 +25,7 @@ export async function onRequest({request,env}){
  if(!id(length)||length>16384)return reply({error:'SIZE'},413);
  let input;
  try{input=await request.json()}catch{return reply({error:'JSON'},400)}
- if(['load','review','create'].includes(input?.action)){
+ if(['load','review','create','proof','inspect','estimate'].includes(input?.action)){
   try{return await studio(getDb(env),admin.user_id,input,reply)}
   catch{return reply({error:'DRAFT_UNAVAILABLE'},503)}
  }
