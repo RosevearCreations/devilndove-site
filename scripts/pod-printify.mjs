@@ -38,9 +38,32 @@ export function printifyReader(env, transport) {
       if (match.sales_channel !== 'custom_integration') fail(raw ? 'SHOP_MISMATCH' : 'WRONG_CHANNEL');
       return {supplier:'printify',shopId:match.id,dispatchAllowed:false};
     },
-    async selectedVariants(blueprint,provider) {
+    async listChoices(blueprint) {
+      if(blueprint!==undefined&&!id(blueprint))fail('INVALID_SELECTION');
+      const data=await read(blueprint?'catalog/blueprints/'+blueprint+'/print_providers.json':'catalog/blueprints.json');
+      if(!Array.isArray(data)||data.length>10000)fail('INVALID_RESPONSE');
+      return data.filter(x=>id(x?.id)&&typeof x.title==='string'&&x.title.trim())
+        .map(x=>({id:x.id,title:x.title.slice(0,250)}));
+    },
+    async canada(blueprint,provider,selected){
+      if(!id(blueprint)||!id(provider))fail('INVALID_SELECTION');
+      const data=await read('catalog/blueprints/'+blueprint+'/print_providers/'+provider+'/shipping.json');
+      if(!Array.isArray(data?.profiles))fail('INVALID_RESPONSE');
+      const prices=new Map();
+      for(const variant of selected){
+        const matches=data.profiles.filter(p=>Array.isArray(p?.countries)&&p.countries.includes('CA')&&
+          Array.isArray(p.variant_ids)&&p.variant_ids.includes(variant));
+        if(matches.length!==1)continue;
+        const {first_item:a,additional_items:b}=matches[0];
+        if(![a,b].every(i=>Number.isSafeInteger(i?.cost)&&i.cost>=0&&['CAD','USD'].includes(i.currency))||
+          a.currency!==b.currency)continue;
+        prices.set(variant,{country:'CA',currency:a.currency,first:a.cost,additional:b.cost});
+      }
+      return prices;
+    },
+    async selectedVariants(blueprint,provider,inStock=false) {
       if (!id(blueprint) || !id(provider)) fail('INVALID_SELECTION');
-      const data = await read('catalog/blueprints/'+blueprint+'/print_providers/'+provider+'/variants.json');
+      const data = await read('catalog/blueprints/'+blueprint+'/print_providers/'+provider+'/variants.json'+(inStock?'?show-out-of-stock=0':''));
       if (!Array.isArray(data?.variants)) fail('INVALID_RESPONSE');
       const ids = new Set();
       return data.variants.map(v => {
