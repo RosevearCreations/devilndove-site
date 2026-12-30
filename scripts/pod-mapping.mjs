@@ -33,6 +33,8 @@ export async function mapping({db,actor,input,reply,read,write,prefix,types,exac
  if(!current||current.product_id!==target.product||current.sku!==target.sku||current.price_cents!==receipt.price)
   return bad('PRODUCT_CHANGED');
  const holds=[...receipt.holds];
+ const rights=await read(db,'rights.'+suffix);
+ if(rights&&rights.history.at(-1)?.mode!=='approve')holds.push('Artwork rights on hold');
  if(!fresh(receipt.at))holds.push('Cost review expired');
  const policy=await read(db,'capacity.'+type);
  if(receipt.route==='workshop'){
@@ -77,8 +79,9 @@ export async function mapping({db,actor,input,reply,read,write,prefix,types,exac
  AND o.order_status IN ('paid','processing','preparing')
  AND o.order_status=(SELECT new_status FROM order_status_history WHERE order_id=o.order_id ORDER BY created_at DESC,history_id DESC LIMIT 1)
  AND (SELECT setting_value FROM app_settings WHERE setting_key=?) IS ?
+ AND (SELECT setting_value FROM app_settings WHERE setting_key=?) IS ?
  ON CONFLICT(setting_key) DO NOTHING`).bind(prefix+ref,JSON.stringify(snapshot),actor,orderId,line,target.product,
-  target.sku,base.price,base.units,report.amount,prefix+'capacity.'+type,policy?JSON.stringify(policy):null).run();
+  target.sku,base.price,base.units,report.amount,prefix+'capacity.'+type,policy?JSON.stringify(policy):null,prefix+'rights.'+suffix,rights?JSON.stringify(rights):null).run();
  if(res.meta?.changes!==1)return bad('RECHECK');
  return reply({...result,frozen:true});
 }

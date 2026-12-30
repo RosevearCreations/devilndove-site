@@ -418,3 +418,60 @@ test('tracking refuses stale versions, extra fields, unauthorized writes and cha
  assert.equal((await send(observation(2,'planned','replacement'))).remaining,1);
  assert.equal((await send(observation(3,'failed','replacement'))).exceptions,1);
 });
+
+test('private print archive validates bytes, independent review and hold history',async()=>{
+ const DB=storage(),objects=new Map();
+ const bucket={head:async key=>objects.get(key),get:async key=>objects.get(key),async put(key,body,options){
+  assert.match(key,/^private-print\/v1\//);
+  assert.equal(options.onlyIf.get('If-None-Match'),'*');
+  assert.ok(!objects.has(key));
+  const bytes=await new Response(body).arrayBuffer(),sha256=await crypto.subtle.digest('SHA-256',bytes);
+  if(Buffer.from(sha256).toString('hex')!==options.sha256)throw Error('checksum');
+  const obj={checksums:{sha256},size:bytes.byteLength,customMetadata:options.customMetadata,body:bytes};
+  objects.set(key,obj);return obj;
+ }};
+ const digest=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sample'))).toString('hex');
+ const match={design:'test',revision:'r1',type:'shirt',dispatchAllowed:false,actor:6,original:digest,print:digest};
+ const key='site.admin.printing.v1.match.test.r1.shirt';
+ const headers={'Content-Type':'application/octet-stream',Origin:origin,Cookie:'dd_auth_token=test',
+  'X-Print-Design':'test','X-Print-Revision':'r1','X-Print-Type':'shirt'};
+ async function invoke(mode,extra={},body){
+  const request=new Request(origin+'/api/admin/workshop-capacity',{method:'POST',headers:{...headers,'X-Print-Mode':mode,'Content-Length':String(body?.length||0),...extra},body});
+  const res=await onRequest({request,env:{DB,CAIP_PRIVATE_MEDIA_BUCKET:bucket}});
+  assert.match(res.headers.get('Cache-Control'),/no-store/);
+  if(mode==='download'&&res.ok){assert.match(res.headers.get('Content-Disposition'),/attachment/);return res.text()}
+  const result=await res.json();assert.equal(result.dispatchAllowed,false);
+  assert(!JSON.stringify(result).includes(digest));return result;
+ }
+ assert.equal((await invoke('status',{Origin:'https://other.invalid'})).error,'ORIGIN_OR_FORMAT');
+ assert.equal((await invoke('status',{Cookie:''})).error,'ADMIN_REQUIRED');
+ assert.equal((await invoke('status')).error,'MATCH_REQUIRED');
+ DB.rows.set(key,{setting_value:JSON.stringify(match),is_public:0});
+ const file={'X-Print-File':'original','X-Print-Digest':digest};
+ assert.equal((await invoke('store',{...file,'X-Print-Digest':'invalid'},'sample')).error,'WRONG_FILE');
+ assert.equal((await invoke('store',file,'tamper')).error,'ARCHIVE_FAILED');
+ assert.equal(objects.size,0);
+ for(const part of ['original','print','print'])await invoke('store',{...file,'X-Print-File':part},'sample');
+ assert.equal(objects.size,2);
+ assert.equal(await invoke('download',file),'sample');
+ const review={'X-Print-Original':digest,'X-Print-Print':digest,'X-Print-Version':'0'};
+ assert.equal((await invoke('approve',review)).error,'INDEPENDENT_CHECK');
+ for(const obj of objects.values())obj.customMetadata.operator='6';
+ assert.equal((await invoke('approve',{...review,'X-Print-Print':'wrong'})).error,'INDEPENDENT_CHECK');
+ assert.equal((await invoke('approve',review)).rights,'approve');
+ assert.equal((await invoke('hold',review)).error,'RECHECK');
+ assert.equal((await invoke('hold',{'X-Print-Version':'1'})).rights,'hold');
+ assert.equal((await invoke('status')).history.length,2);
+ objects.values().next().value.checksums.sha256=new ArrayBuffer(32);
+ assert.equal((await invoke('download',file)).error,'INTEGRITY');
+ assert.equal((await invoke('status')).rights,'incomplete');
+});
+test('rights holds block snapshots and forward tracking even after a freeze',async()=>{
+ const {DB,send}=mappedDb();
+ for(const x of [batch,proof,link])await send(x);
+ const key='site.admin.printing.v1.rights.'+[link.design,link.revision,link.type].join('.');
+ const decision=mode=>DB.rows.set(key,{setting_value:JSON.stringify({history:[{mode}]}),is_public:0});
+ decision('hold');assert.equal((await send(freeze)).error,'REVIEW_HOLD');
+ decision('approve');assert.equal((await send(freeze)).frozen,true);
+ decision('hold');assert.equal((await send(observation(0,'planned'))).error,'ORDER_REVIEW');
+});
