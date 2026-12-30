@@ -312,3 +312,69 @@ test('native check reconciles credits, balances, payment, status history and pri
  assert.equal((await call({data:{...data,orderId:0},config:{DB}}))[0],400);
  assert.equal((await call({data,role:'customer'}))[0],403);
 });
+
+const identity={action:'mapping',design:batch.design,revision:'r1',type:'shirt'};
+const link={...identity,mode:'record',product:42,sku:'NAVY-M',original:'b'.repeat(64),print:plan.image};
+const freeze={...identity,mode:'freeze',orderId:7,line:1};
+function mappedDb(){
+ const DB=storage(),prepare=DB.prepare;
+ DB.order={order_id:7,order_status:'paid',latest_history_status:'paid',payment_status:'paid',currency:'CAD',
+  subtotal_cents:5000,shipping_cents:500,tax_cents:715,discount_cents:0,total_cents:6215};
+ DB.item={order_item_id:1,product_id:42,quantity:2,unit_price_cents:2500,line_subtotal_cents:5000,sku:'NAVY-M'};
+ DB.product={product_id:42,price_cents:2500,sku:'NAVY-M'};
+ DB.prepare=sql=>{
+  if(sql.startsWith('INSERT INTO app_settings')&&sql.includes('FROM orders o'))return {bind:(key,value)=>({run:()=>{
+   if(DB.rows.has(key)||DB.race)return {meta:{changes:0}};
+   DB.rows.set(key,{setting_value:value,is_public:0});return {meta:{changes:1}};
+  }})};
+  if(sql.includes('FROM products'))return {bind:()=>({first:()=>DB.product})};
+  if(sql.includes('FROM orders o'))return {bind:()=>({first:()=>DB.order})};
+  if(sql.includes('FROM order_items'))return {bind:()=>({first:()=>DB.item,all:()=>({results:[DB.item]})})};
+  return prepare(sql);
+ };
+ return {DB,send:async data=>(await call({data,config:{DB}}))[1]};
+}
+test('private product match requires a reviewed file, exact SKU and price, no raw uploads',async()=>{
+ const {DB,send}=mappedDb();
+ await send(batch);
+ assert.equal((await send(link)).error,'PROOF_REQUIRED');
+ await send(proof);
+ assert.equal((await send({...link,print:'c'.repeat(64)})).error,'WRONG_FILE');
+ for(const patch of [{sku:'navy-m'},{product:43}])assert.equal((await send({...link,...patch})).error,'PRODUCT_CHANGED');
+ for(const patch of [{image:'file'},{original:'abc'},{type:'unknown'},{product:0}])assert.equal((await send({...link,...patch})).error,'INPUT');
+ assert.equal((await send({...link,mode:'match'})).recorded,false);
+ assert.equal((await send({...identity,mode:'inspect'})).match,null);
+ assert.equal((await send(link)).recorded,true);
+ assert.equal((await send({...link,original:'c'.repeat(64)})).error,'MATCH_CONFLICT');
+ DB.product.price_cents++;
+ assert.equal((await send(freeze)).error,'PRODUCT_CHANGED');
+ for(const opts of [{role:'customer'},{auth:false},{source:'https://other.invalid'}])
+  assert.equal((await call({data:link,...opts}))[0],403);
+});
+test('paid exact line freezes once, rejects reassignment and reports later refund',async()=>{
+ const {DB,send}=mappedDb();
+ await send(batch);await send(proof);await send(link);
+ assert.equal((await send({...freeze,mode:'check'})).frozen,false);
+ DB.race=true;
+ assert.equal((await send(freeze)).error,'RECHECK');
+ DB.race=false;
+ const a=await send(freeze);assert.equal(a.frozen,true);assert.equal(a.routingApproved,false);
+ const size=DB.rows.size;
+ assert.equal((await send(freeze)).frozen,true);assert.equal(DB.rows.size,size);
+ for(const x of [batch,proof,link])await send({...x,revision:'r2'});
+ assert.equal((await send({...freeze,revision:'r2'})).error,'LINE_CONFLICT');
+ DB.order.payment_status='refunded';
+ assert.ok((await send(freeze)).holds.length>0);
+});
+test('stale evidence, changed capacity, wrong line and incomplete payment stay blocked',async t=>{
+ let now=Date.now();t.mock.method(Date,'now',()=>now);
+ const {DB,send}=mappedDb();
+ await send(batch);await send(proof);await send(link);
+ assert.equal((await send({...freeze,line:99})).error,'LINE_CHANGED');
+ DB.item.sku='OTHER';assert.equal((await send(freeze)).error,'LINE_CHANGED');DB.item.sku='NAVY-M';
+ DB.order.payment_status='pending';assert.equal((await send(freeze)).error,'REVIEW_HOLD');
+ DB.order.payment_status='paid';now+=86400000;
+ assert.equal((await send(freeze)).error,'REVIEW_HOLD');now-=86400000;
+ await send({action:'capacity',type:'shirt',version:0,units:10,available:true});
+ assert.equal((await send(freeze)).error,'REVIEW_HOLD');
+});

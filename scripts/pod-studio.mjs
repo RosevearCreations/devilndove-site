@@ -1,3 +1,4 @@
+import {mapping} from './pod-mapping.mjs';
 import {checkNativeOrder} from './pod-order-check.mjs';
 import {stage} from '../public/js/pod-review.js';
 const prefix='site.admin.printing.v1.';
@@ -50,6 +51,7 @@ export async function studio(db,actor,input,reply){
  if(action==='queue')return queue(db,input,reply);
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
  const group='draft.'+design+'.'+revision+'.';
+ if(action==='mapping')return mapping({db,actor,input,reply,read,write,prefix,types,exact});
  if(['proof','estimate','inspect'].includes(action))return proofReview(db,actor,input,reply,group);
  if(action==='load'&&exact(input,'action design revision')){
   // Only the 12 exact keys in this revision. No wildcard scan of shared settings.

@@ -1,3 +1,4 @@
+import {mountMapping} from './mapping.js';
 import {mountQueue,capacityPanel,orderPanel} from './queue.js';
 import {mountProof} from './proof.js?v=2';
 import {mountShipments} from './shipments.js';
@@ -33,6 +34,7 @@ export function mount(api){
  mountQueue(host,post,types);
  capacityPanel(host,post,types);
  orderPanel(host,post);
+ mountMapping(host,post,types);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();
  let reviewed='',eligible=[];
