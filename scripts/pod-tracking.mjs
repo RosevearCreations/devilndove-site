@@ -40,6 +40,8 @@ export async function tracking({db,actor,input,reply,read,write,exact}){
  const events=prior?.events||[];
  const report=await checkNativeOrder(db,{action:'orderCheck',orderId},x=>x);
  const holds=[...(report.holds||[])];
+ const rights=await read(db,'rights.'+frozen.design+'.'+frozen.revision+'.'+frozen.type);
+ if(rights&&rights.history.at(-1)?.mode!=='approve')holds.push('Artwork rights on hold');
  const current=report.lines?.find(i=>i.line===line);
  if(!current||current.product!==frozen.product||current.units!==frozen.units||report.amount!==frozen.total)
   holds.push('Order or line changed');

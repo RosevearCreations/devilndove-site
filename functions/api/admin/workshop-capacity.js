@@ -1,3 +1,4 @@
+import {archive} from '../../../scripts/pod-vault.mjs';
 import {studio,saveSelection} from '../../../scripts/pod-studio.mjs';
 import {getDb,getAdminUserFromRequest} from '../_lib/adminAudit.js';
 import {printifyReader} from '../../../scripts/pod-printify.mjs';
@@ -17,6 +18,9 @@ export async function onRequest({request,env}){
  const shopPresent=!!(env.PRINTIFY_SHOP_ID||env.PRINTIFY_SHOP_NAME?.trim());
  const enabled=env.PRINTIFY_READ_ENABLED==='true'&&tokenPresent&&shopPresent;
  if(request.method==='GET')return reply({tokenPresent,shopPresent,enabled});
+ if(request.headers.get('Content-Type')==='application/octet-stream'&&request.headers.get('Origin')===new URL(request.url).origin){
+  try{return await archive(getDb(env),env.CAIP_PRIVATE_MEDIA_BUCKET,admin.user_id,request,reply)}catch{return reply({error:'ARCHIVE_FAILED'},503)}
+ }
  if(request.headers.get('Origin')!==new URL(request.url).origin||
     request.headers.get('Content-Type')!=='application/json')return reply({error:'ORIGIN_OR_FORMAT'},403);
 
