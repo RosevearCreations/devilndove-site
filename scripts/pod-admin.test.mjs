@@ -291,3 +291,24 @@ test('shared product pauses, conflicting edits, stale review and recovery never 
  for(const opts of [{auth:false},{role:'customer'},{source:'https://other.invalid'}])
   assert.equal((await call({data:pause,...opts}))[0],403);
 });
+
+test('native check reconciles credits, balances, payment, status history and privacy without writes',async()=>{
+ const order={order_id:7,order_status:'preparing',latest_history_status:'preparing',payment_status:'paid',currency:'CAD',
+  subtotal_cents:8500,shipping_cents:1500,tax_cents:1300,discount_cents:2000,total_cents:9300,customer_name:'NEVER_RETURN'};
+ const items=[{order_item_id:1,product_id:16,quantity:2,unit_price_cents:4250,line_subtotal_cents:8500}];
+ const DB={prepare(sql){
+  assert.match(sql.trim(),/^SELECT/i);
+  return {bind:()=>({first:()=>sql.includes('sessions')?{user_id:7,is_active:1,role:'admin'}:order,all:()=>({results:items})})};
+ }};
+ const data={action:'orderCheck',orderId:7};
+ const run=async()=> (await call({data,config:{DB}}))[1];
+ const good=await run();
+ assert.equal(good.amount,9300);assert.deepEqual(good.holds,[]);
+ assert.equal(good.routingApproved,false);assert.ok(!JSON.stringify(good).includes('NEVER_RETURN'));
+ items[0].line_subtotal_cents++;order.payment_status='partially_refunded';order.latest_history_status='cancelled';
+ assert.equal((await run()).holds.length,3);
+ order.total_cents++;order.order_status='returned';items[0].line_subtotal_cents--;
+ assert.ok((await run()).holds.some(h=>h.includes('balance')));
+ assert.equal((await call({data:{...data,orderId:0},config:{DB}}))[0],400);
+ assert.equal((await call({data,role:'customer'}))[0],403);
+});

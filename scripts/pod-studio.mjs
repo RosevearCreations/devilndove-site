@@ -1,3 +1,4 @@
+import {checkNativeOrder} from './pod-order-check.mjs';
 import {stage} from '../public/js/pod-review.js';
 const prefix='site.admin.printing.v1.';
 const types=['shirt','sweatshirt','canvas','mug','hoodie','hat','tumbler','poster','sticker','decal','tile','gift'];
@@ -44,6 +45,7 @@ function valid(item){
 }
 export async function studio(db,actor,input,reply){
  const {action,design,revision,items}=input;
+ if(action==='orderCheck')return checkNativeOrder(db,input,reply);
  if(action==='capacity')return configure(db,actor,input,reply);
  if(action==='queue')return queue(db,input,reply);
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);

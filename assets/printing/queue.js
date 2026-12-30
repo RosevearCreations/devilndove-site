@@ -86,3 +86,26 @@ export function capacityPanel(host,post,types){
  }
  open.onclick=()=>run(false);save.onclick=()=>run(true);
 }
+
+export function orderPanel(host,post){
+ const panel=document.createElement('section');
+ panel.innerHTML=`<h2>Check an existing order</h2>
+ <p>Compare the saved order with checkout totals, payment state and the latest fulfilment history. This check cannot approve production, reserve items or change an order.</p>
+ <div class="row"><label>Internal order ID<input type="number" required min="1" step="1"></label>
+ <button>Check order records</button></div><p role="status" class="receipt"></p>`;
+ host.append(panel);
+ const input=panel.querySelector('input'),btn=panel.querySelector('button'),out=panel.querySelector('[role=status]');
+ input.oninput=()=>out.textContent='';
+ btn.onclick=async()=>{
+  if(!input.reportValidity())return;
+  input.disabled=btn.disabled=true;out.textContent='Checking order…';
+  try{
+   const result=await post({action:'orderCheck',orderId:input.valueAsNumber});
+   out.textContent=[result.stage.replaceAll('_',' '),result.amount===null?'Check total in Orders':'Order total CAD $'+(result.amount/100).toFixed(2),
+    ...result.lines.map(i=>'Line '+i.line+' · Product '+(i.product||'unlinked')+' · Units '+i.units),
+    ...result.holds,result.holds.length?'Held for review':'No balance or status exceptions detected',
+    'Product mapping, funds and production approval remain separate.'].join('\n');
+  }catch{out.textContent='Cannot verify this order. Review the ID and full record in Orders.'}
+  finally{btn.disabled=input.disabled=false}
+ };
+}

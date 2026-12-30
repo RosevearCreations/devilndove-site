@@ -1,4 +1,4 @@
-import {mountQueue,capacityPanel} from './queue.js';
+import {mountQueue,capacityPanel,orderPanel} from './queue.js';
 import {mountProof} from './proof.js?v=2';
 import {mountShipments} from './shipments.js';
 const types={shirt:'T-shirt',sweatshirt:'Sweatshirt',canvas:'Canvas',mug:'Mug',hoodie:'Hoodie',hat:'Hat',tumbler:'Tumbler',poster:'Poster',sticker:'Sticker',decal:'Decal',tile:'Tile',gift:'Personalized gift'};
@@ -32,6 +32,7 @@ export function mount(api){
  mountProof(host,post,types);
  mountQueue(host,post,types);
  capacityPanel(host,post,types);
+ orderPanel(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();
  let reviewed='',eligible=[];

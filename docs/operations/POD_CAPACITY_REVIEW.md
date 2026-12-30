@@ -58,3 +58,7 @@ Choose Find saved products for an alphabetical page of up to twelve private entr
 ## Shared workshop limits
 
 Select a workshop product and read its current capacity. Enter a whole number of units and save. Tick Pause this product to flag subsequent reviews for that product across all designs. To resume, read again, check available units, clear the pause and save. The last 20 changes are retained. If another operator changed the setting, reload before editing. A saved review remains historical. Reopen it to see changed capacity warnings. Limits are planning inputs only and do not decrement, change checkout or send any job.
+
+## Check an existing order
+
+Use the internal numeric ID from Orders. This read-only check compares at most 100 lines, totals after credits, payment status, order stage and most recent history. Resolve missing records, larger orders, zero balances and any exceptions in Orders. A matching total is not proof of settled funds, stock, routing or supplier approval.
