@@ -1,3 +1,4 @@
+import {mountArchive} from './archive.js';
 import {mountPersonalization} from './personalize.js';
 import {mountTracking} from './tracking.js';
 import {mountMapping} from './mapping.js';
@@ -17,7 +18,7 @@ export function mount(api){
  <label>Design<select id="mate"><option value="">Workshop design</option></select></label>
  <label>Design ID<input id="design" placeholder="maple-leaf" maxlength="48"></label>
  <label>Revision<input id="rev" placeholder="r1" maxlength="48"></label></div>
- <small>Use letters, numbers and hyphens. A design ID refers to your own artwork. No artwork is uploaded.</small>
+ <small>Use letters, numbers and hyphens. A design ID refers to your own artwork. Use the separate archive controls to store files.</small>
  <div class="row"><button class="secondary" id="loadDraft">Load saved drafts</button>
  <label>Copy selections from revision<input id="fromRev" placeholder="r1" maxlength="48"></label>
  <button class="secondary" id="copyDraft">Copy selections</button></div>
@@ -38,6 +39,7 @@ export function mount(api){
  capacityPanel(host,post,types);
  orderPanel(host,post);
  mountMapping(host,post,types);
+ mountArchive(host,types);
  mountTracking(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();

@@ -78,3 +78,9 @@ Use Uncertain when shipment is unclear. Confirm unshipped or record verified shi
 ## Personalize a print copy
 
 Choose the original PNG in Personalize a print copy. Select the product before adjusting its text position. Enter one short line, check the colour, preview and download the new transparent-capable PNG. Product presets are starting positions only. Check edges, lettering and design features yourself. Keep the downloaded file private and clear the lettering when finished. Use the downloaded copy in Artwork and cost review and keep the original for the product match. Reuse the exact downloaded file because typefaces may render differently on other devices. This editor is local to Admin and does not accept public uploads.
+
+## Private artwork archive and rights review
+
+After recording a product match, choose the same design, revision and product and read the archive. Select your own trusted files. Store each separately and read again after any interruption. The archive checks the recorded SHA-256 and uses create-only writes under private-print/v1 in the private media binding. This prevents replacement through the studio. It is not a bucket retention lock. Keep independent backups. Missing storage or a checksum error requires investigation. No supplier receives a file.
+
+An administrator who neither recorded the match nor stored either file can download both copies, inspect them, check usage rights and select both inspected files for confirmation. Downloads are inert .bin attachments. Restore only known trusted extensions. A hold blocks new private line snapshots and forward tracking entries. It does not recall shipments. Read again for changed decisions. The private log holds 100 decisions per product revision. Start a new revision for changed designs. Planning without a decision never authorizes production.
