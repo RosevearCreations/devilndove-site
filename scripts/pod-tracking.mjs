@@ -40,6 +40,8 @@ export async function tracking({db,actor,input,reply,read,write,exact}){
  const events=prior?.events||[];
  const report=await checkNativeOrder(db,{action:'orderCheck',orderId},x=>x);
  const holds=[...(report.holds||[])];
+ const caseHistory=((await read(db,'case.'+key))?.history||[]).map(({step,reason,at})=>({step,reason,at}));
+ if(caseHistory.length&&caseHistory.at(-1).step!=='close')holds.push('Open workshop review');
  const rights=await read(db,'rights.'+frozen.design+'.'+frozen.revision+'.'+frozen.type);
  if(rights&&rights.history.at(-1)?.mode!=='approve')holds.push('Artwork rights on hold');
  const current=report.lines?.find(i=>i.line===line);
@@ -48,7 +50,7 @@ export async function tracking({db,actor,input,reply,read,write,exact}){
  const item=await db.prepare('SELECT sku,unit_price_cents FROM order_items WHERE order_id=? AND order_item_id=?').bind(orderId,line).first();
  if(item?.sku!==frozen.sku||item?.unit_price_cents!==frozen.price)holds.push('SKU or price changed');
  const result=(duplicate=false)=>reply({...summarize(events,frozen.units),orderId,line,units:frozen.units,
-  stage:report.stage||'review',holds,duplicate,version:events.length,
+  stage:report.stage||'review',holds,caseHistory,duplicate,version:events.length,
   events:events.map(({actor,...row})=>row),routingApproved:false});
  if(!append)return result();
  if(!exact(event,'id parcel qty state tracking')||!code(event.id)||!code(event.parcel)||!id(event.qty)||

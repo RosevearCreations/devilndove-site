@@ -475,3 +475,28 @@ test('rights holds block snapshots and forward tracking even after a freeze',asy
  decision('approve');assert.equal((await send(freeze)).frozen,true);
  decision('hold');assert.equal((await send(observation(0,'planned'))).error,'ORDER_REVIEW');
 });
+
+test('review flag pauses forward tracking, redacts staff and tracking IDs and never issues funds',async()=>{
+ const {DB,send}=mappedDb();
+ const open={action:'caseReview',orderId:7,line:1,step:'open',version:0,reason:'damage'};
+ const page={action:'cases',orderId:null,after:''};
+ assert.equal((await send(open)).error,'NO_SNAPSHOT');
+ for(const x of [batch,proof,link,freeze,observation(0,'planned'),observation(1,'shipped','boxA','PRIVATE01')])await send(x);
+ const prepare=DB.prepare;
+ DB.prepare=sql=>sql.startsWith('SELECT setting_key FROM')?{bind:()=>({all:()=>({results:[{setting_key:'site.admin.printing.v1.line.7.1'}]})})}:prepare(sql);
+ for(const patch of [{amount:100},{step:'refund'},{reason:'free text'}])assert.equal((await send({...open,...patch})).error,'INPUT');
+ assert.equal((await send(open)).refundIssued,false);
+ assert.equal((await send(open)).error,'RELOAD');
+ assert.equal((await send(observation(2,'planned','boxB'))).error,'ORDER_REVIEW');
+ assert.equal((await send(observation(2,'returned'))).returned,1);
+ const refer={...open,version:1,step:'refer',reason:''};
+ assert.equal((await send(refer)).version,2);
+ assert.equal((await send({...refer,version:2})).error,'SEQUENCE');
+ const report=await send(page);
+ assert.equal(report.records[0].caseHistory.at(-1).step,'refer');
+ assert.doesNotMatch(JSON.stringify(report),/PRIVATE01|actor|boxA|sku|original|frozenBy/);
+ assert.equal((await send({...refer,version:2,step:'close'})).refundIssued,false);
+ assert.equal((await send(observation(3,'planned','boxB'))).remaining,0);
+ assert.equal(DB.order.payment_status,'paid');
+ for(const patch of [{after:'%'},{orderId:9,after:'7.1'},{orderId:-1}])assert.equal((await send({...page,...patch})).error,'INPUT');
+});
