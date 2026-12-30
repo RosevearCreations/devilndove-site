@@ -1,3 +1,4 @@
+import {mountTracking} from './tracking.js';
 import {mountMapping} from './mapping.js';
 import {mountQueue,capacityPanel,orderPanel} from './queue.js';
 import {mountProof} from './proof.js?v=2';
@@ -35,6 +36,7 @@ export function mount(api){
  capacityPanel(host,post,types);
  orderPanel(host,post);
  mountMapping(host,post,types);
+ mountTracking(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();
  let reviewed='',eligible=[];
