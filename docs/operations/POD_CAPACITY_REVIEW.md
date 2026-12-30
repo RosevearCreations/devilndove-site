@@ -68,3 +68,13 @@ Use the internal numeric ID from Orders. This read-only check compares at most 1
 Use the design and revision at the top of Workshop capacity, then select the reviewed product in Match artwork to a store product. Read match shows the saved link. For a new match use the numeric store product ID and exact SKU. Choose the original (up to 32 MiB) and the PNG used in the saved review. Only file fingerprints are recorded. Keep both files privately. The fingerprint confirms the reviewed file, not rights, visual identity or derivation. Inspect both files and confirm rights before recording. New artwork, products or prices need a fresh revision.
 
 Compare order line uses the internal order ID and line ID, available from Check an existing order. Confirm SKU, units, price and route. Saving a snapshot creates one private planning record for the line. Recheck the line to see subsequent holds. Only paid, reconciled workshop lines with a review under 24 hours old and unchanged capacity qualify. Supplier fulfilment stays disabled. A snapshot never edits the order, reserves stock or authorizes dispatch.
+
+## Private workshop tracking
+
+Enter the order and line IDs of a saved snapshot and read its history. Start each parcel with Planned. Record its unit count and use the same parcel code and quantity throughout. Assign a fresh event ID to each observation. If a save is uncertain, read history first. Reuse the ID only for an identical retry. The list preserves up to 250 observations per line. Once full, use manual review. Avoid personal information.
+
+Use Uncertain when shipment is unclear. Confirm unshipped or record verified shipment with its tracking number. Do not send a second parcel while uncertain. Cancelled parcels release their planned units. Failed and returned parcels stay allocated for separate investigation. Mark delivery problems and record their resolution, delivery or return. A private observation is not carrier evidence. No carrier lookup, automatic supplier submission, native order-status change, refund or notification occurs.
+
+## Personalize a print copy
+
+Choose the original PNG in Personalize a print copy. Select the product before adjusting its text position. Enter one short line, check the colour, preview and download the new transparent-capable PNG. Product presets are starting positions only. Check edges, lettering and design features yourself. Keep the downloaded file private and clear the lettering when finished. Use the downloaded copy in Artwork and cost review and keep the original for the product match. Reuse the exact downloaded file because typefaces may render differently on other devices. This editor is local to Admin and does not accept public uploads.

@@ -1,3 +1,4 @@
+import {tracking} from './pod-tracking.mjs';
 import {mapping} from './pod-mapping.mjs';
 import {checkNativeOrder} from './pod-order-check.mjs';
 import {stage} from '../public/js/pod-review.js';
@@ -47,6 +48,7 @@ function valid(item){
 export async function studio(db,actor,input,reply){
  const {action,design,revision,items}=input;
  if(action==='orderCheck')return checkNativeOrder(db,input,reply);
+ if(action==='tracking')return tracking({db,actor,input,reply,read,write,exact});
  if(action==='capacity')return configure(db,actor,input,reply);
  if(action==='queue')return queue(db,input,reply);
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
