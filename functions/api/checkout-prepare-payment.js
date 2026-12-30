@@ -363,7 +363,7 @@ export async function onRequestPost(context) {
   const order_id = Number(body?.order_id || 0);
   const provider = normalizeProvider(body?.provider || body?.payment_method || "paypal") || "paypal";
 
-  if (!Number.isInteger(order_id) || order_id <= 0) {
+  if (!Number.isSafeInteger(order_id) || order_id <= 0) {
     return json({ ok: false, error: "A valid order_id is required." }, 400);
   }
 
@@ -430,11 +430,12 @@ export async function onRequestPost(context) {
 
   let lineItems;
   if (provider === "paypal" || provider === "stripe") {
-    if (["paid","refunded","partially_refunded"].includes(normalizeText(order.payment_status).toLowerCase())) {
+    if (["authorized","paid","captured","completed","succeeded","refunded","partially_refunded","disputed","chargeback"].includes(normalizeText(order.payment_status).toLowerCase()) ||
+        ["paid","completed"].includes(currentOrderStatus)) {
       return json({ok:false, code:"PAYMENT_ALREADY_SETTLED", error:"Review the existing payment."}, 409);
     }
     const orderItemsResult = await db.prepare(`
-      SELECT product_name, quantity, unit_price_cents
+      SELECT product_name, quantity, unit_price_cents, line_subtotal_cents
       FROM order_items
       WHERE order_id = ?
       ORDER BY order_item_id ASC
@@ -442,9 +443,25 @@ export async function onRequestPost(context) {
 
     const orderItems = normalizeResults(orderItemsResult);
     lineItems = checkoutLines(order, orderItems);
-    if (!lineItems) {
+    if (!lineItems || orderItems.some(item => item.line_subtotal_cents !== item.quantity * item.unit_price_cents)) {
       return json({ok:false, code:"ORDER_BALANCE_REVIEW", error:"Check order lines, credit and remaining balance before payment."}, 409);
     }
+  }
+
+  // The order projection can lag the payment ledger. Never start a second handoff
+  // against a settled or uncertain balance, including one on the other provider.
+  if (lineItems) {
+    const ledger = await db.prepare(`
+      SELECT payment_id FROM payments
+      WHERE order_id=? AND (
+        LOWER(TRIM(COALESCE(payment_status,''))) IN
+          ('authorized','paid','captured','completed','succeeded','refunded','partially_refunded','disputed','chargeback')
+        OR paid_at IS NOT NULL
+        OR (LOWER(TRIM(payment_status))='pending' AND LOWER(TRIM(COALESCE(provider,'')))<>?
+            AND (NULLIF(provider_order_id,'') IS NOT NULL OR NULLIF(provider_payment_id,'') IS NOT NULL))
+      ) LIMIT 1
+    `).bind(order_id,provider).first();
+    if (ledger) return json({ok:false,code:"PAYMENT_LEDGER_REVIEW",error:"Reconcile the existing payment before continuing."},409);
   }
 
   const paymentRecord = await getOrCreatePendingPayment(env, order_id, provider, order);

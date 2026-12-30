@@ -1,3 +1,4 @@
+import {mountCases} from './cases.js';
 import {mountArchive} from './archive.js';
 import {mountPersonalization} from './personalize.js';
 import {mountTracking} from './tracking.js';
@@ -40,6 +41,7 @@ export function mount(api){
  orderPanel(host,post);
  mountMapping(host,post,types);
  mountArchive(host,types);
+ mountCases(host,post);
  mountTracking(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();

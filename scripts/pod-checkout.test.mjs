@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkoutLines} from '../functions/api/_lib/checkoutLines.js';
 import {onRequestPost} from '../functions/api/checkout-prepare-payment.js';
-const items=[{product_name:'Workshop ring',quantity:1,unit_price_cents:5000},
- {product_name:'Printed mug',quantity:2,unit_price_cents:2400}];
+const items=[{product_name:'Workshop ring',quantity:1,unit_price_cents:5000,line_subtotal_cents:5000},
+ {product_name:'Printed mug',quantity:2,unit_price_cents:2400,line_subtotal_cents:4800}];
 const order={order_id:42,order_number:'TEST-42',customer_email:'test@example.invalid',
  currency:'CAD',subtotal_cents:9800,shipping_cents:900,tax_cents:1391,
  discount_cents:1000,total_cents:11091,payment_status:'pending'};
@@ -21,11 +21,11 @@ test('every partial credit preserves the exact native balance, even against ship
  assert.equal(checkoutLines(order,[]),null);
  assert.equal(checkoutLines(order,[{unit_price_cents:4900,quantity:2.0+0.1}]),null);
 });
-async function prepare({provider='stripe',host='localhost',patch={},pending={},lines=items}={}){
+async function prepare({provider='stripe',host='localhost',patch={},pending={},ledger=null,lines=items}={}){
  const payment={payment_id:5,payment_status:'pending',currency:'CAD',amount_cents:11091,...pending};
  const writes=[];
  const DB={prepare:sql=>({bind:()=>({
-   first:async()=>sql.includes('FROM orders')?{...order,...patch}:payment,
+   first:async()=>sql.includes('SELECT payment_id FROM payments')?ledger:sql.includes('FROM orders')?{...order,...patch}:payment,
    all:async()=>({results:sql.includes('FROM order_items')?lines:[payment]}),
    run:async()=>{writes.push(sql);return {}}
  })})};
@@ -68,4 +68,22 @@ test('only the outstanding amount reaches the simulated Stripe and PayPal reques
   assert.ok(r.writes.every(sql=>/UPDATE (payments|orders)/.test(sql)));
  }
  assert.equal(remote.mock.callCount(),3);
+});
+
+test('mixed baskets refuse offsetting line changes and conflicting payment records',async t=>{
+ const remote=t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected provider request')});
+ for(const provider of ['stripe','paypal']){
+  for(const payment_status of ['Captured',' completed ','authorized','succeeded','partially_refunded','disputed','chargeback']){
+   const result=await prepare({provider,patch:{payment_status}});
+   assert.equal(result.json.code,'PAYMENT_ALREADY_SETTLED');assert.equal(result.writes.length,0);
+  }
+  const offset=items.map((item,i)=>({...item,line_subtotal_cents:item.line_subtotal_cents+(i?100:-100)}));
+  for(const lines of [offset,[{...items[0],line_subtotal_cents:null},items[1]]]){
+   const result=await prepare({provider,lines});
+   assert.equal(result.json.code,'ORDER_BALANCE_REVIEW');assert.equal(result.writes.length,0);
+  }
+  const result=await prepare({provider,ledger:{payment_id:9}});
+  assert.equal(result.json.code,'PAYMENT_LEDGER_REVIEW');assert.equal(result.writes.length,0);
+ }
+ assert.equal(remote.mock.callCount(),0);
 });
