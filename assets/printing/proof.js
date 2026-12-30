@@ -6,7 +6,7 @@ const fields={
  funds:['Settled supplier funds (CAD)',0],minimum:['Minimum profit (CAD)'],margin:['Minimum margin (%)']
 };
 const integers=new Set(['templateW','templateH','qty','capacity']);
-async function decode(file){
+export async function decode(file){
  if(!file||file.type!=='image/png'||file.size>12582912)throw Error('Choose a PNG up to 12 MiB.');
  const bytes=await file.arrayBuffer(),view=new DataView(bytes);
  if(bytes.byteLength<33||view.getUint32(0)!==0x89504e47||view.getUint32(4)!==0x0d0a1a0a||

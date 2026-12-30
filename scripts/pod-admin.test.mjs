@@ -378,3 +378,43 @@ test('stale evidence, changed capacity, wrong line and incomplete payment stay b
  await send({action:'capacity',type:'shirt',version:0,units:10,available:true});
  assert.equal((await send(freeze)).error,'REVIEW_HOLD');
 });
+
+const track={action:'tracking',orderId:7,line:1};
+const observation=(version,state,parcel='boxA',tracking='')=>({...track,version,event:{id:'e'+version,state,parcel,qty:1,tracking}});
+test('durable private parcel log splits quantities, rejects replay conflicts and handles returns',async()=>{
+ const {send,DB}=mappedDb();
+ assert.equal((await send(track)).error,'NO_SNAPSHOT');
+ for(const x of [batch,proof,link,freeze])await send(x);
+ assert.equal((await send(track)).remaining,2);
+ const planned=observation(0,'planned');
+ assert.equal((await send(planned)).remaining,1);
+ assert.equal((await send(planned)).duplicate,true);
+ assert.equal((await send(observation(0,'planned','boxB'))).error,'EVENT_CONFLICT');
+ assert.equal((await send(observation(1,'planned','boxB'))).remaining,0);
+ assert.equal((await send(observation(2,'planned','boxC'))).error,'QUANTITY');
+ assert.equal((await send(observation(2,'delivered'))).error,'SEQUENCE');
+ assert.equal((await send(observation(2,'uncertain'))).exceptions,1);
+ assert.equal((await send(observation(3,'shipped','boxA','TEST01'))).exceptions,0);
+ assert.equal((await send(observation(4,'shipped','boxB','TEST01'))).error,'TRACKING_CONFLICT');
+ assert.equal((await send(observation(4,'delivered'))).delivered,1);
+ DB.order.payment_status='refunded';
+ assert.equal((await send(observation(5,'shipped','boxB','TEST02'))).error,'ORDER_REVIEW');
+ const r=await send(observation(5,'returned'));
+ assert.equal(r.returned,1);assert.equal(r.delivered,0);assert.equal(r.version,6);
+ assert.ok(!JSON.stringify(r).includes('actor'));assert.equal(r.routingApproved,false);
+ assert.equal((await send(track)).version,6);
+});
+test('tracking refuses stale versions, extra fields, unauthorized writes and changes in quantity',async()=>{
+ const {send}=mappedDb();for(const x of [batch,proof,link,freeze])await send(x);
+ const x=observation(0,'planned');await send(x);
+ assert.equal((await send({...observation(1,'failed'),version:0})).error,'RELOAD');
+ const y=observation(1,'cancelled');
+ for(const patch of [{qty:0},{id:'a b'},{notes:'private'},{tracking:'unwanted'}])
+  assert.equal((await send({...y,event:{...y.event,...patch}})).error,'INPUT');
+ assert.equal((await send({...y,event:{...y.event,qty:2}})).error,'QUANTITY');
+ for(const opts of [{auth:false},{role:'customer'},{source:'https://other.invalid'}])
+  assert.equal((await call({data:y,...opts}))[0],403);
+ assert.equal((await send(y)).remaining,2);
+ assert.equal((await send(observation(2,'planned','replacement'))).remaining,1);
+ assert.equal((await send(observation(3,'failed','replacement'))).exceptions,1);
+});

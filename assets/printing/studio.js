@@ -1,6 +1,8 @@
+import {mountPersonalization} from './personalize.js';
+import {mountTracking} from './tracking.js';
 import {mountMapping} from './mapping.js';
 import {mountQueue,capacityPanel,orderPanel} from './queue.js';
-import {mountProof} from './proof.js?v=2';
+import {mountProof} from './proof.js?v=3';
 import {mountShipments} from './shipments.js';
 const types={shirt:'T-shirt',sweatshirt:'Sweatshirt',canvas:'Canvas',mug:'Mug',hoodie:'Hoodie',hat:'Hat',tumbler:'Tumbler',poster:'Poster',sticker:'Sticker',decal:'Decal',tile:'Tile',gift:'Personalized gift'};
 const messages={READY:'Ready for a private draft',CREATED:'Private draft saved',EXISTS:'Already saved',CONFLICT:'Different draft saved. Choose a new revision.',RETRY:'Save failed. Review and retry.',RELOAD:'Concurrent change. Load saved drafts.',CHECK_VARIANT:'Sync a current variant below.',INVALID:'Check the fields. Use short labels and whole pixel positions.'};
@@ -31,10 +33,12 @@ export function mount(api){
  mountShipments(host);
  const post=data=>api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  mountProof(host,post,types);
+ mountPersonalization(host,types);
  mountQueue(host,post,types);
  capacityPanel(host,post,types);
  orderPanel(host,post);
  mountMapping(host,post,types);
+ mountTracking(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();
  let reviewed='',eligible=[];
