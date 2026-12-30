@@ -51,7 +51,7 @@ export function mountProof(host,post,types){
   input.max=({qty:10000,capacity:1000000,templateW:20000,templateH:20000,feeBps:100,margin:100})[k]||10000000;
   input.step=integers.has(k)?1:0.01;input.value=value??'';wrap.append(input);get('.proof-grid').append(wrap);
  }
- let serial=0,draft,plan,ref;
+ let serial=0,draft,plan,ref,version;
  const invalidate=()=>{serial++;plan=null;save.disabled=true;status.textContent='';out.textContent='';canvas.hidden=true;canvas.width=1};
  const reset=()=>{invalidate();form.hidden=true;draft=null;info.textContent='';out.textContent='';
   get('[type=file]').value='';get('[type=checkbox]').checked=false;
@@ -65,6 +65,10 @@ export function mountProof(host,post,types){
    const result=await post({...ref,action:'inspect'});
    if(ticket!==serial)return;
    draft=result.draft;
+   if(result.policy){
+    inputs.capacity.value=result.policy.units;
+    get('[type=checkbox]').checked=result.policy.available;
+   }
    const o=draft.options;
    info.textContent=[draft.design,draft.revision,types[o.type],o.colour,o.size,o.route,o.area,'Left '+o.x+' px','Top '+o.y+' px',
     ...result.holds].filter(Boolean).join(' · ');
@@ -94,7 +98,7 @@ export function mountProof(host,post,types){
    if(ticket!==serial)return;
    if(!result?.preview){status.textContent='Estimate unavailable. Reopen the saved product and check for an existing review.';return}
    out.textContent='Unsaved estimate · '+describe(result.receipt,result.holds);
-   plan=data;save.disabled=false;
+   version=result.receipt.capacityRevision;plan=data;save.disabled=false;
    status.textContent=width+' × '+height+' px fits the template. Check the preview before saving. This does not verify print quality.';
   }catch(e){if(ticket===serial)status.textContent=e.constructor===Error?e.message:'Unable to decode this PNG.'}
   finally{bitmap?.close()}
@@ -103,10 +107,10 @@ export function mountProof(host,post,types){
   if(!plan||JSON.stringify(identity())!==JSON.stringify(ref)){reset();return}
   const ticket=serial;form.disabled=true;open.disabled=true;
   try{
-   const result=await post({...ref,plan,action:'proof'});
+   const result=await post({...ref,plan,version,action:'proof'});
    if(ticket!==serial)return;
    reset();out.textContent=describe(result.receipt,result.holds);
-  }catch{if(ticket===serial){invalidate();status.textContent='Save unconfirmed. Reopen the saved product to check for an existing review.'}}
+  }catch(e){if(ticket===serial){invalidate();status.textContent=e.message==='CAPACITY_CHANGED'?'Workshop changed. Reopen and preview again.':'Save unconfirmed. Reopen the saved product to check for an existing review.'}}
   finally{form.disabled=false;open.disabled=false}
  };
 }
