@@ -62,3 +62,9 @@ Select a workshop product and read its current capacity. Enter a whole number of
 ## Check an existing order
 
 Use the internal numeric ID from Orders. This read-only check compares at most 100 lines, totals after credits, payment status, order stage and most recent history. Resolve missing records, larger orders, zero balances and any exceptions in Orders. A matching total is not proof of settled funds, stock, routing or supplier approval.
+
+## Match a reviewed product and order line
+
+Use the design and revision at the top of Workshop capacity, then select the reviewed product in Match artwork to a store product. Read match shows the saved link. For a new match use the numeric store product ID and exact SKU. Choose the original (up to 32 MiB) and the PNG used in the saved review. Only file fingerprints are recorded. Keep both files privately. The fingerprint confirms the reviewed file, not rights, visual identity or derivation. Inspect both files and confirm rights before recording. New artwork, products or prices need a fresh revision.
+
+Compare order line uses the internal order ID and line ID, available from Check an existing order. Confirm SKU, units, price and route. Saving a snapshot creates one private planning record for the line. Recheck the line to see subsequent holds. Only paid, reconciled workshop lines with a review under 24 hours old and unchanged capacity qualify. Supplier fulfilment stays disabled. A snapshot never edits the order, reserves stock or authorizes dispatch.
