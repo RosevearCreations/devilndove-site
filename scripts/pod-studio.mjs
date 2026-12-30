@@ -1,3 +1,4 @@
+import {checkNativeOrder} from './pod-order-check.mjs';
 import {stage} from '../public/js/pod-review.js';
 const prefix='site.admin.printing.v1.';
 const types=['shirt','sweatshirt','canvas','mug','hoodie','hat','tumbler','poster','sticker','decal','tile','gift'];
@@ -44,6 +45,9 @@ function valid(item){
 }
 export async function studio(db,actor,input,reply){
  const {action,design,revision,items}=input;
+ if(action==='orderCheck')return checkNativeOrder(db,input,reply);
+ if(action==='capacity')return configure(db,actor,input,reply);
+ if(action==='queue')return queue(db,input,reply);
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
  const group='draft.'+design+'.'+revision+'.';
  if(['proof','estimate','inspect'].includes(action))return proofReview(db,actor,input,reply,group);
@@ -103,7 +107,7 @@ function proofShape(p){
 }
 async function proofReview(db,actor,input,reply,group){
  const {action,type,design,revision,plan}=input;
- if(!types.includes(type)||!exact(input,action!=='inspect'?'action design plan revision type':'action design revision type')||
+ if(!types.includes(type)||!exact(input,action!=='inspect'?(action==='proof'&&'version' in input?'action design plan revision type version':'action design plan revision type'):'action design revision type')||
     (action!=='inspect'&&!proofShape(plan)))return reply({error:'PROOF_INPUT'},400);
  const draft=await read(db,group+type);
  if(!draft||draft.design!==design||draft.revision!==revision||draft.options?.type!==type||!valid(draft.options))
@@ -111,6 +115,12 @@ async function proofReview(db,actor,input,reply,group){
  const key='proof.'+design+'.'+revision+'.'+type;
  const prior=await read(db,key);
  const o=draft.options,holds=[];
+ const policy=o.variant?null:await read(db,'capacity.'+type);
+ if(policy){
+  if(!policy.available)holds.push('Workshop paused by operator');
+  if(prior&&prior.capacityRevision!==policy.version)holds.push('Workshop availability changed since review');
+  if((plan?.qty??prior?.plan.qty)>policy.units)holds.push('Above shared workshop capacity');
+ }
  if(o.variant){
   const current=await read(db,'catalogue.'+o.variant);
   const row=current?.row;
@@ -120,7 +130,8 @@ async function proofReview(db,actor,input,reply,group){
   if(!current?.shipping)holds.push('Canadian shipping unavailable');
   holds.push('Verify supplier quote, FX and delivery promise');
  }
- if(action==='inspect')return reply({draft,receipt:prior,holds});
+ if(action==='inspect')return reply({draft,receipt:prior,holds,policy:summary(policy)});
+ if(!prior&&action==='proof'&&(input.version??0)!==(policy?.version??0))return reply({error:'CAPACITY_CHANGED'},409);
  if(prior){
   if(Object.keys(plan).some(k=>plan[k]!==prior.plan[k]))return reply({error:'REVISION_CONFLICT'},409);
   return reply({receipt:prior,holds,duplicate:true});
@@ -138,11 +149,56 @@ async function proofReview(db,actor,input,reply,group){
  if(profit<plan.minimum||BigInt(profit)*10000n<BigInt(plan.margin)*BigInt(revenue))holds.push('Below profit or margin target');
  const gap=o.variant?Math.max(0,due-plan.funds):0;
  if(gap)holds.push('Insufficient settled supplier funds');
- const receipt={design,revision,type,plan,actor,at:Date.now(),draftAt:draft.at,variantRevision:draft.variantRevision,
+ const receipt={design,revision,type,plan,actor,capacityRevision:policy?.version??0,at:Date.now(),draftAt:draft.at,variantRevision:draft.variantRevision,
   route:o.route,variant:o.variant,area:o.area,x:o.x,y:o.y,colour:o.colour,size:o.size,mockup:o.mockup,
   cost:o.cost,price:o.price,revenue,due,fees,total,profit,marginBps,gap,holds,
   status:holds.length?'HOLD':'REVIEW_ONLY',published:false,dispatchAllowed:false};
  if(action==='estimate')return reply({receipt,holds,preview:true});
  if(!await write(db,key,receipt,actor,null))return reply({error:'RELOAD'},409);
  return reply({receipt,holds,duplicate:false});
+}
+
+// Page only through the private draft namespace. Keep raw records and operator IDs off the list.
+async function queue(db,input,reply){
+ const {after,filter}=input;
+ if(!exact(input,'action after filter')||typeof filter!=='string'||filter.length>48||!/^[a-z0-9-]*$/.test(filter)||
+    typeof after!=='string'||(after&&(!/^[a-z0-9-]{1,48}\.[a-z0-9-]{1,48}\.[a-z]+$/.test(after)||
+    !after.startsWith(filter)||!types.includes(after.split('.')[2]))))return reply({error:'QUEUE_FILTER'},400);
+ const base=prefix+'draft.';
+ const start=base+filter;
+ const {results}=await db.prepare(`SELECT d.setting_key,d.setting_value,p.setting_value AS receipt
+  FROM app_settings d LEFT JOIN app_settings p
+  ON p.setting_key=? || substr(d.setting_key,?) AND p.is_public=0
+  WHERE d.is_public=0 AND d.setting_key>? AND d.setting_key<?
+  ORDER BY d.setting_key LIMIT 13`)
+  .bind(prefix+'proof.',base.length+1,after?base+after:start,start+'~').all();
+ const records=results.slice(0,12).map(r=>{
+  const d=JSON.parse(r.setting_value),p=r.receipt?JSON.parse(r.receipt):null;
+  const {design,revision,options:o}=d;
+  if(!slug(design)||!slug(revision)||!types.includes(o?.type)||!valid(o)||d.published!==false||
+     r.setting_key!==base+design+'.'+revision+'.'+o.type||
+     (p&&(p.design!==design||p.revision!==revision||p.type!==o.type||p.draftAt!==d.at||
+       !['REVIEW_ONLY','HOLD'].includes(p.status)||p.dispatchAllowed!==false)))throw Error('QUEUE_MISMATCH');
+  return {design,revision,type:o.type,route:o.route,colour:o.colour,size:o.size,
+   status:p?.status||'PENDING',at:p?.at??d.at,profit:p?.profit??null,margin:p?.marginBps??null,
+   holds:p?p.holds:d.holds};
+ });
+ return reply({records,next:results.length>12?results[11].setting_key.slice(base.length):''});
+}
+
+const summary=p=>p?{version:p.version,available:p.available,units:p.units,at:p.at}:null;
+async function configure(db,actor,input,reply){
+ const {type,available,units,version}=input;
+ if(!types.includes(type))return reply({error:'PRODUCT'},400);
+ const key='capacity.'+type;
+ const prior=await read(db,key);
+ if(exact(input,'action type'))return reply({policy:summary(prior),history:(prior?.history||[]).map(summary)});
+ if(!exact(input,'action available type units version')||typeof available!=='boolean'||
+    !number(units,1000000)||!number(version,Number.MAX_SAFE_INTEGER-1))return reply({error:'CAPACITY_INPUT'},400);
+ if((prior?.version??0)!==version)return reply({error:'CAPACITY_CHANGED'},409);
+ if(prior&&prior.available===available&&prior.units===units)return reply({policy:summary(prior)});
+ const event={actor,at:Date.now(),units,available,version:version+1};
+ const record={...event,history:[...(prior?.history||[]),event].slice(-20)};
+ if(!await write(db,key,record,actor,prior))return reply({error:'CAPACITY_CHANGED'},409);
+ return reply({policy:summary(record)});
 }
