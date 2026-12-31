@@ -1,0 +1,81 @@
+// Printify documented HMAC-SHA256 signature, verified before parsing. Private review-only receipt.
+// No endpoint registration, provider request, order mutation, refund, notification or dispatch.
+const prefix='site.admin.printing.v1.';
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const resource=/^[a-f0-9]{24}$/;
+const topics=new Set(['order:created','order:updated','order:line-item:canceled','order:sent-to-production','order:shipment:created','order:shipment:delivered','order:refunded']);
+const validId=s=>typeof s==='string'&&(resource.test(s)||uuid.test(s));
+const id=n=>Number.isSafeInteger(n)&&n>0;
+const limit=65536;
+const encoder=new TextEncoder();
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const bad=(error,status=409)=>({ok:false,error,status,routingApproved:false,dispatchAllowed:false});
+async function readBody(request){
+ const length=Number(request.headers.get('Content-Length'));
+ if(!id(length)||length>limit||!request.body)return null;
+ const reader=request.body.getReader(),out=new Uint8Array(length);
+ let cursor=0;
+ try{for(;;){
+  const {done,value}=await reader.read();
+  if(done)return cursor===length?out:null;
+  if(cursor+value.byteLength>length){await reader.cancel();return null}
+  out.set(value,cursor);cursor+=value.byteLength;
+ }}finally{reader.releaseLock()}
+}
+function date(s){
+ if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return NaN;
+ return Date.parse(s.replace(' ','T'));
+}
+export async function verifyPrintifyEvent(request,secret,shopId,now=Date.now()){
+ if(typeof secret!=='string'||secret.length<20||secret.length>256||!id(shopId))return bad('CONFIG_REQUIRED',503);
+ if(request.method!=='POST'||request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return bad('FORMAT',400);
+ const signature=request.headers.get('X-Pfy-Signature');
+ if(!/^sha256=[a-f0-9]{64}$/.test(signature||''))return bad('SIGNATURE',403);
+ const raw=await readBody(request);if(!raw)return bad('SIZE',413);
+ const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+ const mac=Uint8Array.from(signature.slice(7).match(/../g),x=>parseInt(x,16));
+ if(!await crypto.subtle.verify('HMAC',key,mac,raw))return bad('SIGNATURE',403);
+ let event;
+ try{event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return bad('FORMAT',400)}
+ const r=event?.resource,d=r?.data,at=date(event?.created_at);
+ if(!uuid.test(event?.id||'')||!topics.has(event?.type)||r?.type!=='order'||!validId(r.id)||d?.shop_id!==shopId||
+  !Number.isFinite(at)||at>now+300000||at<now-3*86400000)return bad('EVENT_REVIEW');
+ let lines=[];
+ if(event.type==='order:shipment:created'){
+  if(!Array.isArray(d.line_item_ids)||!d.line_item_ids.length||d.line_item_ids.length>100||!d.line_item_ids.every(validId)||
+   new Set(d.line_item_ids).size!==d.line_item_ids.length)return bad('LINE_REVIEW');
+  lines=d.line_item_ids;
+ }
+ if(event.type==='order:line-item:canceled'){
+  if(!validId(d.line_item_id))return bad('LINE_REVIEW');
+  lines=[d.line_item_id];
+ }
+ // Do not copy customer, address, SKU, tracking number, URLs or raw payload.
+ return {ok:true,event:{id:event.id,topic:event.type,order:r.id,shopId,at,lines:[...lines].sort(),digest:hex(await crypto.subtle.digest('SHA-256',raw))}};
+}
+async function read(db,key){
+ const row=await db.prepare('SELECT setting_value,is_public FROM app_settings WHERE setting_key=?').bind(prefix+key).first();
+ if(!row)return null;if(row.is_public!==0)throw Error('PRIVATE_ONLY');return JSON.parse(row.setting_value);
+}
+// A future server-owned mapping must bind an approved native funding/fulfilment reference.
+// This helper cannot create mappings. An event is always a review observation, never a native transition.
+export async function recordPrintifyEvent(db,request,secret,shopId,now=Date.now()){
+ try{
+  const verified=await verifyPrintifyEvent(request,secret,shopId,now);if(!verified.ok)return verified;
+  const e=verified.event,lookup=await read(db,'supplier-order.'+e.order);
+  if(!lookup||lookup.shopId!==shopId||lookup.providerOrder!==e.order||!id(lookup.orderId)||lookup.dispatchAllowed!==false||
+    !Array.isArray(lookup.lines)||!lookup.lines.length||lookup.lines.length>100||
+    lookup.lines.some(l=>!validId(l.providerLine)||!id(l.line))||
+    new Set(lookup.lines.map(l=>l.providerLine)).size!==lookup.lines.length||
+    new Set(lookup.lines.map(l=>l.line)).size!==lookup.lines.length)return bad('MAPPING_REQUIRED');
+  const nativeLines=e.lines.map(p=>lookup.lines.find(l=>l.providerLine===p)?.line);
+  if(nativeLines.some(n=>!id(n)))return bad('LINE_REVIEW');
+  const k='supplier-event.'+e.id,existing=await read(db,k);
+  if(existing)return existing.digest===e.digest&&existing.orderId===lookup.orderId?{ok:true,duplicate:true,status:200,routingApproved:false,dispatchAllowed:false}:bad('EVENT_CONFLICT');
+  const receipt={eventId:e.id,topic:e.topic,orderId:lookup.orderId,providerOrder:e.order,at:e.at,lines:nativeLines.sort((a,b)=>a-b),
+   digest:e.digest,receivedAt:now,state:'REVIEW_ONLY',dispatchAllowed:false};
+  const res=await db.prepare('INSERT INTO app_settings(setting_key,setting_value,is_public,updated_at) VALUES(?,?,0,CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO NOTHING').bind(prefix+k,JSON.stringify(receipt)).run();
+  if(res.meta?.changes===1)return {ok:true,recorded:true,status:200,routingApproved:false,dispatchAllowed:false};
+  const raced=await read(db,k);return raced?.digest===e.digest&&raced.orderId===lookup.orderId?{ok:true,duplicate:true,status:200,routingApproved:false,dispatchAllowed:false}:bad('EVENT_CONFLICT');
+ }catch{return bad('EVENT_UNAVAILABLE',503)}
+}
