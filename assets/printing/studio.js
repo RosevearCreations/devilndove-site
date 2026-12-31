@@ -1,3 +1,4 @@
+import {mountReceipt} from './receipt.js';
 import {mountAllocation} from './allocation.js';
 import {mountIntakeReview} from './intake-review.js';
 import {mountFunding} from './funding.js?v=2';
@@ -51,6 +52,7 @@ export function mount(api){
  mountIntakeReview(host);
  mountCases(host,post);
  mountTracking(host,post);
+ mountReceipt(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
  const designs=new Map(),cards=new Map();
  let reviewed='',eligible=[];
