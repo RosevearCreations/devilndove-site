@@ -1,9 +1,8 @@
-// File: /public/js/custom-request-intake.js
-// Release 467 Build 296: progressive Custom Work intake over the existing Build 210/216 authority.
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('customRequestForm');
   const msg = document.getElementById('customRequestMessage');
   if (!form) return;
+  const printIntake=import('/assets/printing/customer-intake.js').then(m=>m.mount(form)).catch(()=>null);
 
   const DRAFT_KEY = 'dd_custom_request_draft_v296';
   const DRAFT_MAX_AGE_MS = 8 * 60 * 60 * 1000;
@@ -58,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function saveDraft() {
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(serializableDraft()));
-      if (draftStatus) draftStatus.textContent = 'Draft saved in this browser tab. File selections are never saved.';
+      if (draftStatus) draftStatus.textContent = 'Draft saved in this tab. Files are not stored.';
     } catch {}
   }
   function queueDraftSave() {
@@ -67,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function clearDraft(updateMessage = true) {
     try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
-    if (updateMessage && draftStatus) draftStatus.textContent = 'Saved draft cleared. File selections were never stored.';
+    if (updateMessage && draftStatus) draftStatus.textContent = 'Draft cleared. Files were not stored.';
   }
   function restoreDraft() {
     try {
@@ -84,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (el.type === 'checkbox' || el.type === 'radio') el.checked = Boolean(value);
         else if (!el.value) el.value = String(value ?? '');
       });
-      if (draftStatus) draftStatus.textContent = 'Draft restored from this browser tab. Review it before sending.';
+      if (draftStatus) draftStatus.textContent = 'Draft restored. Review it before sending.';
       track('custom_intake_draft_restored', { age_minutes: Math.max(0, Math.round((Date.now() - Number(draft.saved_at)) / 60000)) });
       return true;
     } catch {
@@ -174,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok) throw new Error(data?.error || 'Custom request could not be sent.');
       try { window.DDAnalytics?.trackVisit('custom_request_submitted', { request_type: payload.request_type || '', fulfillment_preference: payload.fulfillment_preference || '', gift_intent: payload.gift_intent || '', custom_request_id: data.custom_request_id || null, progressive_intake: true }); } catch {}
-      let uploadMessage = '';
+      let uploadMessage = await (await printIntake)?.upload(data)||'';
       const uploadPlans = [
         ...conditionFiles.map((file) => ({ file, evidence_role: 'intake_condition' })),
         ...referenceFiles.map((file) => ({ file, evidence_role: '' }))
