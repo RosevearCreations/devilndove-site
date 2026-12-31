@@ -64,5 +64,5 @@ export async function onRequestPost(context) {
   let links = []; try { links = JSON.parse(row.attachment_urls_json || '[]'); if (!Array.isArray(links)) links = []; } catch { links = []; }
   links.push(publicUrl);
   await db.prepare(`UPDATE custom_requests SET attachment_urls_json=?, reference_upload_count=COALESCE(reference_upload_count,0)+1, updated_at=CURRENT_TIMESTAMP WHERE custom_request_id=?`).bind(JSON.stringify(links.slice(0, 12)), Number(row.custom_request_id || 0)).run();
-  return json({ ok: true, message: evidenceRole === 'intake_condition' ? 'Condition photo uploaded and linked as private supplied-item intake evidence.' : 'Reference image uploaded for private review and consent review.', public_url: publicUrl, object_key: objectKey, consent_status: 'requested', consent_scope: 'internal_only', evidence_role: evidenceRole || 'reference', supplied_item_evidence_id: suppliedItemEvidenceId });
+  return json({ ok: true, message: evidenceRole === 'intake_condition' ? 'Condition photo linked for supplied-item review.' : 'Reference image uploaded for staff and consent review.', public_url: publicUrl, object_key: objectKey, consent_status: 'requested', consent_scope: 'internal_only', evidence_role: evidenceRole || 'reference', supplied_item_evidence_id: suppliedItemEvidenceId });
 }
