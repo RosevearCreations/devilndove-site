@@ -1,3 +1,4 @@
+import {mountIntakeReview} from './intake-review.js';
 import {mountFunding} from './funding.js?v=2';
 import {mountCommitment} from './commitment.js?v=2';
 import {mountCases} from './cases.js';
@@ -45,6 +46,7 @@ export function mount(api){
  mountArchive(host,types);
  mountCommitment(host,post);
  mountFunding(host,post);
+ mountIntakeReview(host);
  mountCases(host,post);
  mountTracking(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');
