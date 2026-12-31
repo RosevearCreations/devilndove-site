@@ -20,7 +20,7 @@ function fixture(){
  INSERT INTO order_status_history VALUES(42,1,'2026-01-01','pending');`);
  let writes=0;
  const DB={prepare:q=>({bind:(...args)=>({
-   first:async()=>q.includes('FROM sessions')?{user_id:7,is_active:1,role:'admin'}:sql.prepare(q).get(...args),
+   first:async()=>q.includes('FROM sessions')?{user_id:args[0]==='second'?8:7,is_active:1,role:'admin'}:sql.prepare(q).get(...args),
    all:async()=>({results:sql.prepare(q).all(...args)}),
    run:async()=>{writes++;return {meta:sql.prepare(q).run(...args)}}
  })})};
@@ -37,7 +37,7 @@ function fixture(){
  async function send(mode,override={},auth=true){
   const value={action:'commitment',mode,orderId:42,...(mode==='read'?{}:{plans}),...override};
   const body=JSON.stringify(value);
-  const r=await onRequest({env:{DB},request:new Request(origin+'/api/admin/workshop-capacity',{method:'POST',body,headers:{Origin:origin,'Content-Type':'application/json','Content-Length':String(body.length),Cookie:auth?'dd_auth_token=test':''}})});
+  const r=await onRequest({env:{DB},request:new Request(origin+'/api/admin/workshop-capacity',{method:'POST',body,headers:{Origin:origin,'Content-Type':'application/json','Content-Length':String(body.length),Cookie:auth?(auth==='second'?'dd_auth_token=second':'dd_auth_token=test'):''}})});
   const result=await r.json();assert.equal(result.dispatchAllowed,false);return result;
  }
  return {DB,sql,set,plans,send,proof,match,now,writes:()=>writes};
@@ -91,4 +91,43 @@ test('two administrators cannot overwrite a private plan',async()=>{
  assert.equal(x.writes(),10);assert.equal(result.filter(i=>i.recorded).length,1);
  assert.equal(result.filter(i=>i.error==='RECHECK').length,9);
  assert.equal(await verifyCommitment(x.DB,42),true);
+});
+test('amendment holds checkout and requires distinct approval without altering native amount or lines',async()=>{
+ const x=fixture();assert.equal((await x.send('record')).recorded,true);
+ const plans=x.plans.map(p=>({...p,delivery:new Date(x.now+4*86400000).toISOString().slice(0,10)}));
+ assert.equal((await x.send('amend',{version:0,plans})).record.amendment.state,'proposed');
+ assert.equal(await verifyCommitment(x.DB,42),false);
+ assert.equal((await x.send('approve',{version:1,plans:undefined})).error,'AMEND_REVIEW');
+ assert.equal((await x.send('approve',{version:1,plans:undefined},'second')).record.version,2);
+ assert.equal(await verifyCommitment(x.DB,42),true);
+ const saved=JSON.parse(x.sql.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(prefix+'commitment.42').setting_value);
+ assert.equal(saved.history[0].previous.lines[0].delivery,x.plans[0].delivery);
+ assert.equal(saved.lines[0].delivery,plans[0].delivery);
+ assert.equal(x.sql.prepare('SELECT total_cents FROM orders').get().total_cents,11091);
+});
+test('amendment rejects external payment handoff, changed native facts and stale or held evidence',async()=>{
+ const x=fixture();await x.send('record');
+ x.sql.exec("INSERT INTO payments VALUES(1,42,'stripe','pending',NULL,'pi_test',NULL)");
+ assert.equal((await x.send('amend',{version:0})).error,'AMEND_REVIEW');
+ x.sql.exec("DELETE FROM payments;UPDATE order_items SET sku='CHANGED' WHERE order_item_id=1");
+ assert.equal((await x.send('amend',{version:0})).error,'AMEND_REVIEW');
+ x.sql.exec("UPDATE order_items SET sku='RING' WHERE order_item_id=1");
+ assert.equal((await x.send('amend',{version:0})).record.version,1);
+ x.set('rights.maple.r1.mug',{history:[{mode:'hold'}]});
+ assert.equal((await x.send('approve',{version:1,plans:undefined},'second')).error,'AMEND_REVIEW');
+ assert.equal((await x.send('hold',{version:1,plans:undefined},'second')).record.amendment.state,'held');
+ assert.equal(await verifyCommitment(x.DB,42),false);
+ x.set('rights.maple.r1.mug',{history:[{mode:'approve'}]});
+ assert.equal((await x.send('amend',{version:2})).record.version,3);
+ assert.equal((await x.send('approve',{version:1,plans:undefined},'second')).error,'AMEND_REVIEW');
+});
+test('simultaneous independent amendment approval records exactly once',async()=>{
+ const x=fixture();await x.send('record');await x.send('amend',{version:0});
+ const results=await Promise.all(Array.from({length:8},()=>x.send('approve',{version:1,plans:undefined},'second')));
+ assert.equal(results.filter(r=>r.record?.version===2).length,1);
+ assert.equal(results.filter(r=>r.error==='RECHECK'||r.error==='AMEND_REVIEW').length,7);
+ const saved=JSON.parse(x.sql.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(prefix+'commitment.42').setting_value);
+ assert.equal(saved.history.length,1);
+ assert.equal(await verifyCommitment(x.DB,42),true);
+ assert.equal(x.sql.prepare('SELECT COUNT(*) AS n FROM payments').get().n,0);
 });

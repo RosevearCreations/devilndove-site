@@ -1,5 +1,5 @@
 import {mountFunding} from './funding.js?v=2';
-import {mountCommitment} from './commitment.js';
+import {mountCommitment} from './commitment.js?v=2';
 import {mountCases} from './cases.js';
 import {mountArchive} from './archive.js';
 import {mountPersonalization} from './personalize.js';

@@ -117,7 +117,7 @@ try{
  const data=await api();
  el('status').textContent='Planning only · No live orders';
  el('panel').hidden=false;
- import('/assets/printing/studio.js?v=11').then(m=>m.mount(api)).catch(()=>el('studio').textContent='Private studio unavailable. Reload to try again.');
+ import('/assets/printing/studio.js?v=12').then(m=>m.mount(api)).catch(()=>el('studio').textContent='Private studio unavailable. Reload to try again.');
  const status=el('connection');
  status.textContent=!data.tokenPresent?'API token missing':!data.shopPresent?'Shop name or ID missing':
    !data.enabled?'Printify reads off':'Verifying Printify shop…';
