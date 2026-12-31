@@ -139,10 +139,12 @@ test('cross-order private allocation prevents aggregate workshop overbooking and
  assert.equal((await x.send('record',{orderId:43,plans:second})).recorded,true);
  const read=orderId=>x.send('allocationRead',{orderId,plans:undefined});
  assert.equal((await read(42)).policies.find(p=>p.type==='mug').remaining,2);
+ assert.equal((await read(42)).eligible,true);assert.equal((await read(999999999)).eligible,false);
  const results=await Promise.all([x.send('allocate',{version:0,plans:undefined}),x.send('allocate',{orderId:43,version:0,plans:undefined})]);
  assert.equal(results.filter(r=>r.saved).length,1);
  const winner=results[0].saved?42:43,loser=winner===42?43:42;
  assert.equal((await read(winner)).allocation.current,true);
+ assert.equal((await read(loser)).eligible,false);
  assert.equal((await x.send('allocate',{orderId:loser,version:1,plans:undefined})).error,'CAPACITY_REVIEW');
  assert.equal((await x.send('releaseAllocation',{orderId:winner,version:1,plans:undefined})).saved,true);
  assert.equal((await x.send('allocate',{orderId:loser,version:2,plans:undefined})).saved,true);
