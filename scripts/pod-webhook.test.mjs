@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {verifyPrintifyEvent,recordPrintifyEvent} from './pod-webhook.mjs';
+import {verifyPrintifyEvent,recordPrintifyEvent,reviewPrintifyReceipt} from './pod-webhook.mjs';
 const secret='synthetic-webhook-secret-only',shopId=41;
 const providerOrder='a'.repeat(24),providerLine='b'.repeat(24),eventId='11111111-2222-3333-4444-555555555555';
 const now=Date.now(),fixture={id:eventId,type:'order:shipment:created',created_at:new Date(now).toISOString(),
@@ -13,7 +13,7 @@ async function request(event=fixture,patch={},key=secret){
 }
 function dbFixture(){
  const sql=new DatabaseSync(':memory:');sql.exec('CREATE TABLE app_settings(setting_key TEXT PRIMARY KEY,setting_value TEXT,is_public INTEGER,updated_at TEXT)');
- const DB={prepare:q=>({bind:(...v)=>({first:async()=>sql.prepare(q).get(...v),run:async()=>({meta:sql.prepare(q).run(...v)})})})};
+ const DB={prepare:q=>({bind:(...v)=>({first:async()=>sql.prepare(q).get(...v),all:async()=>({results:sql.prepare(q).all(...v)}),run:async()=>({meta:sql.prepare(q).run(...v)})})})};
  const map={shopId,providerOrder,orderId:7,lines:[{providerLine,line:1}],dispatchAllowed:false};
  const insert=()=>sql.prepare("INSERT INTO app_settings VALUES(?,?,0,CURRENT_TIMESTAMP)").run('site.admin.printing.v1.supplier-order.'+providerOrder,JSON.stringify(map));
  return {sql,DB,insert};
@@ -47,4 +47,16 @@ test('signed receipt requires exact private mapping and de-duplicates races with
  assert.equal((await recordPrintifyEvent(x.DB,await request(delivered),secret,shopId,now)).recorded,true);
  const next=JSON.parse(x.sql.prepare("SELECT setting_value FROM app_settings WHERE setting_key LIKE '%555555555557'").get().setting_value);
  assert.deepEqual(next.lines,[]); // no inferred quantity or line attribution for delivery.
+});
+
+test('exact signed receipt review is private, bound to native lines and never returns provider or raw data',async()=>{
+ const x=dbFixture();x.insert();
+ x.sql.exec('CREATE TABLE orders(order_id INTEGER PRIMARY KEY);CREATE TABLE order_items(order_item_id INTEGER PRIMARY KEY,order_id INTEGER);INSERT INTO orders VALUES(7);INSERT INTO order_items VALUES(1,7)');
+ await recordPrintifyEvent(x.DB,await request(),secret,shopId,now);
+ const review=(orderId=7,extra={})=>reviewPrintifyReceipt({db:x.DB,input:{action:'tracking',mode:'receipt',orderId,eventId,...extra},reply:(body,status)=>({...body,status})});
+ const result=await review();assert.equal(result.current,true);assert.deepEqual(result.lines,[1]);assert.equal(result.dispatchAllowed,false);
+ assert.ok(!JSON.stringify(result).includes(providerOrder));assert.ok(!JSON.stringify(result).includes('SYNTHETIC'));
+ assert.equal((await review(8)).status,404);assert.equal((await review(7,{unexpected:true})).status,400);assert.equal((await review(7,{eventId:[eventId]})).status,400);
+ assert.ok(!('shopId' in result));
+ x.sql.exec('DELETE FROM order_items');assert.equal((await review()).current,false);
 });

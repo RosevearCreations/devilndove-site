@@ -1,3 +1,4 @@
+import {reviewPrintifyReceipt} from './pod-webhook.mjs';
 import {allocation} from './pod-allocation.mjs';
 import {funding} from './pod-funding.mjs';
 import {commitment} from './pod-commitment.mjs';
@@ -56,6 +57,7 @@ export async function studio(db,actor,input,reply){
  if(action==='commitment')return commitment({db,actor,input,reply,write});
  if(action==='funding')return funding({db,actor,input,reply,read,write});
  if(action==='cases'||action==='caseReview')return cases({db,actor,input,reply,read,write,exact,prefix});
+ if(action==='tracking'&&input.mode==='receipt')return reviewPrintifyReceipt({db,input,reply});
  if(action==='tracking')return tracking({db,actor,input,reply,read,write,exact});
  if(action==='capacity')return configure(db,actor,input,reply);
  if(action==='queue')return queue(db,input,reply);
