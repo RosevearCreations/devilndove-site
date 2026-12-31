@@ -197,8 +197,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const conditionCount = uploaded.filter((x) => x.role === 'intake_condition').length;
         const referenceCount = uploaded.filter((x) => x.role !== 'intake_condition').length;
-        if (conditionCount) uploadMessage += ` ${conditionCount} condition photo(s) linked as private intake evidence.`;
-        if (referenceCount) uploadMessage += ` ${referenceCount} reference image(s) uploaded for private review.`;
+        if (conditionCount) uploadMessage += ` ${conditionCount} condition photo(s) linked for staff review.`;
+        if (referenceCount) uploadMessage += ` ${referenceCount} reference image(s) uploaded for staff review.`;
         if (failed.length) uploadMessage += ` ${failed.length} image upload(s) did not finish; the written request was still saved.`;
       }
       form.reset();
