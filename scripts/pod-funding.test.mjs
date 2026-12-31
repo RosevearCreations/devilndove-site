@@ -67,3 +67,24 @@ test('duplicate proposals and concurrent reviews cannot authorize a supplier',as
  assert.equal(approvals.filter(r=>r.saved).length,1);
  assert.equal((await x.send('read')).routingApproved,false);
 });
+test('funding dashboard pages private projected summaries without accepting arbitrary cursors or mutating records',async()=>{
+ const x=fixture(),p=await x.send('propose');
+ assert.equal(p.saved,true);
+ const record=JSON.parse(x.sql.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(prefix+'funding.7').setting_value);
+ for(let i=11;i<22;i++)x.set('funding.'+i,{...record,at:Date.now()-86400001,actor:99,history:[{mode:'hold',actor:98}]});
+ x.sql.prepare('UPDATE app_settings SET is_public=1 WHERE setting_key=?').run(prefix+'funding.12');
+ const writes=x.writes(),seen=[];
+ let after='';
+ do{
+  const result=await x.send('board',{after,orderId:undefined});
+  assert.ok(result.records.length<=4);
+  for(const row of result.records){
+   seen.push(row.orderId);assert.deepEqual(Object.keys(row).sort(),['budget','due','expired','orderId','shortfall','state']);
+   assert.equal(row.expired,row.orderId!==7);assert.equal(row.state,row.orderId===7?'proposed':'hold');
+  }
+  after=result.next;
+ }while(after);
+ assert.equal(seen.length,11);assert.equal(new Set(seen).size,11);assert.ok(!seen.includes(12));
+ assert.equal((await x.send('board',{after:'../',orderId:undefined})).error,'INPUT');
+ assert.equal(x.writes(),writes);
+});

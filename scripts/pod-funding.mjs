@@ -51,9 +51,30 @@ async function current(db,read,orderId,entries,budget,now){
  }
  return {total,shortfall:Math.max(0,total-budget),amount:native.total_cents,lines:lines.sort((a,b)=>a.line-b.line)};
 }
+// Page through recorded funding summaries, without reading audit histories or performing supplier requests.
+async function board(db,input,reply){
+ const {after}=input;
+ if(!keys(input,'action after mode')||typeof after!=='string'||(after!==''&&(!/^[1-9]\d{0,15}$/.test(after)||!id(Number(after)))))return reply({error:'INPUT'},400);
+ const base='site.admin.printing.v1.funding.';
+ const {results}=await db.prepare(`SELECT setting_key,json_extract(setting_value,'$.at') AS at,
+  json_extract(setting_value,'$.budget') AS budget,json_extract(setting_value,'$.review.total') AS due,
+  json_extract(setting_value,'$.review.shortfall') AS shortfall,
+  json_extract(setting_value,'$.history[#-1].mode') AS state
+  FROM app_settings WHERE is_public=0 AND setting_key>? AND setting_key<?
+  ORDER BY setting_key LIMIT 5`).bind(base+after,base+'~').all();
+ const records=[];
+ for(const r of results.slice(0,4)){
+  const suffix=r.setting_key.slice(base.length),orderId=Number(suffix),state=r.state??'proposed';
+  if(!id(orderId)||suffix!==String(orderId)||!id(r.at)||![r.budget,r.due,r.shortfall].every(money)||
+   r.shortfall!==Math.max(0,r.due-r.budget)||!['proposed','approve','hold'].includes(state))return reply({error:'FUNDING_REVIEW'},409);
+  records.push({orderId,state,budget:r.budget,due:r.due,shortfall:r.shortfall,expired:!fresh(r.at,Date.now())});
+ }
+ return reply({records,next:results.length>4?String(records.at(-1).orderId):'',routingApproved:false,fundsReserved:false});
+}
 // A declared budget is an operator review, not a bank balance, debit, reservation or dispatch authorization.
 export async function funding({db,actor,input,reply,read,write}){
  const {orderId,mode,entries,budget,version}=input;
+ if(mode==='board')return board(db,input,reply);
  const bad=(error,status=409)=>reply({error},status);
  if(!id(orderId)||!['read','estimate','propose','replace','approve','hold'].includes(mode)||
    !keys(input,mode==='read'?'action mode orderId':['estimate','propose'].includes(mode)?'action budget entries mode orderId':mode==='replace'?'action budget entries mode orderId version':'action mode orderId version'))return bad('INPUT',400);
