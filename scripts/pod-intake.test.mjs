@@ -92,3 +92,18 @@ test('existing endpoint routes only the explicit private modes, preserving gener
  const corrupt=Uint8Array.from(bytes);corrupt[29]^=1;
  assert.equal(pngInfo(corrupt.buffer),null);
 });
+
+test('unsupported or corrupt PNG metadata is rejected before immutable storage',async()=>{
+ const x=fixture(),base=png(),insert=(...chunks)=>Buffer.concat([base.subarray(0,33),...chunks,base.subarray(33)]);
+ const good=chunk('sRGB',Buffer.from([0]));
+ assert.deepEqual(pngInfo(copy(insert(good))),{width:1,height:1});
+ for(const bytes of [insert(good,good),insert(chunk('sRGB',Buffer.from([5]))),
+  insert(chunk('gAMA',Buffer.alloc(4))),insert(chunk('tRNS',Buffer.alloc(6))),
+  insert(chunk('pHYs',Buffer.alloc(5000))),insert(chunk('PLTE',Buffer.alloc(4))),
+  Buffer.concat([base.subarray(0,-12),good,base.subarray(-12)])]){
+  assert.equal((await x.send('private-print',bytes)).error,'PNG_REQUIRED');
+ }
+ const corrupted=Buffer.from(good);corrupted[corrupted.length-1]^=1;
+ assert.equal((await x.send('private-print',insert(corrupted))).error,'PNG_REQUIRED');
+ assert.equal(x.writes(),0);
+});
