@@ -24,12 +24,11 @@ export async function onRequest({request,env}){
  if(request.headers.get('Origin')!==new URL(request.url).origin||
     request.headers.get('Content-Type')!=='application/json')return reply({error:'ORIGIN_OR_FORMAT'},403);
 
- // Discovery or selection only. Never accept an arbitrary provider URL, job or credentials.
  const length=Number(request.headers.get('Content-Length'));
  if(!id(length)||length>16384)return reply({error:'SIZE'},413);
  let input;
  try{input=await request.json()}catch{return reply({error:'JSON'},400)}
- if(['load','review','create','proof','inspect','estimate','queue','capacity','orderCheck','mapping','tracking','cases','caseReview'].includes(input?.action)){
+ if(['load','review','create','proof','inspect','estimate','queue','capacity','orderCheck','mapping','tracking','cases','caseReview','commitment','funding'].includes(input?.action)){
   try{return await studio(getDb(env),admin.user_id,input,reply)}
   catch{return reply({error:'DRAFT_UNAVAILABLE'},503)}
  }
@@ -55,7 +54,7 @@ export async function onRequest({request,env}){
   const snapshot={shopId,blueprint,provider,selected,variants,observedAt:Date.now(),complete:true};
   if(sync){
    let rates=new Map();
-   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{/* Leave unverified shipping on hold. */}
+   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{/* Unverified shipping held. */}
    return reply({records:await saveSelection(getDb(env),admin.user_id,snapshot,rates)});
   }
   return reply({snapshot});

@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {onRequest} from '../functions/api/admin/workshop-capacity.js';
+const prefix='site.admin.printing.v1.',source='maple.r1.mug',variant='printify/41/5/8/91';
+function fixture(){
+ const sql=new DatabaseSync(':memory:');
+ sql.exec(`CREATE TABLE app_settings(setting_key TEXT PRIMARY KEY,setting_value TEXT,is_public INTEGER,updated_by_user_id INTEGER,updated_at TEXT);
+ CREATE TABLE orders(order_id INTEGER PRIMARY KEY,order_status,payment_status,currency,subtotal_cents,shipping_cents,tax_cents,discount_cents,total_cents);
+ CREATE TABLE order_items(order_item_id INTEGER PRIMARY KEY,order_id,product_id,sku,quantity,unit_price_cents,line_subtotal_cents,requires_shipping);
+ CREATE TABLE order_status_history(order_id,history_id,created_at,new_status);
+ INSERT INTO orders VALUES(7,'paid','paid','CAD',6000,700,871,0,7571);
+ INSERT INTO order_items VALUES(1,7,42,'MUG',2,3000,6000,1);
+ INSERT INTO order_status_history VALUES(7,1,'2026-01-01','paid');`);
+ let writes=0;
+ const DB={prepare:q=>({bind:(...args)=>({first:async()=>q.includes('FROM sessions')?{user_id:Number(args[0]),is_active:1,role:'admin'}:sql.prepare(q).get(...args),
+  all:async()=>({results:sql.prepare(q).all(...args)}),run:async()=>{writes++;return {meta:sql.prepare(q).run(...args)}}})})};
+ const now=Date.now(),set=(key,value)=>sql.prepare('INSERT OR REPLACE INTO app_settings VALUES(?,?,0,9,CURRENT_TIMESTAMP)').run(prefix+key,JSON.stringify(value));
+ const proof={design:'maple',revision:'r1',type:'mug',route:'printify',variant,variantRevision:1,at:now,price:3000,dispatchAllowed:false,due:2814,
+  plan:{qty:2,image:'a'.repeat(64),shippingPaid:700,tax:871,packaging:0,handling:0,feeBps:300,fixed:30,margin:1500,minimum:200}};
+ // USD 2×$7 + $4.00 shipping + $1.50 extra + $0.60 tax = $20.10, ×1.40 CAD.
+ const catalog={row:{status:'STAGED',key:variant,revision:1,observedAt:now},shipping:{country:'CA',currency:'USD',first:400,additional:150}};
+ const match={...proof,product:42,sku:'MUG',units:2,reviewedAt:now,print:proof.plan.image,actor:9};
+ set('proof.'+source,proof);set('match.'+source,match);set('catalogue.'+variant,catalog);set('rights.'+source,{history:[{mode:'approve',actor:10}]});
+ const entries=[{line:1,source,unitCost:700,supplierTax:60,fxMicros:1400000,quoteAt:now,fxAt:now}];
+ async function send(mode,extra={},actor=7){
+  const body=JSON.stringify({action:'funding',mode,orderId:7,...(['estimate','propose','replace'].includes(mode)?{entries,budget:3000}:{}),...extra});
+  const request=new Request('https://test.invalid/api/admin/workshop-capacity',{method:'POST',body,headers:{Origin:'https://test.invalid',Cookie:'dd_auth_token='+actor,'Content-Type':'application/json','Content-Length':String(body.length)}});
+  const response=await onRequest({request,env:{DB}});
+  const result=await response.json();assert.equal(result.dispatchAllowed,false);return result;
+ }
+ return {sql,send,set,proof,match,catalog,entries,writes:()=>writes};
+}
+test('supplier funding records a declared budget, refuses same actor and preserves review history',async()=>{
+ const x=fixture();
+ const estimate=await x.send('estimate',{budget:2500});
+ assert.equal(estimate.review.total,2814);assert.equal(estimate.review.shortfall,314);
+ assert.equal(x.writes(),0);
+ assert.equal((await x.send('propose',{budget:2500})).error,'FUNDING_SHORTFALL');
+ const p=await x.send('propose');assert.equal(p.saved,true);assert.equal(p.fundsReserved,false);
+ assert.equal((await x.send('approve',{version:0},7)).error,'APPROVAL_REVIEW');
+ assert.equal((await x.send('approve',{version:0},8)).state,'approve');
+ assert.equal((await x.send('hold',{version:0},7)).error,'RELOAD');
+ assert.equal((await x.send('hold',{version:1},7)).state,'hold');
+ assert.equal((await x.send('replace',{version:2,budget:3200},7)).revision,2);
+ assert.equal((await x.send('approve',{version:0},8)).error,'RELOAD');
+ assert.equal((await x.send('approve',{version:101},8)).state,'approve');
+ assert.equal(x.sql.prepare('SELECT payment_status FROM orders').get().payment_status,'paid');
+});
+test('supplier approval fails on stale FX, wrong lines, mismatched quote, insufficient settlement, rights or catalogue',async()=>{
+ const x=fixture();
+ for(const patch of [{line:2},{unitCost:701},{fxMicros:1300000},{quoteAt:Date.now()-86400001},{source:'wrong.r1.mug'},{supplierTax:100}]){
+  assert.equal((await x.send('propose',{entries:[{...x.entries[0],...patch}]})).error,'FUNDING_REVIEW');
+ }
+ assert.equal((await x.send('propose')).saved,true);
+ x.set('rights.'+source,{history:[{mode:'approve'},{mode:'hold'}]});
+ assert.equal((await x.send('approve',{version:0},8)).error,'APPROVAL_REVIEW');
+ x.set('rights.'+source,{history:[{mode:'approve'}]});
+ x.sql.exec("update orders set payment_status='refunded'");
+ assert.equal((await x.send('read')).current,false);
+ assert.equal((await x.send('approve',{version:0},8)).error,'APPROVAL_REVIEW');
+});
+test('duplicate proposals and concurrent reviews cannot authorize a supplier',async()=>{
+ const x=fixture(),results=await Promise.all(Array.from({length:10},()=>x.send('propose')));
+ assert.equal(results.filter(r=>r.saved).length,1);
+ const approvals=await Promise.all(Array.from({length:8},()=>x.send('approve',{version:0},8)));
+ assert.equal(approvals.filter(r=>r.saved).length,1);
+ assert.equal((await x.send('read')).routingApproved,false);
+});

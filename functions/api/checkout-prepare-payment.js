@@ -1,3 +1,4 @@
+import {verifyCommitment} from '../../scripts/pod-commitment.mjs';
 import {checkoutLines} from './_lib/checkoutLines.js';
 import { paymentExecutionStatus } from './_lib/paymentExecution.js';
 import { paypalJsonHeaders, paypalOrderRequestId } from './_lib/paypalDevelopment.js';
@@ -7,9 +8,7 @@ import {
   stripeRequestHeaders,
 } from './_lib/stripeDevelopment.js';
 
-// File: /functions/api/checkout-prepare-payment.js
-// Brief description: Prepares a payment handoff for an existing order. Remote Stripe/PayPal
-// execution is Development-only, explicitly operator-gated, and test/sandbox-only.
+// Remote Stripe/PayPal: gated development sandbox only.
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -448,8 +447,7 @@ export async function onRequestPost(context) {
     }
   }
 
-  // The order projection can lag the payment ledger. Never start a second handoff
-  // against a settled or uncertain balance, including one on the other provider.
+  // Block duplicate or uncertain payments across providers.
   if (lineItems) {
     const ledger = await db.prepare(`
       SELECT payment_id FROM payments
@@ -462,6 +460,12 @@ export async function onRequestPost(context) {
       ) LIMIT 1
     `).bind(order_id,provider).first();
     if (ledger) return json({ok:false,code:"PAYMENT_LEDGER_REVIEW",error:"Reconcile the existing payment before continuing."},409);
+  }
+
+  if (lineItems) {
+    try {
+      if (!await verifyCommitment(db, order_id)) return json({ok:false,code:"PRINT_PLAN_REVIEW",error:"Review the saved production plan."},409);
+    } catch { return json({ok:false,code:"PRINT_PLAN_UNAVAILABLE",error:"Production plan unavailable."},503); }
   }
 
   const paymentRecord = await getOrCreatePendingPayment(env, order_id, provider, order);
