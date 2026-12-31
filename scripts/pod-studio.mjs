@@ -1,3 +1,4 @@
+import {allocation} from './pod-allocation.mjs';
 import {funding} from './pod-funding.mjs';
 import {commitment} from './pod-commitment.mjs';
 import {cases} from './pod-cases.mjs';
@@ -51,6 +52,7 @@ function valid(item){
 export async function studio(db,actor,input,reply){
  const {action,design,revision,items}=input;
  if(action==='orderCheck')return checkNativeOrder(db,input,reply);
+ if(action==='commitment'&&['allocationRead','allocate','releaseAllocation'].includes(input.mode))return allocation({db,actor,input,reply,read,write});
  if(action==='commitment')return commitment({db,actor,input,reply,write});
  if(action==='funding')return funding({db,actor,input,reply,read,write});
  if(action==='cases'||action==='caseReview')return cases({db,actor,input,reply,read,write,exact,prefix});

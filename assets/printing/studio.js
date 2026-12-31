@@ -1,3 +1,4 @@
+import {mountAllocation} from './allocation.js';
 import {mountIntakeReview} from './intake-review.js';
 import {mountFunding} from './funding.js?v=2';
 import {mountCommitment} from './commitment.js?v=2';
@@ -45,6 +46,7 @@ export function mount(api){
  mountMapping(host,post,types);
  mountArchive(host,types);
  mountCommitment(host,post);
+ mountAllocation(host,post);
  mountFunding(host,post);
  mountIntakeReview(host);
  mountCases(host,post);

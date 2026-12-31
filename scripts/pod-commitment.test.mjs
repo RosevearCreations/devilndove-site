@@ -131,3 +131,24 @@ test('simultaneous independent amendment approval records exactly once',async()=
  assert.equal(await verifyCommitment(x.DB,42),true);
  assert.equal(x.sql.prepare('SELECT COUNT(*) AS n FROM payments').get().n,0);
 });
+test('cross-order private allocation prevents aggregate workshop overbooking and supports explicit release',async()=>{
+ const x=fixture();await x.send('record');
+ // Copy the same exact synthetic native basket into a distinct pending order with distinct line IDs.
+ x.sql.exec("INSERT INTO orders(order_id,order_status,payment_status,fulfillment_type,currency,subtotal_cents,discount_cents,shipping_cents,tax_cents,total_cents) SELECT 43,order_status,payment_status,fulfillment_type,currency,subtotal_cents,discount_cents,shipping_cents,tax_cents,total_cents FROM orders WHERE order_id=42;INSERT INTO order_items SELECT order_item_id+2,43,product_id,sku,product_name,quantity,unit_price_cents,line_subtotal_cents,requires_shipping FROM order_items WHERE order_id=42;INSERT INTO order_status_history VALUES(43,1,'2026-01-01','pending')");
+ const second=x.plans.map(p=>({...p,line:p.line+2}));
+ assert.equal((await x.send('record',{orderId:43,plans:second})).recorded,true);
+ const read=orderId=>x.send('allocationRead',{orderId,plans:undefined});
+ assert.equal((await read(42)).policies.find(p=>p.type==='mug').remaining,2);
+ const results=await Promise.all([x.send('allocate',{version:0,plans:undefined}),x.send('allocate',{orderId:43,version:0,plans:undefined})]);
+ assert.equal(results.filter(r=>r.saved).length,1);
+ const winner=results[0].saved?42:43,loser=winner===42?43:42;
+ assert.equal((await read(winner)).allocation.current,true);
+ assert.equal((await x.send('allocate',{orderId:loser,version:1,plans:undefined})).error,'CAPACITY_REVIEW');
+ assert.equal((await x.send('releaseAllocation',{orderId:winner,version:1,plans:undefined})).saved,true);
+ assert.equal((await x.send('allocate',{orderId:loser,version:2,plans:undefined})).saved,true);
+ assert.equal((await read(loser)).policies.find(p=>p.type==='mug').remaining,0);
+ x.set('capacity.mug',{available:true,units:1,version:1});
+ assert.equal((await read(loser)).allocation.current,false);
+ assert.equal((await x.send('releaseAllocation',{orderId:loser,version:3,plans:undefined})).saved,true);
+ assert.equal(x.sql.prepare('SELECT COUNT(*) AS n FROM payments').get().n,0);
+});
