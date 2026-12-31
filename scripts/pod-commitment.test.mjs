@@ -121,3 +121,13 @@ test('amendment rejects external payment handoff, changed native facts and stale
  assert.equal((await x.send('amend',{version:2})).record.version,3);
  assert.equal((await x.send('approve',{version:1,plans:undefined},'second')).error,'AMEND_REVIEW');
 });
+test('simultaneous independent amendment approval records exactly once',async()=>{
+ const x=fixture();await x.send('record');await x.send('amend',{version:0});
+ const results=await Promise.all(Array.from({length:8},()=>x.send('approve',{version:1,plans:undefined},'second')));
+ assert.equal(results.filter(r=>r.record?.version===2).length,1);
+ assert.equal(results.filter(r=>r.error==='RECHECK'||r.error==='AMEND_REVIEW').length,7);
+ const saved=JSON.parse(x.sql.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(prefix+'commitment.42').setting_value);
+ assert.equal(saved.history.length,1);
+ assert.equal(await verifyCommitment(x.DB,42),true);
+ assert.equal(x.sql.prepare('SELECT COUNT(*) AS n FROM payments').get().n,0);
+});
