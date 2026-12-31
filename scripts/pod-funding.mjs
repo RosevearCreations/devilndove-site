@@ -6,11 +6,35 @@ const keys=(o,k)=>o&&Object.keys(o).sort().join(' ')===k;
 const scope=s=>typeof s==='string'&&/^[a-z0-9-]{1,48}\.[a-z0-9-]{1,48}\.[a-z]+$/.test(s);
 const fresh=(stamp,now)=>Number.isSafeInteger(stamp)&&stamp<=now&&now-stamp<86400000;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Native receipt reconciliation, not confirmation of provider bank settlement.
+async function paymentEvidence(db,orderId,amount){
+ const {results}=await db.prepare(`SELECT payment_id,payment_status,amount_cents,currency,paid_at
+  FROM payments WHERE order_id=? ORDER BY payment_id LIMIT 21`).bind(orderId).all();
+ if(!Array.isArray(results)||!results.length||results.length>20)return null;
+ let paid=0;
+ const seen=new Set(),evidence=[];
+ for(const row of results){
+  if(!id(row.payment_id)||seen.has(row.payment_id)||!money(row.amount_cents)||row.currency!=='CAD')return null;
+  seen.add(row.payment_id);
+  const status=String(row.payment_status??'').trim().toLowerCase();
+  if(['paid','captured','completed','succeeded'].includes(status)){
+   if(!row.amount_cents||typeof row.paid_at!=='string'||!row.paid_at.trim()||row.paid_at.length>64)return null;
+   paid+=row.amount_cents;
+   evidence.push([row.payment_id,status,row.amount_cents,row.paid_at]);
+  }else if(!['failed','cancelled','canceled','voided','expired'].includes(status)||row.paid_at)return null;
+  if(!money(paid))return null;
+ }
+ if(paid!==amount||!paid)return null;
+ const bytes=new TextEncoder().encode(JSON.stringify(evidence));
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function current(db,read,orderId,entries,budget,now){
  const report=await checkNativeOrder(db,{action:'orderCheck',orderId},x=>x);
  if(report.error||report.holds.length||!['paid','preparing'].includes(report.stage))return null;
  const native=await db.prepare('SELECT shipping_cents,tax_cents,total_cents FROM orders WHERE order_id=?').bind(orderId).first();
  if(!native||native.total_cents!==report.amount||![native.shipping_cents,native.tax_cents,native.total_cents].every(money))return null;
+ const receiptFingerprint=await paymentEvidence(db,orderId,native.total_cents);
+ if(!receiptFingerprint)return null;
  let total=0,shipping=0,tax=0;
  const seen=new Set(),lines=[];
  for(const entry of entries){
@@ -49,11 +73,32 @@ async function current(db,read,orderId,entries,budget,now){
   lines.push({line:entry.line,product:line.product,units:line.units,source:entry.source,currency:rate.currency,
    dueCad:economics.dueCad,profitCad:economics.profit,proofAt:proof.at,rightsVersion:rights.history.length,variantRevision:proof.variantRevision});
  }
- return {total,shortfall:Math.max(0,total-budget),amount:native.total_cents,lines:lines.sort((a,b)=>a.line-b.line)};
+ return {total,shortfall:Math.max(0,total-budget),amount:native.total_cents,receiptFingerprint,lines:lines.sort((a,b)=>a.line-b.line)};
+}
+// Page through recorded funding summaries, without reading audit histories or performing supplier requests.
+async function board(db,input,reply){
+ const {after}=input;
+ if(!keys(input,'action after mode')||typeof after!=='string'||(after!==''&&(!/^[1-9]\d{0,15}$/.test(after)||!id(Number(after)))))return reply({error:'INPUT'},400);
+ const base='site.admin.printing.v1.funding.';
+ const {results}=await db.prepare(`SELECT setting_key,json_extract(setting_value,'$.at') AS at,
+  json_extract(setting_value,'$.budget') AS budget,json_extract(setting_value,'$.review.total') AS due,
+  json_extract(setting_value,'$.review.shortfall') AS shortfall,
+  json_extract(setting_value,'$.history[#-1].mode') AS state
+  FROM app_settings WHERE is_public=0 AND setting_key>? AND setting_key<?
+  ORDER BY setting_key LIMIT 5`).bind(base+after,base+'~').all();
+ const records=[];
+ for(const r of results.slice(0,4)){
+  const suffix=r.setting_key.slice(base.length),orderId=Number(suffix),state=r.state??'proposed';
+  if(!id(orderId)||suffix!==String(orderId)||!id(r.at)||![r.budget,r.due,r.shortfall].every(money)||
+   r.shortfall!==Math.max(0,r.due-r.budget)||!['proposed','approve','hold'].includes(state))return reply({error:'FUNDING_REVIEW'},409);
+  records.push({orderId,state,budget:r.budget,due:r.due,shortfall:r.shortfall,expired:!fresh(r.at,Date.now())});
+ }
+ return reply({records,next:results.length>4?String(records.at(-1).orderId):'',routingApproved:false,fundsReserved:false});
 }
 // A declared budget is an operator review, not a bank balance, debit, reservation or dispatch authorization.
 export async function funding({db,actor,input,reply,read,write}){
  const {orderId,mode,entries,budget,version}=input;
+ if(mode==='board')return board(db,input,reply);
  const bad=(error,status=409)=>reply({error},status);
  if(!id(orderId)||!['read','estimate','propose','replace','approve','hold'].includes(mode)||
    !keys(input,mode==='read'?'action mode orderId':['estimate','propose'].includes(mode)?'action budget entries mode orderId':mode==='replace'?'action budget entries mode orderId version':'action mode orderId version'))return bad('INPUT',400);

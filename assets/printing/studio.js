@@ -1,4 +1,4 @@
-import {mountFunding} from './funding.js';
+import {mountFunding} from './funding.js?v=2';
 import {mountCommitment} from './commitment.js';
 import {mountCases} from './cases.js';
 import {mountArchive} from './archive.js';

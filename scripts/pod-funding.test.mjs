@@ -8,6 +8,8 @@ function fixture(){
  sql.exec(`CREATE TABLE app_settings(setting_key TEXT PRIMARY KEY,setting_value TEXT,is_public INTEGER,updated_by_user_id INTEGER,updated_at TEXT);
  CREATE TABLE orders(order_id INTEGER PRIMARY KEY,order_status,payment_status,currency,subtotal_cents,shipping_cents,tax_cents,discount_cents,total_cents);
  CREATE TABLE order_items(order_item_id INTEGER PRIMARY KEY,order_id,product_id,sku,quantity,unit_price_cents,line_subtotal_cents,requires_shipping);
+ CREATE TABLE payments(payment_id INTEGER PRIMARY KEY,order_id,payment_status,amount_cents,currency,paid_at);
+ INSERT INTO payments VALUES(10,7,'paid',7571,'CAD','2026-01-01 12:00:00');
  CREATE TABLE order_status_history(order_id,history_id,created_at,new_status);
  INSERT INTO orders VALUES(7,'paid','paid','CAD',6000,700,871,0,7571);
  INSERT INTO order_items VALUES(1,7,42,'MUG',2,3000,6000,1);
@@ -66,4 +68,38 @@ test('duplicate proposals and concurrent reviews cannot authorize a supplier',as
  const approvals=await Promise.all(Array.from({length:8},()=>x.send('approve',{version:0},8)));
  assert.equal(approvals.filter(r=>r.saved).length,1);
  assert.equal((await x.send('read')).routingApproved,false);
+});
+test('funding dashboard pages private projected summaries without accepting arbitrary cursors or mutating records',async()=>{
+ const x=fixture(),p=await x.send('propose');
+ assert.equal(p.saved,true);
+ const record=JSON.parse(x.sql.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(prefix+'funding.7').setting_value);
+ for(let i=11;i<22;i++)x.set('funding.'+i,{...record,at:Date.now()-86400001,actor:99,history:[{mode:'hold',actor:98}]});
+ x.sql.prepare('UPDATE app_settings SET is_public=1 WHERE setting_key=?').run(prefix+'funding.12');
+ const writes=x.writes(),seen=[];
+ let after='';
+ do{
+  const result=await x.send('board',{after,orderId:undefined});
+  assert.ok(result.records.length<=4);
+  for(const row of result.records){
+   seen.push(row.orderId);assert.deepEqual(Object.keys(row).sort(),['budget','due','expired','orderId','shortfall','state']);
+   assert.equal(row.expired,row.orderId!==7);assert.equal(row.state,row.orderId===7?'proposed':'hold');
+  }
+  after=result.next;
+ }while(after);
+ assert.equal(seen.length,11);assert.equal(new Set(seen).size,11);assert.ok(!seen.includes(12));
+ assert.equal((await x.send('board',{after:'../',orderId:undefined})).error,'INPUT');
+ assert.equal(x.writes(),writes);
+});
+test('supplier funding refuses uncertain, refunded, missing, wrong-currency or mismatched canonical payment records',async()=>{
+ for(const sql of ["DELETE FROM payments","UPDATE payments SET payment_status='refunded'","UPDATE payments SET payment_status='pending'","UPDATE payments SET paid_at=NULL","UPDATE payments SET currency='USD'","UPDATE payments SET amount_cents=7500","INSERT INTO payments VALUES(11,7,'paid',7571,'CAD','2026-01-01')","INSERT INTO payments VALUES(11,7,'pending',10,'CAD',NULL)"]){
+  const x=fixture();x.sql.exec(sql);
+  assert.equal((await x.send('estimate')).error,'FUNDING_REVIEW');
+  assert.equal((await x.send('propose')).error,'FUNDING_REVIEW');
+  assert.equal(x.writes(),0);
+ }
+ const x=fixture();x.sql.exec("UPDATE payments SET amount_cents=7000;INSERT INTO payments VALUES(11,7,'captured',571,'CAD','2026-01-01');INSERT INTO payments VALUES(12,7,'failed',7571,'CAD',NULL)");
+ assert.equal((await x.send('propose')).saved,true);
+ x.sql.exec("UPDATE payments SET paid_at='2026-01-02' WHERE payment_id=11");
+ assert.equal((await x.send('read')).current,false);
+ assert.equal((await x.send('approve',{version:0},8)).error,'APPROVAL_REVIEW');
 });

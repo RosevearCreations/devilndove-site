@@ -4,15 +4,17 @@ export function mountFunding(host,post){
  const box=document.createElement('section');
  box.innerHTML=`<h2>Supplier funding review</h2>
  <p>Use a paid Canadian order and up to four exact matched Printify lines. Declare a budget set aside for this order only. Enter a current supplier unit quote and tax in the supplier's currency. Shipping comes from the saved catalogue. Use 1 for CAD or the current CAD-per-USD exchange rate. The review is private, and cannot reserve or spend funds or send artwork.</p>
- <fieldset><div class="row"><label>Paid order ID<input type="number" min="1" step="1"></label>
+ <fieldset class="funding-board"><div class="row"><button>Read recorded funding reviews</button><button disabled>Next funding reviews</button></div>
+ <p role="status"></p><div class="board-rows"></div></fieldset>
+ <fieldset class="funding-order"><div class="row"><label>Paid order ID<input type="number" min="1" step="1"></label>
  <button>Read funding review</button></div>
  <label>Declared funds for this order (CAD)<input type="number" min="0" step=".01" max="10000000"></label>
  <div class="quotes"></div><div class="row"><button>Add supplier line</button><button>Estimate funding</button><button disabled>Record funding proposal</button></div>
  <div class="row"><button disabled>Second administrator approves review</button><button disabled>Place funding hold</button></div></fieldset>
  <p class="receipt" role="status"></p>`;
  host.append(box);
- const fields=box.querySelector('fieldset'),[order,budget]=box.querySelectorAll('input'),rows=box.querySelector('.quotes'),out=box.querySelector('[role=status]');
- const [load,more,estimate,record,approve,hold]=box.querySelectorAll('button');
+ const fields=box.querySelector('.funding-order'),[order,budget]=fields.querySelectorAll('input'),rows=box.querySelector('.quotes'),out=box.querySelector('.receipt');
+ const [load,more,estimate,record,approve,hold]=fields.querySelectorAll('button');
  let plan,state;
  const update=()=>{record.disabled=!plan;approve.disabled=!(state?.independent&&state?.current&&!state?.review.shortfall&&state?.state!=='approve');hold.disabled=!state||state.state==='hold'};
  function row(){
@@ -31,7 +33,7 @@ export function mountFunding(host,post){
  budget.oninput=rows.oninput=()=>{plan=null;update()};
  async function run(mode){
   if(!order.reportValidity()||!order.valueAsNumber)return;
-  fields.disabled=true;
+  fields.disabled=true;board.disabled=true;
   try{
    const data={action:'funding',mode,orderId:order.valueAsNumber};
    if(mode==='estimate'){
@@ -60,12 +62,32 @@ export function mountFunding(host,post){
     out.textContent='Funding estimate · '+cash(result.review.total)+' due · '+cash(result.review.shortfall)+' shortfall. '+(plan?'Record the private proposal.':'Review the budget.');
    }else{
     state=result;plan=null;
+    if(result.saved){list.replaceChildren();next.disabled=true;status.textContent='Review changed. Read recorded funding reviews again.';}
     out.textContent='Funding review '+result.revision+' · '+result.state+' · '+cash(result.review.total)+' due · '+cash(result.review.shortfall)+' shortfall'+
       (result.current===false?' · evidence needs refresh':'')+' · no supplier authority';
    }
   }catch(e){plan=null;if(mode==='read')state=null;
    out.textContent={PROPOSAL_REQUIRED:'No recorded proposal for this order. Estimate funding first.',FUNDING_REVIEW:'Check the paid order, exact matched artwork, current supplier variant, quote, currency, rights and margin.',FUNDING_SHORTFALL:'The declared funds do not cover the quote.',APPROVAL_REVIEW:'A separate administrator must confirm the current evidence and sufficient funds.',ALREADY_PROPOSED:'Place a hold or reconcile the expired review before replacing it.',RELOAD:'Read the funding review again.',INPUT:'Check the fields.'}[e.message]||'Unable to verify funding review.'}
-  finally{fields.disabled=false;update()}
+  finally{fields.disabled=false;board.disabled=false;update()}
  }
+ const board=box.querySelector('.funding-board'),[browse,next]=board.querySelectorAll('button'),list=board.querySelector('.board-rows'),status=board.querySelector('[role=status]');
+ let cursor='';
+ async function page(after){
+  board.disabled=true;fields.disabled=true;next.disabled=true;status.textContent='Reading private funding reviews…';
+  try{
+   const result=await post({action:'funding',mode:'board',after});
+   list.replaceChildren();cursor=result.next;next.disabled=!cursor;
+   for(const row of result.records){
+    const card=add(list,'article','');
+    add(card,'h3','Order '+row.orderId+' · '+({proposed:'Proposed',approve:'Approved review',hold:'Held'})[row.state]);
+    add(card,'p',cash(row.due)+' recorded due · '+cash(row.budget)+' declared funds'+(row.expired?' · expired':''));
+    const open=add(card,'button','Recheck order '+row.orderId);
+    open.onclick=()=>{order.value=String(row.orderId);order.oninput();run('read')};
+   }
+   status.textContent=result.records.length+(result.records.length===1?' recorded review':' recorded reviews')+' on this page. Recheck each order for current evidence. No funds are reserved.';
+  }catch{status.textContent='Unable to read funding reviews.';list.replaceChildren()}
+  finally{board.disabled=false;fields.disabled=false}
+ }
+ browse.onclick=()=>page('');next.onclick=()=>page(cursor);
  load.onclick=()=>run('read');estimate.onclick=()=>run('estimate');record.onclick=()=>run('propose');approve.onclick=()=>run('approve');hold.onclick=()=>run('hold');
 }
