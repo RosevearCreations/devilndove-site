@@ -1,3 +1,4 @@
+import {mountCommitment} from './commitment.js';
 import {mountCases} from './cases.js';
 import {mountArchive} from './archive.js';
 import {mountPersonalization} from './personalize.js';
@@ -41,6 +42,7 @@ export function mount(api){
  orderPanel(host,post);
  mountMapping(host,post,types);
  mountArchive(host,types);
+ mountCommitment(host,post);
  mountCases(host,post);
  mountTracking(host,post);
  const fields=el('draftFields'),out=el('draftStatus'),save=el('saveBatch');

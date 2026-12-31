@@ -1,3 +1,4 @@
+import {commitment} from './pod-commitment.mjs';
 import {cases} from './pod-cases.mjs';
 import {tracking} from './pod-tracking.mjs';
 import {mapping} from './pod-mapping.mjs';
@@ -49,6 +50,7 @@ function valid(item){
 export async function studio(db,actor,input,reply){
  const {action,design,revision,items}=input;
  if(action==='orderCheck')return checkNativeOrder(db,input,reply);
+ if(action==='commitment')return commitment({db,actor,input,reply,write});
  if(action==='cases'||action==='caseReview')return cases({db,actor,input,reply,read,write,exact,prefix});
  if(action==='tracking')return tracking({db,actor,input,reply,read,write,exact});
  if(action==='capacity')return configure(db,actor,input,reply);

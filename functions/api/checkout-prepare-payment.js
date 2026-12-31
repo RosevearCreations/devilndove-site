@@ -1,3 +1,4 @@
+import {verifyCommitment} from '../../scripts/pod-commitment.mjs';
 import {checkoutLines} from './_lib/checkoutLines.js';
 import { paymentExecutionStatus } from './_lib/paymentExecution.js';
 import { paypalJsonHeaders, paypalOrderRequestId } from './_lib/paypalDevelopment.js';
@@ -462,6 +463,12 @@ export async function onRequestPost(context) {
       ) LIMIT 1
     `).bind(order_id,provider).first();
     if (ledger) return json({ok:false,code:"PAYMENT_LEDGER_REVIEW",error:"Reconcile the existing payment before continuing."},409);
+  }
+
+  if (lineItems) {
+    try {
+      if (!await verifyCommitment(db, order_id)) return json({ok:false,code:"PRINT_PLAN_REVIEW",error:"The saved production plan needs review before payment."},409);
+    } catch { return json({ok:false,code:"PRINT_PLAN_UNAVAILABLE",error:"Unable to verify the production plan."},503); }
   }
 
   const paymentRecord = await getOrCreatePendingPayment(env, order_id, provider, order);

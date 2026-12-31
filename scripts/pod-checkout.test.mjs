@@ -25,7 +25,7 @@ async function prepare({provider='stripe',host='localhost',patch={},pending={},l
  const payment={payment_id:5,payment_status:'pending',currency:'CAD',amount_cents:11091,...pending};
  const writes=[];
  const DB={prepare:sql=>({bind:()=>({
-   first:async()=>sql.includes('SELECT payment_id FROM payments')?ledger:sql.includes('FROM orders')?{...order,...patch}:payment,
+   first:async()=>sql.includes('FROM app_settings')?null:sql.includes('SELECT payment_id FROM payments')?ledger:sql.includes('FROM orders')?{...order,...patch}:payment,
    all:async()=>({results:sql.includes('FROM order_items')?lines:[payment]}),
    run:async()=>{writes.push(sql);return {}}
  })})};
