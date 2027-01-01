@@ -9,7 +9,7 @@ import {mountPersonalization} from './personalize.js';
 import {mountTracking} from './tracking.js';
 import {mountMapping} from './mapping.js';
 import {mountQueue,capacityPanel,orderPanel} from './queue.js';
-import {mountProof} from './proof.js?v=3';
+import {mountProof} from './proof.js?v=4';
 import {mountShipments} from './shipments.js';
 const types={shirt:'T-shirt',sweatshirt:'Sweatshirt',canvas:'Canvas',mug:'Mug',hoodie:'Hoodie',hat:'Hat',tumbler:'Tumbler',poster:'Poster',sticker:'Sticker',decal:'Decal',tile:'Tile',gift:'Personalized gift'};
 const messages={READY:'Ready for a private draft',CREATED:'Private draft saved',EXISTS:'Already saved',CONFLICT:'Different draft saved. Choose a new revision.',RETRY:'Save failed. Review and retry.',RELOAD:'Concurrent change. Load saved drafts.',CHECK_VARIANT:'Sync a current variant below.',INVALID:'Check the fields. Use short labels and whole pixel positions.'};
@@ -220,13 +220,17 @@ export function mount(api){
     const rate=record.shipping;
     text(article,'p',rate?'Canada · '+rate.currency+' '+(rate.first/100).toFixed(2)+' first, '+(rate.additional/100).toFixed(2)+' additional · estimate only':'Canadian shipping unverified · on hold');
     if(r.status==='STAGED'){
+     const areas=record.areas||[];
+     const areaChoice=text(article,'select','');areaChoice.setAttribute('aria-label','Print position for '+r.key);
+     areaChoice.add(new Option(areas.length?'Choose supplier print position':'Supplier print area unavailable',''));
+     for(const a of areas)areaChoice.add(new Option(a.position+' · '+a.decoration+' · '+a.width+' × '+a.height+' px',a.position));
      const select=text(article,'select','');select.setAttribute('aria-label','Product for '+r.key);
      for(const [k,v] of Object.entries(types))select.add(new Option(v,k));
      text(article,'button','Use for product').onclick=()=>{
       if(fields.disabled)return;
       reset();const type=select.value,{box,card}=cards.get(type);
       if(!box.checked){box.checked=true;setup(type)}
-      card.querySelector('[name=route]').value='printify';card.querySelector('[name=variant]').value=r.key;
+      card.querySelector('[name=route]').value='printify';card.querySelector('[name=variant]').value=r.key;card.querySelector('[name=area]').value=areaChoice.value;
       card.oninput();card.scrollIntoView({block:'center'});
      };
     }

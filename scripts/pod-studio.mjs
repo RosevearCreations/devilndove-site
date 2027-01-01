@@ -1,3 +1,4 @@
+import {recordedArea,areaEvidence,printAreas} from './pod-areas.mjs';
 import {reviewPrintifyReceipt} from './pod-webhook.mjs';
 import {allocation} from './pod-allocation.mjs';
 import {funding} from './pod-funding.mjs';
@@ -36,9 +37,11 @@ export async function saveSelection(db,actor,snapshot,rates=new Map()){
    const row=stage({...snapshot,selected:[candidate.variantId]},prior?[prior.row]:[],snapshot.observedAt)[0];
    const history=[...(prior?.history||[])];
    const shipping=row.status==='STAGED'?rates.get(row.variantId)||null:null;
-   if(prior&&row.revision===prior.row.revision&&JSON.stringify(prior.shipping)!==JSON.stringify(shipping))row.revision++;
-   if(row.revision!==prior?.row.revision)history.push({at:row.observedAt,actor,status:row.status,title:row.title,revision:row.revision,shipping});
-   const record={row,history:history.slice(-10),shipping,currency:shipping?.currency||null,availability:row.status==='STAGED'?'LISTED_IN_STOCK':'HOLD',actor};
+   const choice=snapshot.variants.find(v=>v.variantId===row.variantId);
+   const areas=row.status==='STAGED'?printAreas((Array.isArray(choice?.areas)?choice.areas.map(p=>({position:p?.position,decoration_method:p?.decoration,width:p?.width,height:p?.height})):[])):[];
+   if(prior&&row.revision===prior.row.revision&&(JSON.stringify(prior.shipping)!==JSON.stringify(shipping)||JSON.stringify(prior.areas||[])!==JSON.stringify(areas)))row.revision++;
+   if(row.revision!==prior?.row.revision)history.push({at:row.observedAt,actor,status:row.status,title:row.title,revision:row.revision,shipping,areas});
+   const record={row,history:history.slice(-10),shipping,areas,currency:shipping?.currency||null,availability:row.status==='STAGED'?'LISTED_IN_STOCK':'HOLD',actor};
    results.push(await write(db,key,record,actor,prior)?record:{key:candidate.key,error:'REFRESH_CONFLICT'});
   }catch{results.push({key:candidate.key,error:'RECHECK'});}
  }
@@ -46,7 +49,7 @@ export async function saveSelection(db,actor,snapshot,rates=new Map()){
 }
 function valid(item){
  return exact(item,'area colour cost mockup price route size type variant x y')&&
-  [item.area,item.colour,item.size,item.mockup].every(label)&&money(item.cost)&&money(item.price)&&
+  (label(item.area)||typeof item.area==='string'&&/^[a-z0-9][a-z0-9_-]{0,59}$/.test(item.area))&&[item.colour,item.size,item.mockup].every(label)&&money(item.cost)&&money(item.price)&&
   [item.x,item.y].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=100000)&&
   (item.route==='workshop'?item.variant==='':item.route==='printify'&&typeof item.variant==='string'&&/^printify(\/[1-9]\d{0,15}){4}$/.test(item.variant));
 }
@@ -129,6 +132,7 @@ async function proofReview(db,actor,input,reply,group){
  const key='proof.'+design+'.'+revision+'.'+type;
  const prior=await read(db,key);
  const o=draft.options,holds=[];
+ let supplierArea=null;
  const policy=o.variant?null:await read(db,'capacity.'+type);
  if(policy){
   if(!policy.available)holds.push('Workshop paused by operator');
@@ -142,9 +146,14 @@ async function proofReview(db,actor,input,reply,group){
   if(!row||row.key!==o.variant||row.status!=='STAGED'||row.revision!==draft.variantRevision||
      !(age>=0&&age<86400000))holds.push('Supplier variant changed or expired');
   if(!current?.shipping)holds.push('Canadian shipping unavailable');
+  supplierArea=recordedArea(current,o.area);
+  if(!supplierArea)holds.push('Exact supplier print position unavailable');
+  if(supplierArea&&(plan||prior)&&((plan??prior.plan).templateW!==supplierArea.width||(plan??prior.plan).templateH!==supplierArea.height))
+   holds.push('Template does not match supplier print dimensions');
+  if(prior&&!areaEvidence(current,prior))holds.push('Supplier print area evidence changed or was not recorded');
   holds.push('Verify supplier quote, FX and delivery promise');
  }
- if(action==='inspect')return reply({draft,receipt:prior,holds,policy:summary(policy)});
+ if(action==='inspect')return reply({draft,receipt:prior,holds,policy:summary(policy),supplierArea});
  if(!prior&&action==='proof'&&(input.version??0)!==(policy?.version??0))return reply({error:'CAPACITY_CHANGED'},409);
  if(prior){
   if(Object.keys(plan).some(k=>plan[k]!==prior.plan[k]))return reply({error:'REVISION_CONFLICT'},409);
@@ -164,7 +173,7 @@ async function proofReview(db,actor,input,reply,group){
  const gap=o.variant?Math.max(0,due-plan.funds):0;
  if(gap)holds.push('Insufficient settled supplier funds');
  const receipt={design,revision,type,plan,actor,capacityRevision:policy?.version??0,at:Date.now(),draftAt:draft.at,variantRevision:draft.variantRevision,
-  route:o.route,variant:o.variant,area:o.area,x:o.x,y:o.y,colour:o.colour,size:o.size,mockup:o.mockup,
+  route:o.route,variant:o.variant,area:o.area,areaProof:supplierArea&&plan.templateW===supplierArea.width&&plan.templateH===supplierArea.height?{...supplierArea,revision:draft.variantRevision}:null,x:o.x,y:o.y,colour:o.colour,size:o.size,mockup:o.mockup,
   cost:o.cost,price:o.price,revenue,due,fees,total,profit,marginBps,gap,holds,
   status:holds.length?'HOLD':'REVIEW_ONLY',published:false,dispatchAllowed:false};
  if(action==='estimate')return reply({receipt,holds,preview:true});
