@@ -54,7 +54,7 @@ export async function onRequest({request,env}){
   const snapshot={shopId,blueprint,provider,selected,variants,observedAt:Date.now(),complete:true};
   if(sync){
    let rates=new Map();
-   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{/* Unverified shipping held. */}
+   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{}
    return reply({records:await saveSelection(getDb(env),admin.user_id,snapshot,rates)});
   }
   return reply({snapshot});
