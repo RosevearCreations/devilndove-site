@@ -1,3 +1,4 @@
+import {mountCreationReview} from './creation.js';
 import {mountReceipt} from './receipt.js';
 import {mountAllocation} from './allocation.js?v=2';
 import {mountIntakeReview} from './intake-review.js';
@@ -45,6 +46,7 @@ export function mount(api){
  capacityPanel(host,post,types);
  orderPanel(host,post);
  mountMapping(host,post,types);
+ mountCreationReview(host,post,types);
  mountArchive(host,types);
  mountCommitment(host,post);
  mountAllocation(host,post);
