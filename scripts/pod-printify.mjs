@@ -3,6 +3,26 @@
 const title = s => typeof s==='string' ? s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase() : '';
 const id = n => Number.isSafeInteger(n) && n > 0;
 const fail = code => { throw new Error(code); };
+// Bound decoded provider response bytes before JSON parsing. Content-Length alone is not
+// authoritative: transfer encoding and content decoding can change the actual stream length.
+async function boundedJson(response,limit){
+  const length=response.headers.get('Content-Length');
+  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit)){await response.body?.cancel();fail('INVALID_RESPONSE')}
+  if(!response.body)fail('INVALID_RESPONSE');
+  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true}),parts=[];
+  let size=0,chunks=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>limit||++chunks>4096){await reader.cancel();fail('INVALID_RESPONSE')}
+      parts.push(decoder.decode(value,{stream:true}));
+    }
+    parts.push(decoder.decode());
+    return JSON.parse(parts.join(''));
+  }catch{fail('INVALID_RESPONSE')}finally{reader.releaseLock()}
+}
 export function printifyReader(env, transport) {
   const token = env?.PRINTIFY_API_TOKEN;
   const raw = String(env?.PRINTIFY_SHOP_ID ?? '');
@@ -23,7 +43,7 @@ export function printifyReader(env, transport) {
     if (response?.status === 429) fail('RATE_LIMITED');
     if ([401,403].includes(response?.status)) fail('ACCESS_DENIED');
     if (response?.status !== 200 || response.redirected) fail('READ_FAILED');
-    try { return await response.json(); } catch { fail('INVALID_RESPONSE'); }
+    return boundedJson(response,path==='shops.json'?262144:path==='catalog/blueprints.json'?4194304:2097152);
   }
   return Object.freeze({
     supplier:'printify',

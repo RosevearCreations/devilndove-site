@@ -26,7 +26,14 @@ export async function allocation({db,actor,input,reply,read,write}){
    const allocated=sum(open,type);
    policies.push({type,limit:p.units,available:p.available===true,allocated,remaining:p.available?Math.max(0,p.units-allocated):0});
   }
-  return {version:record.version,allocation:mine?{expires:mine.expires,quantities:mine.quantities,current:Object.keys(mine.quantities).every(type=>policies.some(p=>p.type===type&&p.available&&p.allocated<=p.limit))&&(knownCurrent??(!!plan&&Array.isArray(plan.lines)&&plan.lines.filter(l=>l.route==='workshop').length<=4&&await digest(plan)===mine.fingerprint&&await verifyCommitment(db,orderId,now)))}:null,
+  const workshop=Array.isArray(plan?.lines)?plan.lines.filter(l=>l.route==='workshop'):[];
+  let eligible=false;
+  if(!mine&&workshop.length>0&&workshop.length<=4&&!plan.amendment&&plan.expires>now&&record.history.length<1000&&open.length<100&&await verifyCommitment(db,orderId,now)){
+   const wanted={};
+   for(const l of workshop){const type=l.source.split('.')[2];wanted[type]=(wanted[type]||0)+l.units}
+   eligible=Object.entries(wanted).every(([type,qty])=>policies.some(p=>p.type===type&&p.available&&p.remaining>=qty));
+  }
+  return {version:record.version,eligible,allocation:mine?{expires:mine.expires,quantities:mine.quantities,current:Object.keys(mine.quantities).every(type=>policies.some(p=>p.type===type&&p.available&&p.allocated<=p.limit))&&(knownCurrent??(!!plan&&Array.isArray(plan.lines)&&plan.lines.filter(l=>l.route==='workshop').length<=4&&await digest(plan)===mine.fingerprint&&await verifyCommitment(db,orderId,now)))}:null,
    policies,stockReserved:false,routingApproved:false};
  };
  if(mode==='allocationRead')return reply(await shape(state));

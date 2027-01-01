@@ -17,8 +17,8 @@ export function mountAllocation(host,post){
    for(const p of x.policies){
     const li=document.createElement('li');li.textContent=p.type+' · '+p.allocated+' allocated / '+p.limit+' planned units · '+(p.available?p.remaining+' remaining':'paused');list.append(li);
    }
-   out.textContent=x.allocation?(x.allocation.current?'Private planning allocation active.':'Allocation evidence changed; release or review.')+' Expires '+new Date(x.allocation.expires).toLocaleString():'No active planning allocation for this order.';
-   allocate.disabled=!!x.allocation;release.disabled=!x.allocation;
+   out.textContent=x.allocation?(x.allocation.current?'Private planning allocation active.':'Allocation evidence changed; release or review.')+' Expires '+new Date(x.allocation.expires).toLocaleString():'No active planning allocation for this order.'+(x.eligible?'':' No current eligible plan or sufficient remaining capacity.');
+   allocate.disabled=!!x.allocation||!x.eligible;release.disabled=!x.allocation;
   }catch(e){reset();out.textContent={PLAN_REVIEW:'A current recorded pending order with no more than four workshop print lines is required.',NO_WORKSHOP_LINES:'The plan has no workshop print lines.',CAPACITY_REVIEW:'Shared capacity does not cover this plan.',RELEASE_PRIOR:'Release the previous allocation first.',ALLOCATION_LIMIT:'Planning ledger limit reached; review existing capacity records before continuing.',RELOAD:'Another operator changed the ledger. Read it again.'}[e.message]||'Unable to verify planning allocations.'}
   finally{fields.disabled=false}
  }
