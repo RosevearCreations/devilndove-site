@@ -14,15 +14,18 @@ function buildPrivateImages(cat,projects){
   const pid=Number(project.project_id),aid=Number(item.asset_id);
   if(!match||!Number.isSafeInteger(pid)||pid<1||!Number.isSafeInteger(aid)||aid<1)continue;
   const key=match.join(':');
-  if(!result.has(key))result.set(key,PRIVATE_API+'?project='+pid+'&mate_asset='+aid);
+  const url=PRIVATE_API+'?project='+pid+'&mate_asset='+aid;
+  if(!result.has(key))result.set(key,url);
+  else if(result.get(key)!==url)result.set(key,null);
  }
  return result;
 }
 function imageFor(c,kind){return privateImages?.get(c.id+':'+kind);}
+function ambiguous(c,kind){return imageFor(c,kind)===null;}
 function addProducts(card,c){
  if(!privateImages)return;
  const body=card.querySelector('.dov24-body'),details=$('details','dov24-products');
- const products=MATE_PRODUCTS.concat(OTHER_PRODUCTS.filter(([kind])=>imageFor(c,kind)));
+ const products=MATE_PRODUCTS.concat(OTHER_PRODUCTS.filter(([kind])=>imageFor(c,kind)||ambiguous(c,kind)));
  const count=products.filter(([kind])=>imageFor(c,kind)).length;
  details.open=true;
  const summary=$('summary','','Matching products · '+count+' / '+products.length);
@@ -36,7 +39,7 @@ function addProducts(card,c){
     const img=$('img');img.alt=c.name+' — '+label+' design concept';img.loading='lazy';img.decoding='async';img.src=url;
     img.addEventListener('error',()=>{a.replaceWith($('span','dov24-product-missing','Artwork unavailable'));},{once:true});
     a.append(img);figure.append(a);
-   }else figure.append($('span','dov24-product-missing','Artwork pending'));
+   }else figure.append($('span','dov24-product-missing',ambiguous(c,kind)?'Artwork conflict · review required':'Artwork pending'));
    figure.append(caption);grid.append(figure);
   }
  body.append(details);
@@ -102,7 +105,7 @@ function revealBackground(img){
    let count=1;queue[0]=k;seen[k]=1;
    for(let p=0;p<count;p++){
     const m=queue[p];
-    for(const q of [m-1,m+1,m-n,m+n])if(alpha[q]<255&&!seen[q]){
+    for(const q of [m%n?m-1:-1,m%n<n-1?m+1:-1,m-n,m+n])if(q>=0&&q<alpha.length&&alpha[q]<255&&!seen[q]){
      seen[q]=1;queue[count++]=q;
     }
    }
@@ -112,13 +115,13 @@ function revealBackground(img){
   const edge=alpha.slice();
   for(let k=n;k<alpha.length-n;k++){
    const rate=d[k*4+1]<210?0.65:1;
-   const low=Math.min(alpha[k-1],alpha[k+1],alpha[k-n],alpha[k+n]);
+   const low=Math.min(k%n?alpha[k-1]:alpha[k],k%n<n-1?alpha[k+1]:alpha[k],alpha[k-n],alpha[k+n]);
    if(low<alpha[k])edge[k]=alpha[k]*(1-rate)+low*rate;
   }
   for(let k=0;k<alpha.length;k++){
    const i=k*4;
    d[i]=d[i+1]=d[i+2]=0;
-   d[i+3]=(4*edge[k]+(edge[k-1]||0)+(edge[k+1]||0)+(edge[k-n]||0)+(edge[k+n]||0))/8;
+   d[i+3]=(4*edge[k]+(k%n?edge[k-1]:edge[k])+(k%n<n-1?edge[k+1]:edge[k])+(k>=n?edge[k-n]:edge[k])+(k+n<edge.length?edge[k+n]:edge[k]))/8;
   }
   ctx.putImageData(pixels,0,0);
   mask='url('+canvas.toDataURL()+')';
@@ -137,11 +140,11 @@ function productPreview(c, kind, cat){
  const sources=['/dovlin/assets/proofs/'+id+'.webp',portraitFor(c)];
  if(privateImages)stage.classList.add('dov24-revised');
  let loaded=0;
- const unavailable=()=>stage.replaceChildren($('span','','Preview unavailable'));
+ const unavailable=()=>stage.replaceChildren($('span','',ambiguous(c,'Portrait')?'Portrait conflict · review required':'Preview unavailable'));
  layers.forEach((image,i)=>{
    image.alt=i?c.name+' on '+bgName(cat,id)+(c.art_quality==='provisional_match'?' (provisional)':''):'';
    image.loading='lazy';
-   image.onload=()=>{if(i&&privateImages)revealBackground(image);if(++loaded===2)stage.classList.add('ready')};
+   image.onload=()=>{if(i&&privateImages)try{revealBackground(image)}catch{/* Keep the original private preview. */}if(++loaded===2)stage.classList.add('ready')};
    image.onerror=unavailable;
    if(!sources[i])return unavailable();
    image.src=sources[i];
@@ -156,8 +159,8 @@ function figure(c,mode,cat){
  const lab=$('small','',c.art_quality==='provisional_match'?'Provisional artwork':'Concept artwork');media.append(lab);
  if(privateImages){
   lab.textContent='Revised private concept';
-  img.addEventListener('load',()=>revealBackground(img),{once:true});
-  const missing=()=>media.replaceChildren($('span','dov24-missing','Private portrait unavailable'));
+  img.addEventListener('load',()=>{try{revealBackground(img)}catch{/* Original portrait remains intact. */}},{once:true});
+  const missing=()=>media.replaceChildren($('span','dov24-missing',ambiguous(c,'Portrait')?'Portrait conflict · review required':'Private portrait unavailable'));
   if(!portrait)missing();else img.addEventListener('error',missing,{once:true});
  }
  const body=$('div','dov24-body');body.append($('span','dov24-num','Mate '+String(c.number).padStart(2,'0')+' / 24'));body.append($('h3','',c.name));body.append($('p','dov24-subtitle',c.subtitle));body.append($('p','dov24-story',c.story));
