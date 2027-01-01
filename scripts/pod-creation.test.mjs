@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {studio} from './pod-studio.mjs';
+const prefix='site.admin.printing.v1.';
+function fixture(){
+ const now=Date.now()-10,design='maple',revision='r1',type='shirt',suffix=design+'.'+revision+'.'+type,variant='printify/41/5/8/91';
+ const area={position:'front_dtf',decoration:'dtf',width:3100,height:4100};
+ const options={type,route:'printify',variant,area:area.position,x:5,y:10,price:2500,cost:1200};
+ const draft={design,revision,options,at:now,variantRevision:1,published:false,dispatchAllowed:false};
+ const proof={design,revision,type,draftAt:now,at:now,variant,variantRevision:1,route:'printify',dispatchAllowed:false,published:false,area:options.area,x:5,y:10,price:2500,cost:1200,profit:800,gap:0,areaProof:{...area,revision:1},plan:{image:'a'.repeat(64),width:1000,height:1000,templateW:3100,templateH:4100},holds:['Verify supplier quote, FX and delivery promise']};
+ const match={design,revision,type,route:'printify',variant,variantRevision:1,dispatchAllowed:false,reviewedAt:now,at:now,product:42,sku:'NAVY-M',price:2500,original:'b'.repeat(64),print:proof.plan.image,actor:1};
+ const rights={history:[{mode:'approve',actor:2,at:now}]},catalog={row:{key:variant,status:'STAGED',revision:1,observedAt:now},areas:[area],shipping:{country:'CA',currency:'USD',first:600,additional:100}};
+ const entries=new Map([['draft.'+suffix,draft],['proof.'+suffix,proof],['match.'+suffix,match],['rights.'+suffix,rights],['catalogue.'+variant,catalog]]);
+ const product={product_id:42,sku:'NAVY-M',price_cents:2500}; let reads=0;
+ const db={prepare(q){assert.match(q,/^SELECT /);return{bind(k){return {first(){reads++;if(q.includes('FROM products')){assert.equal(k,42);return product}const value=entries.get(k.slice(prefix.length));return value?{setting_value:JSON.stringify(value),is_public:0}:null}}}}}};
+ const execute=selected=>studio(db,7,{action:'mapping',mode:'supplierPacket',design,revision,selected},(body,status=200)=>({body,status}));
+ return {execute,options,draft,proof,match,rights,catalog,product,reads:()=>reads};
+}
+test('selected supplier review is bounded, private and contains no file digests or write capability',async()=>{
+ const f=fixture(),r=await f.execute(['shirt','canvas']);assert.equal(r.status,200);assert.equal(r.body.records.length,2);
+ assert.deepEqual(r.body.records[0].holds,[]);assert.equal(r.body.records[0].variantId,91);assert.equal(r.body.records[0].nativeProductId,42);
+ assert.deepEqual(r.body.records[1].holds,['Private Printify draft required']);assert.equal(f.reads(),10);
+ assert.equal(r.body.providerWriteEnabled,false);assert.equal(r.body.routingApproved,false);assert.equal(r.body.uploadRequired,true);
+ assert.doesNotMatch(JSON.stringify(r.body),/[ab]{64}|NAVY-M|actor/);
+ for(const selected of [[],['shirt','shirt'],['unknown'],['shirt','canvas','mug','hoodie','hat']])assert.equal((await f.execute(selected)).status,400);
+});
+test('supplier product review fails closed on changed or incomplete evidence',async()=>{
+ const mutations=[
+  f=>f.catalog.row.revision++,f=>f.catalog.row.observedAt=0,f=>f.catalog.shipping.country='US',
+  f=>f.catalog.areas[0].width++,f=>f.proof.at=0,f=>f.proof.draftAt--,f=>f.proof.plan.image='wrong',
+  f=>f.proof.holds.push('Below profit or margin target'),f=>f.proof.gap=2,f=>f.product.price_cents++,
+  f=>f.match.actor=2,f=>f.rights.history.push({mode:'hold',actor:3,at:Date.now()}),f=>f.rights.history[0].at=0,
+  f=>f.draft.dispatchAllowed=true,f=>f.options.x=9999
+ ];
+ for(const mutate of mutations){const f=fixture();mutate(f);const r=await f.execute(['shirt']);assert.equal(r.status,200);assert.ok(r.body.records[0].holds.length,mutate.toString());}
+});
