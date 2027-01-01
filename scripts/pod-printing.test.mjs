@@ -51,7 +51,7 @@ test('authenticate only to fixed Printify URLs, discard other account data',asyn
   });
   assert.deepEqual(await reader.verifyShop(),{supplier:'printify',shopId:41,dispatchAllowed:false});
   assert.deepEqual(await reader.selectedVariants(5,8),[{supplier:'printify',blueprint:5,provider:8,
-    variantId:91,title:'White 11oz',approved:false}]);
+    variantId:91,title:'White 11oz',areas:[],approved:false}]);
   assert.deepEqual(calls.map(x=>x[0]),['https://api.printify.com/v1/shops.json',
     'https://api.printify.com/v1/catalog/blueprints/5/print_providers/8/variants.json']);
   for(const [,i] of calls){
@@ -197,4 +197,13 @@ test('Printify decoded provider responses cannot exceed the bounded JSON reader 
  const stream=new ReadableStream({start(c){c.enqueue(bytes.subarray(0,10));c.enqueue(bytes.subarray(10));c.close()}});
  const result=await printifyReader(env,async()=>new Response(stream)).verifyShop();
  assert.equal(result.shopId,41);assert.equal(result.dispatchAllowed,false);
+});
+
+test('supplier placeholder evidence only retains bounded exact position, decoration and dimensions',async()=>{
+ const p={position:'front_dtf',decoration_method:'dtf',width:3100,height:4100,irrelevant:'discard'};
+ const read=async placeholders=>(await fixture({variants:[{id:91,title:'Navy',placeholders}]}).selectedVariants(5,8))[0].areas;
+ assert.deepEqual(await read([p]),[{position:'front_dtf',decoration:'dtf',width:3100,height:4100}]);
+ for(const invalid of [[p,p],[{...p,width:0}],[{...p,height:20001}],[{...p,position:'../'}],[{...p,decoration_method:undefined}],Array(31).fill(p)]){
+   assert.deepEqual(await read(invalid),[]);
+ }
 });

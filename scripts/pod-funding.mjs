@@ -1,3 +1,4 @@
+import {areaEvidence} from './pod-areas.mjs';
 import {checkNativeOrder} from './pod-order-check.mjs';
 import {quote} from '../public/js/pod-review.js';
 const id=n=>Number.isSafeInteger(n)&&n>0;
@@ -53,7 +54,7 @@ async function current(db,read,orderId,entries,budget,now){
   const row=await db.prepare('SELECT sku,unit_price_cents,requires_shipping FROM order_items WHERE order_id=? AND order_item_id=?').bind(orderId,entry.line).first();
   if(!row||row.sku!==match.sku||row.unit_price_cents!==match.price||Number(row.requires_shipping)!==1)return null;
   const catalog=await read(db,'catalogue.'+proof.variant),rate=catalog?.shipping;
-  if(catalog?.row?.status!=='STAGED'||catalog.row.key!==proof.variant||catalog.row.revision!==proof.variantRevision||
+  if(!areaEvidence(catalog,proof)||catalog?.row?.status!=='STAGED'||catalog.row.key!==proof.variant||catalog.row.revision!==proof.variantRevision||
    match.variantRevision!==proof.variantRevision||!fresh(catalog.row.observedAt,now)||rate?.country!=='CA'||
    !['CAD','USD'].includes(rate.currency)||![rate.first,rate.additional].every(money)||
    (rate.currency==='CAD'&&entry.fxMicros!==1000000))return null;

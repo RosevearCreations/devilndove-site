@@ -1,3 +1,4 @@
+import {printAreas} from './pod-areas.mjs';
 // Server-side contract for a single merchant. No global fetch fallback or write methods.
 // The admin route injects fetch. Tests use a fake transport.
 const title = s => typeof s==='string' ? s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase() : '';
@@ -90,7 +91,7 @@ export function printifyReader(env, transport) {
         if (!id(v?.id) || ids.has(v.id) || typeof v.title !== 'string' ||
             !v.title.trim() || v.title.length > 250) fail('INVALID_VARIANT');
         ids.add(v.id);
-        return {supplier:'printify',blueprint,provider,variantId:v.id,title:v.title,approved:false};
+        return {supplier:'printify',blueprint,provider,variantId:v.id,title:v.title,areas:printAreas(v.placeholders),approved:false};
       });
     }
   });

@@ -18,10 +18,11 @@ function fixture(){
  const DB={prepare:q=>({bind:(...args)=>({first:async()=>q.includes('FROM sessions')?{user_id:Number(args[0]),is_active:1,role:'admin'}:sql.prepare(q).get(...args),
   all:async()=>({results:sql.prepare(q).all(...args)}),run:async()=>{writes++;return {meta:sql.prepare(q).run(...args)}}})})};
  const now=Date.now(),set=(key,value)=>sql.prepare('INSERT OR REPLACE INTO app_settings VALUES(?,?,0,9,CURRENT_TIMESTAMP)').run(prefix+key,JSON.stringify(value));
- const proof={design:'maple',revision:'r1',type:'mug',route:'printify',variant,variantRevision:1,at:now,price:3000,dispatchAllowed:false,due:2814,
-  plan:{qty:2,image:'a'.repeat(64),shippingPaid:700,tax:871,packaging:0,handling:0,feeBps:300,fixed:30,margin:1500,minimum:200}};
+ const area={position:'front',decoration:'sublimation',width:1200,height:800};
+ const proof={area:'front',areaProof:{...area,revision:1},design:'maple',revision:'r1',type:'mug',route:'printify',variant,variantRevision:1,at:now,price:3000,dispatchAllowed:false,due:2814,
+  plan:{templateW:1200,templateH:800,qty:2,image:'a'.repeat(64),shippingPaid:700,tax:871,packaging:0,handling:0,feeBps:300,fixed:30,margin:1500,minimum:200}};
  // USD 2×$7 + $4.00 shipping + $1.50 extra + $0.60 tax = $20.10, ×1.40 CAD.
- const catalog={row:{status:'STAGED',key:variant,revision:1,observedAt:now},shipping:{country:'CA',currency:'USD',first:400,additional:150}};
+ const catalog={areas:[area],row:{status:'STAGED',key:variant,revision:1,observedAt:now},shipping:{country:'CA',currency:'USD',first:400,additional:150}};
  const match={...proof,product:42,sku:'MUG',units:2,reviewedAt:now,print:proof.plan.image,actor:9};
  set('proof.'+source,proof);set('match.'+source,match);set('catalogue.'+variant,catalog);set('rights.'+source,{history:[{mode:'approve',actor:10}]});
  const entries=[{line:1,source,unitCost:700,supplierTax:60,fxMicros:1400000,quoteAt:now,fxAt:now}];
@@ -102,4 +103,14 @@ test('supplier funding refuses uncertain, refunded, missing, wrong-currency or m
  x.sql.exec("UPDATE payments SET paid_at='2026-01-02' WHERE payment_id=11");
  assert.equal((await x.send('read')).current,false);
  assert.equal((await x.send('approve',{version:0},8)).error,'APPROVAL_REVIEW');
+});
+
+test('supplier funding fails closed when print-area evidence is absent or changed',async()=>{
+ const x=fixture(),area=x.catalog.areas[0];
+ assert.equal((await x.send('estimate')).review.total,2814);
+ x.set('catalogue.'+variant,{...x.catalog,areas:[{...area,width:1201}]});
+ assert.equal((await x.send('estimate')).error,'FUNDING_REVIEW');
+ x.set('catalogue.'+variant,x.catalog);x.set('proof.'+source,{...x.proof,areaProof:null});
+ assert.equal((await x.send('propose')).error,'FUNDING_REVIEW');
+ assert.equal(x.writes(),0);
 });
