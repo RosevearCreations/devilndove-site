@@ -6,9 +6,10 @@ const id=n=>Number.isSafeInteger(n)&&n>0;
 const hash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const fresh=(at,now)=>Number.isSafeInteger(at)&&at<=now&&now-at<86400000;
 const key=/^printify\/([1-9]\d{0,15})\/([1-9]\d{0,15})\/([1-9]\d{0,15})\/([1-9]\d{0,15})$/;
-export async function creationReview({db,input,reply,read,types,exact,context}){
+export async function creationReview({db,input,reply,read,write,actor,types,exact,context}){
  const {design,revision,selected}=input;
- if(!exact(input,'action design mode revision selected')||!Array.isArray(selected)||!selected.length||selected.length>4||
+ const record=input.mode==='supplierIntent';
+ if(!['supplierPacket','supplierIntent'].includes(input.mode)||!exact(input,'action design mode revision selected')||!Array.isArray(selected)||!selected.length||selected.length>4||
   !selected.every(t=>types.includes(t))||new Set(selected).size!==selected.length)return reply({error:'INPUT'},400);
  const records=[],now=Date.now();
  for(const type of selected){
@@ -40,8 +41,22 @@ export async function creationReview({db,input,reply,read,types,exact,context}){
   const [shopId,blueprintId,providerId,variantId]=variant.slice(1).map(Number);
   if(!context?.readEnabled||String(shopId)!==String(context.shopId||''))holds.push('Configured exact supplier shop is not verified for this review');
   if(validMatch&&!await archiveEvidence(context?.bucket,suffix,match,rights?.history?.at(-1)))holds.push('Current private archive checksum or independent uploader evidence unavailable');
-  records.push({type,shopId,blueprintId,providerId,variantId,revision:draft.variantRevision,priceCadCents:o.price,
-   area:validProof?proof.areaProof:null,nativeProductId:validMatch?match.product:null,holds,reviewOnly:true});
+  const out={type,shopId,blueprintId,providerId,variantId,revision:draft.variantRevision,priceCadCents:o.price,
+   area:validProof?proof.areaProof:null,nativeProductId:validMatch?match.product:null,holds,reviewOnly:true};
+  if(record){
+   out.intent='HELD';
+   if(!holds.length){
+    const evidence={design,revision,type,variant:o.variant,draftAt:draft.at,options:o,variantRevision:draft.variantRevision,
+      proofAt:proof.at,plan:proof.plan,area:proof.areaProof,match,approval:rights.history.at(-1),shipping:catalog.shipping};
+    const data=new TextEncoder().encode(JSON.stringify(evidence));
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+    const intentKey='supplierIntent.'+suffix,prior=await read(db,intentKey);
+    const same=prior?.design===design&&prior?.revision===revision&&prior?.type===type&&prior?.digest===digest&&prior?.status==='PRIVATE_REVIEW'&&prior?.dispatchAllowed===false&&prior?.published===false;
+    if(prior)out.intent=same?'EXISTS':'CONFLICT';
+    else out.intent=await write(db,intentKey,{design,revision,type,digest,status:'PRIVATE_REVIEW',actor,at:now,dispatchAllowed:false,published:false},actor,null)?'RECORDED':'RECHECK';
+   }
+  }
+  records.push(out);
  }
  return reply({records,reviewOnly:true,uploadRequired:true,providerWriteEnabled:false,published:false,routingApproved:false});
 }
