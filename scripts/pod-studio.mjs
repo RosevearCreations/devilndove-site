@@ -1,3 +1,4 @@
+import {creationReview} from './pod-creation.mjs';
 import {recordedArea,areaEvidence,printAreas} from './pod-areas.mjs';
 import {reviewPrintifyReceipt} from './pod-webhook.mjs';
 import {allocation} from './pod-allocation.mjs';
@@ -66,6 +67,7 @@ export async function studio(db,actor,input,reply){
  if(action==='queue')return queue(db,input,reply);
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
  const group='draft.'+design+'.'+revision+'.';
+ if(action==='mapping'&&input.mode==='supplierPacket')return creationReview({db,input,reply,read,types,exact});
  if(action==='mapping')return mapping({db,actor,input,reply,read,write,prefix,types,exact});
  if(['proof','estimate','inspect'].includes(action))return proofReview(db,actor,input,reply,group);
  if(action==='load'&&exact(input,'action design revision')){
