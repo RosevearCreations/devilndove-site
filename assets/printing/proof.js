@@ -70,8 +70,11 @@ export function mountProof(host,post,types){
     get('[type=checkbox]').checked=result.policy.available;
    }
    const o=draft.options;
+   if(result.supplierArea){
+    inputs.templateW.value=result.supplierArea.width;inputs.templateH.value=result.supplierArea.height;
+   }
    info.textContent=[draft.design,draft.revision,types[o.type],o.colour,o.size,o.route,o.area,'Left '+o.x+' px','Top '+o.y+' px',
-    ...result.holds].filter(Boolean).join(' · ');
+    result.supplierArea?'Supplier position: '+result.supplierArea.position+' · '+result.supplierArea.decoration+' · '+result.supplierArea.width+' × '+result.supplierArea.height+' px':'',...result.holds].filter(Boolean).join(' · ');
    if(result.receipt){out.textContent=describe(result.receipt,result.holds);return}
    if(!o.cost||!o.price||!o.area.trim()){out.textContent='Save a new revision with cost, retail price and print area.';return}
    info.textContent+=' · Unit cost '+money(o.cost)+' · Retail '+money(o.price);form.hidden=false;

@@ -500,3 +500,25 @@ test('review flag pauses forward tracking, redacts staff and tracking IDs and ne
  assert.equal(DB.order.payment_status,'paid');
  for(const patch of [{after:'%'},{orderId:9,after:'7.1'},{orderId:-1}])assert.equal((await send({...page,...patch})).error,'INPUT');
 });
+
+test('provider print-position evidence is staged by revision and blocks mismatched artwork template',async t=>{
+ const DB=storage(),send=async data=>(await call({data,config:{DB}}))[1];
+ let now=Date.now(),size=105;
+ t.mock.method(Date,'now',()=>++now);
+ t.mock.method(globalThis,'fetch',async url=>Response.json(url.endsWith('shops.json')?[{id:41,sales_channel:'custom_integration'}]:
+  url.endsWith('shipping.json')?{profiles:[]}:{variants:[{id:91,title:'Navy',placeholders:[{position:'front_dtf',decoration_method:'dtf',width:size,height:82}]}]}));
+ const sync=async()=> (await send({...selection,action:'sync'})).records[0];
+ const first=await sync(),area={position:'front_dtf',decoration:'dtf',width:105,height:82};
+ assert.deepEqual(first.areas,[area]);assert.equal((await sync()).row.revision,first.row.revision);
+ const draft={...batch,items:[{...sample('shirt'),area:'front_dtf',route:'printify',variant:first.row.key}]};
+ assert.equal((await send(draft)).results[0].status,'CREATED');
+ assert.deepEqual((await send(inspect)).supplierArea,area);
+ const mismatch=await send({...proof,action:'estimate',plan:{...plan,templateW:106}});
+ assert.ok(mismatch.holds.includes('Template does not match supplier print dimensions'));
+ assert.equal(mismatch.receipt.areaProof,null);
+ const correct=await send(proof);
+ assert.deepEqual(correct.receipt.areaProof,{...area,revision:first.row.revision});
+ size=107;assert.equal((await sync()).row.revision,first.row.revision+1);
+ const stale=await send(inspect);
+ assert.ok(stale.holds.includes('Supplier print area evidence changed or was not recorded'));
+});

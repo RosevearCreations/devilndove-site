@@ -1,3 +1,4 @@
+import {areaEvidence} from './pod-areas.mjs';
 import {checkNativeOrder} from './pod-order-check.mjs';
 
 const id=n=>Number.isSafeInteger(n)&&n>0;
@@ -44,6 +45,7 @@ export async function mapping({db,actor,input,reply,read,write,prefix,types,exac
   const catalog=await read(db,'catalogue.'+receipt.variant);
   if(catalog?.row?.status!=='STAGED'||catalog.row.revision!==receipt.variantRevision||!fresh(catalog.row.observedAt))
    holds.push('Supplier selection changed');
+  if(!areaEvidence(catalog,receipt))holds.push('Supplier print area evidence changed or missing');
   holds.push('External production disabled');
  }
  if(matching){
