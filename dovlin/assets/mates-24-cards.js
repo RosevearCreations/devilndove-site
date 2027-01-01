@@ -222,7 +222,10 @@ function renderRings(){
  const heading=$('h2','','Dovlin™ Rings');
  heading.id='ring-heading';
  const grid=$('div','ring-grid');
- section.append(heading,$('p','','Private design collection · Not for sale'),grid);
+ const status=$('p','','');status.setAttribute('role','status');
+ section.append(heading,$('p','','Private design collection · Not for sale'),status,grid);
+ const update=()=>{const cards=[...grid.children],ready=cards.filter(c=>c.dataset.artwork==='ready').length,held=cards.filter(c=>c.dataset.artwork==='unavailable').length;status.textContent='Artwork previews: '+ready+' / '+cards.length+' ready'+(held?' · '+held+' unavailable':'')+(ready+held<cards.length?' · Loading…':'');};
+ const unavailable=(card,element)=>{card.dataset.artwork='unavailable';element.replaceWith($('p','','Ring artwork unavailable.'));update()};
  if(anchor.id==='dovlin-character-cards')anchor.after(section);
  else anchor.before(section);
  const nav=document.querySelector('nav[aria-label="Collection navigation"] .links, nav[aria-label="Administrator navigation"]');
@@ -234,11 +237,12 @@ function renderRings(){
  const views=[];
  for(const ring of ringProject.rings){
   const card=$('article','ring-card');
-  card.id='ring-'+ring.id;
+  card.id='ring-'+ring.id;card.dataset.artwork='loading';
   if(ring.original){
    const image=$('img');
    image.alt=ring.name+' ring';
-   image.onerror=()=>image.replaceWith($('p','','Ring artwork unavailable.'));
+   image.onerror=()=>unavailable(card,image);
+   image.onload=()=>{if(!image.naturalWidth||!image.naturalHeight)return unavailable(card,image);card.dataset.artwork='ready';update()};
    image.src=src(ring.original);
    card.append(image);
   }else{
@@ -246,18 +250,27 @@ function renderRings(){
    canvas.width=392;canvas.height=240;
    canvas.setAttribute('role','img');
    canvas.setAttribute('aria-label',ring.name+' ring');
-   views.push([canvas,panels[ring.index]]);
+   views.push([card,canvas,panels[ring.index]]);
    card.append(canvas);
   }
   card.append($('small','',ring.id+' · US size '+ring.size),$('h3','',ring.name),$('p','',ring.metal),$('p','',ring.stone==='None'?'No gemstone':ring.stone));
   grid.append(card);
  }
- sheet.onerror=()=>{for(const [canvas] of views)canvas.replaceWith($('p','','Ring artwork unavailable.'));};
+ update();
+ sheet.onerror=()=>{for(const [card,canvas] of views)unavailable(card,canvas);};
  sheet.onload=()=>{
   if(sheet.naturalWidth!==1536||sheet.naturalHeight!==1024)return sheet.onerror();
-  for(const [canvas,[x,width]] of views){
-   const ctx=canvas.getContext('2d');
-   ctx.drawImage(sheet,x,130,width,236,(392-width)/2,2,width,236);
+  for(const [card,canvas,panel] of views){
+   try{
+    if(!panel)throw Error('Unknown crop');
+    const [x,width]=panel,ctx=canvas.getContext('2d');
+    ctx.drawImage(sheet,x,130,width,236,(392-width)/2,2,width,236);
+    const pixels=ctx.getImageData((392-width)/2,2,width,236).data;
+    let first=-1,varied=false;
+    for(let i=0;i<pixels.length;i+=4){if(!pixels[i+3])continue;if(first<0)first=i;else if(pixels[i]!==pixels[first]||pixels[i+1]!==pixels[first+1]||pixels[i+2]!==pixels[first+2]){varied=true;break;}}
+    if(!varied)throw Error('Blank or uniform crop');
+    card.dataset.artwork='ready';update();
+   }catch{unavailable(card,canvas)}
   }
  };
  if(views.length)sheet.src=src(ringProject.ringSheet);
