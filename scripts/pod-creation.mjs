@@ -13,11 +13,12 @@ export async function creationReview({db,input,reply,read,write,actor,types,exac
   !selected.every(t=>types.includes(t))||new Set(selected).size!==selected.length)return reply({error:'INPUT'},400);
  const records=[],now=Date.now();
  for(const type of selected){
-  const suffix=design+'.'+revision+'.'+type,holds=[];
+  const suffix=design+'.'+revision+'.'+type,holds=[],intentKey='supplierIntent.'+suffix;
+  const prior=await read(db,intentKey);
   const draft=await read(db,'draft.'+suffix),proof=await read(db,'proof.'+suffix),match=await read(db,'match.'+suffix),rights=await read(db,'rights.'+suffix);
   const o=draft?.options,variant=typeof o?.variant==='string'?key.exec(o.variant):null;
   const validDraft=draft?.design===design&&draft?.revision===revision&&o?.type===type&&draft.published===false&&draft.dispatchAllowed===false&&o.route==='printify'&&id(draft.variantRevision)&&id(draft.at)&&draft.at<=now&&variant&&variant.slice(1).map(Number).every(id);
-  if(!validDraft){records.push({type,holds:['Private Printify draft required'],reviewOnly:true});continue}
+  if(!validDraft){records.push({type,holds:['Private Printify draft required'],intent:record||prior?'HELD':'NONE',reviewOnly:true});continue}
   const catalog=await read(db,'catalogue.'+o.variant);
   if(catalog?.row?.key!==o.variant||catalog.row.status!=='STAGED'||catalog.row.revision!==draft.variantRevision||!fresh(catalog.row.observedAt,now))holds.push('Current exact supplier catalogue revision required');
   if(catalog?.shipping?.country!=='CA'||!['CAD','USD'].includes(catalog.shipping.currency)||![catalog.shipping.first,catalog.shipping.additional].every(n=>Number.isSafeInteger(n)&&n>=0))holds.push('Canadian shipping evidence missing');
@@ -43,18 +44,15 @@ export async function creationReview({db,input,reply,read,write,actor,types,exac
   if(validMatch&&!await archiveEvidence(context?.bucket,suffix,match,rights?.history?.at(-1)))holds.push('Current private archive checksum or independent uploader evidence unavailable');
   const out={type,shopId,blueprintId,providerId,variantId,revision:draft.variantRevision,priceCadCents:o.price,
    area:validProof?proof.areaProof:null,nativeProductId:validMatch?match.product:null,holds,reviewOnly:true};
-  if(record){
-   out.intent='HELD';
-   if(!holds.length){
+  out.intent=record||prior?'HELD':'NONE';
+  if(!holds.length&&(record||prior)){
     const evidence={design,revision,type,variant:o.variant,draftAt:draft.at,options:o,variantRevision:draft.variantRevision,
       proofAt:proof.at,plan:proof.plan,area:proof.areaProof,match,approval:rights.history.at(-1),shipping:catalog.shipping};
     const data=new TextEncoder().encode(JSON.stringify(evidence));
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
-    const intentKey='supplierIntent.'+suffix,prior=await read(db,intentKey);
-    const same=prior?.design===design&&prior?.revision===revision&&prior?.type===type&&prior?.digest===digest&&prior?.status==='PRIVATE_REVIEW'&&prior?.dispatchAllowed===false&&prior?.published===false;
-    if(prior)out.intent=same?'EXISTS':'CONFLICT';
-    else out.intent=await write(db,intentKey,{design,revision,type,digest,status:'PRIVATE_REVIEW',actor,at:now,dispatchAllowed:false,published:false},actor,null)?'RECORDED':'RECHECK';
-   }
+    const same=prior?.design===design&&prior?.revision===revision&&prior?.type===type&&prior?.digest===digest&&prior?.status==='PRIVATE_REVIEW'&&prior?.dispatchAllowed===false&&prior?.published===false&&id(prior.actor)&&id(prior.at)&&prior.at<=now;
+    if(prior)out.intent=same?(record?'EXISTS':'CURRENT'):'CONFLICT';
+    else if(record)out.intent=await write(db,intentKey,{design,revision,type,digest,status:'PRIVATE_REVIEW',actor,at:now,dispatchAllowed:false,published:false},actor,null)?'RECORDED':'RECHECK';
   }
   records.push(out);
  }
