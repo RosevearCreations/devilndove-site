@@ -15,7 +15,8 @@ export function intakeStatus({env}){return reply({enabled:env.POD_CUSTOMER_UPLOA
 export function pngInfo(buffer){
  const u=new Uint8Array(buffer),d=new DataView(buffer);
  if(u.length<57||u.length>max||toHex(u.slice(0,8).buffer)!=='89504e470d0a1a0a')return null;
- let p=8,w,h,idat=false,afterData=false;
+ let p=8,w,h,colour,idat=false,afterData=false;
+ const seen=new Set();
  const allowed=new Set(['IHDR','PLTE','IDAT','IEND','tRNS','gAMA','sRGB','cHRM','pHYs']);
  for(let chunks=0;p+12<=u.length&&chunks<4096;chunks++){
   const len=d.getUint32(p),type=String.fromCharCode(...u.slice(p+4,p+8));
@@ -25,10 +26,26 @@ export function pngInfo(buffer){
    let crc=0xffffffff;
    for(const b of u.slice(p+4,p+21)){crc^=b;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
    if(((crc^0xffffffff)>>>0)!==d.getUint32(p+21))return null;
-   w=d.getUint32(p+8);h=d.getUint32(p+12);
+   w=d.getUint32(p+8);h=d.getUint32(p+12);colour=u[p+17];
    // Accept ordinary 8-bit RGB/RGBA PNGs; require browser-exported static PNG.
    if(!w||!h||w>10000||h>10000||w*h>16000000||u[p+16]!==8||![2,6].includes(u[p+17])||u[p+18]||u[p+19]||u[p+20])return null;
   }else if(type==='IHDR')return null;
+  if(!['IHDR','IDAT','IEND'].includes(type)){
+   // Bound metadata work irrespective of file size; reject duplicate or late ancillary chunks.
+   if(idat||seen.has(type))return null;
+   const valid=type==='PLTE'?len>=3&&len<=768&&len%3===0:
+    type==='tRNS'?colour===2&&len===6:
+    type==='gAMA'?len===4&&d.getUint32(p+8)>0:
+    type==='sRGB'?len===1&&u[p+8]<=3:
+    type==='cHRM'?len===32:
+    type==='pHYs'?len===9&&u[p+16]<=1:false;
+   if(!valid||(['gAMA','sRGB','cHRM'].includes(type)&&seen.has('PLTE'))||
+      (type==='PLTE'&&seen.has('tRNS')))return null;
+   let crc=0xffffffff;
+   for(const b of u.subarray(p+4,p+8+len)){crc^=b;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+   if(((crc^0xffffffff)>>>0)!==d.getUint32(p+8+len))return null;
+   seen.add(type);
+  }
   if(type==='IDAT'){if(!len||afterData)return null;idat=true}else if(idat)afterData=true;
   if(type==='IEND')return len===0&&idat&&p+12===u.length&&d.getUint32(p+8)===0xae426082?{width:w,height:h}:null;
   p+=len+12;
