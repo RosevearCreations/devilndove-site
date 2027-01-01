@@ -1,4 +1,4 @@
-import {mountCreationReview} from './creation.js?v=3';
+import {mountCreationReview} from './creation.js?v=4';
 import {mountReceipt} from './receipt.js';
 import {mountAllocation} from './allocation.js?v=2';
 import {mountIntakeReview} from './intake-review.js';

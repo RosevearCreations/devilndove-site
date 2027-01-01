@@ -20,7 +20,7 @@ function fixture(){
 test('selected supplier review is bounded, private and contains no file digests or write capability',async()=>{
  const f=fixture(),r=await f.execute(['shirt','canvas']);assert.equal(r.status,200);assert.equal(r.body.records.length,2);
  assert.deepEqual(r.body.records[0].holds,[]);assert.equal(r.body.records[0].variantId,91);assert.equal(r.body.records[0].nativeProductId,42);
- assert.deepEqual(r.body.records[1].holds,['Private Printify draft required']);assert.equal(f.reads(),10);
+ assert.deepEqual(r.body.records[1].holds,['Private Printify draft required']);assert.equal(f.reads(),12);
  assert.equal(r.body.providerWriteEnabled,false);assert.equal(r.body.routingApproved,false);assert.equal(r.body.uploadRequired,true);
  assert.doesNotMatch(JSON.stringify(r.body),/[ab]{64}|NAVY-M|actor/);
  for(const selected of [[],['shirt','shirt'],['unknown'],['shirt','canvas','mug','hoodie','hat']])assert.equal((await f.execute(selected)).status,400);
@@ -63,4 +63,31 @@ test('parallel intent recording cannot duplicate or overwrite private evidence',
  assert.ok(rows.every(r=>['RECORDED','EXISTS','RECHECK'].includes(r.body.records[0].intent)));
  const first=f.entries.get(k);await f.execute(['canvas'],'supplierIntent');assert.equal(f.entries.get(k),first);
  assert.equal(f.entries.has('supplierIntent.maple.r1.canvas'),false);
+});
+
+test('read-only reconciliation distinguishes current, conflicting and held intents without writes',async()=>{
+ const f=fixture(),k='supplierIntent.maple.r1.shirt';
+ assert.equal((await f.execute(['shirt'])).body.records[0].intent,'NONE');
+ assert.equal(f.entries.has(k),false);
+ await f.execute(['shirt'],'supplierIntent');
+ const prior=f.entries.get(k),snapshot=JSON.stringify(prior);
+ assert.equal((await f.execute(['shirt'])).body.records[0].intent,'CURRENT');
+ f.catalog.shipping.first++;
+ assert.equal((await f.execute(['shirt'])).body.records[0].intent,'CONFLICT');
+ f.catalog.shipping.first--;
+ f.rights.history.push({mode:'hold',actor:3,at:Date.now()});
+ assert.equal((await f.execute(['shirt'])).body.records[0].intent,'HELD');
+ assert.equal(JSON.stringify(f.entries.get(k)),snapshot);
+ f.entries.delete('draft.maple.r1.shirt');
+ assert.equal((await f.execute(['shirt'])).body.records[0].intent,'HELD');
+ assert.equal(JSON.stringify(f.entries.get(k)),snapshot);
+});
+test('malformed private intent never reconciles as current or idempotently existing',async()=>{
+ for(const mutate of [p=>delete p.actor,p=>p.at=0,p=>p.at=Date.now()+100000,p=>p.published=true]){
+  const f=fixture(),k='supplierIntent.maple.r1.shirt';await f.execute(['shirt'],'supplierIntent');
+  const prior=f.entries.get(k);mutate(prior);
+  assert.equal((await f.execute(['shirt'])).body.records[0].intent,'CONFLICT');
+  assert.equal((await f.execute(['shirt'],'supplierIntent')).body.records[0].intent,'CONFLICT');
+  assert.equal(f.entries.get(k),prior);
+ }
 });

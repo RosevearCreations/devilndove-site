@@ -30,7 +30,7 @@ export function mountCreationReview(host,post,types){
     if(p.area){const area=document.createElement('p');area.textContent=p.area.position+' · '+p.area.decoration+' · '+p.area.width+' × '+p.area.height+' px';article.append(area)}
     for(const hold of p.holds){const li=document.createElement('li');li.textContent=hold;list.append(li)}
     const status=document.createElement('p');status.textContent=p.holds.length?'Held for review':'Evidence ready for review; upload and product creation still disabled.';article.append(status,list);
-    if(record){const intent=document.createElement('p');intent.textContent='Private intent: '+(p.intent||'HELD');article.append(intent)}
+    const intent=document.createElement('p');intent.textContent='Private intent: '+({NONE:'Not recorded',CURRENT:'Current evidence matches',EXISTS:'Already recorded',RECORDED:'Recorded',CONFLICT:'Evidence changed or record invalid — use a new revision',HELD:'Held for review',RECHECK:'Recheck before retry'}[p.intent]||'Unavailable');article.append(intent)
     result.append(article);
     }
     completed+=group.length;
