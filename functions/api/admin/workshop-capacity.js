@@ -29,7 +29,7 @@ export async function onRequest({request,env}){
  let input;
  try{input=await request.json()}catch{return reply({error:'JSON'},400)}
  if(['load','review','create','proof','inspect','estimate','queue','capacity','orderCheck','mapping','tracking','cases','caseReview','commitment','funding'].includes(input?.action)){
-  try{return await studio(getDb(env),admin.user_id,input,reply)}
+  try{return await studio(getDb(env),admin.user_id,input,reply,{bucket:env.CAIP_PRIVATE_MEDIA_BUCKET,readEnabled:enabled,shopId:env.PRINTIFY_SHOP_ID})}
   catch{return reply({error:'DRAFT_UNAVAILABLE'},503)}
  }
  if(!enabled)return reply({error:'READ_DISABLED'},409);
@@ -54,7 +54,7 @@ export async function onRequest({request,env}){
   const snapshot={shopId,blueprint,provider,selected,variants,observedAt:Date.now(),complete:true};
   if(sync){
    let rates=new Map();
-   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{/* Unverified shipping held. */}
+   try{if(variants.length)rates=await reader.canada(blueprint,provider,selected)}catch{}
    return reply({records:await saveSelection(getDb(env),admin.user_id,snapshot,rates)});
   }
   return reply({snapshot});

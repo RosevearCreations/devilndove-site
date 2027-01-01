@@ -13,8 +13,9 @@ function fixture(){
  const entries=new Map([['draft.'+suffix,draft],['proof.'+suffix,proof],['match.'+suffix,match],['rights.'+suffix,rights],['catalogue.'+variant,catalog]]);
  const product={product_id:42,sku:'NAVY-M',price_cents:2500}; let reads=0;
  const db={prepare(q){assert.match(q,/^SELECT /);return{bind(k){return {first(){reads++;if(q.includes('FROM products')){assert.equal(k,42);return product}const value=entries.get(k.slice(prefix.length));return value?{setting_value:JSON.stringify(value),is_public:0}:null}}}}}};
- const execute=selected=>studio(db,7,{action:'mapping',mode:'supplierPacket',design,revision,selected},(body,status=200)=>({body,status}));
- return {execute,options,draft,proof,match,rights,catalog,product,reads:()=>reads};
+ const context={readEnabled:true,shopId:'41',bucket:{head:async k=>({size:1024,checksums:{sha256:Uint8Array.from(k.endsWith('a'.repeat(64))?Array(32).fill(170):Array(32).fill(187)).buffer},customMetadata:{operator:'1'}})}};
+ const execute=selected=>studio(db,7,{action:'mapping',mode:'supplierPacket',design,revision,selected},(body,status=200)=>({body,status}),context);
+ return {execute,options,draft,proof,match,rights,catalog,product,context,reads:()=>reads};
 }
 test('selected supplier review is bounded, private and contains no file digests or write capability',async()=>{
  const f=fixture(),r=await f.execute(['shirt','canvas']);assert.equal(r.status,200);assert.equal(r.body.records.length,2);
@@ -33,4 +34,10 @@ test('supplier product review fails closed on changed or incomplete evidence',as
   f=>f.draft.dispatchAllowed=true,f=>f.options.x=9999
  ];
  for(const mutate of mutations){const f=fixture();mutate(f);const r=await f.execute(['shirt']);assert.equal(r.status,200);assert.ok(r.body.records[0].holds.length,mutate.toString());}
+});
+
+test('current archive integrity and exact configured shop fail closed without supplier requests',async()=>{
+ for(const mutate of [f=>f.context.shopId='42',f=>f.context.readEnabled=false,f=>delete f.context.bucket,f=>f.context.bucket.head=async()=>null,
+  f=>f.context.bucket.head=async()=>({size:5,checksums:{sha256:new Uint8Array(32).buffer},customMetadata:{operator:'2'}}),
+  f=>f.context.bucket.head=async()=>{throw Error('unavailable')}]){const f=fixture();mutate(f);assert.ok((await f.execute(['shirt'])).body.records[0].holds.length)}
 });
