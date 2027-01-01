@@ -39,5 +39,31 @@ with sync_playwright() as pw:
   expect(p.locator('.dov24-card')).to_have_count(0)
   print(width,'PASS duplicate character number is refused')
 
+ # Separate ring fixture with actual pixel data, a uniform crop and invalid crop index.
+ panels=[(32,387,'red'),(420,354,'green'),(775,354,'blue'),(1130,374,'orange')]
+ sheet='<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024">'+''.join(f'<rect x="{x}" y="130" width="{w}" height="236" fill="{colour}"/><rect x="{x+10}" y="140" width="30" height="30" fill="white"/>' for x,w,colour in panels)+'</svg>'
+ ring=[{'id':f'DD-R00{i+1}','name':f'Fixture ring {i+1}','metal':'Fixture','stone':'None','size':8,**({'index':i} if i<4 else {'original':100+i})} for i in range(8)]
+ for width in [390,1440]:
+  p=b.new_page(viewport={'width':width,'height':900})
+  p.route('**/fixture',lambda r:r.fulfill(content_type='text/html',body='<meta charset=utf-8><body data-admin-page="dovlin-readiness"><main id="main"><section id="privateJewellery"></section></main><script src="/dovlin/assets/mates-24-cards.js"></script></body>'))
+  p.route('**/api/admin/dovlin-readiness-744?jewellery=1',lambda r:r.fulfill(json={'ok':True,'projects':[{'project_id':1,'assets':[],'ringSheet':200,'rings':ring}]}))
+  p.route('**/api/admin/dovlin-readiness-744?project=**',lambda r:r.fulfill(content_type='image/svg+xml',body=sheet if 'mate_asset=200' in r.request.url else svg))
+  p.route('**/dovlin/assets/proofs/**',lambda r:r.fulfill(content_type='image/svg+xml',body=svg))
+  p.goto(f'http://127.0.0.1:{port}/fixture')
+  expect(p.locator('.ring-card[data-artwork=ready]')).to_have_count(8)
+  expect(p.locator('#dovlin-rings [role=status]')).to_have_text('Artwork previews: 8 / 8 ready')
+  pixels=p.locator('.ring-card canvas').evaluate_all("xs=>xs.map(c=>Array.from(c.getContext('2d').getImageData(196,120,1,1).data))")
+  assert pixels==[[255,0,0,255],[0,128,0,255],[0,0,255,255],[255,165,0,255]],pixels
+  p.route('**/api/admin/dovlin-readiness-744?jewellery=1',lambda r:r.fulfill(json={'ok':True,'projects':[{'project_id':1,'assets':[],'ringSheet':200,'rings':[ring[0],{**ring[1],'index':99},*ring[2:]]}]}))
+  bad=sheet.replace('<rect x="785" y="140" width="30" height="30" fill="white"/>','')
+  p.route('**/api/admin/dovlin-readiness-744?project=**',lambda r:r.fulfill(content_type='image/svg+xml',body=bad if 'mate_asset=200' in r.request.url else svg))
+  p.reload()
+  expect(p.locator('.ring-card')).to_have_count(8)
+  expect(p.locator('.ring-card[data-artwork=ready]')).to_have_count(6)
+  expect(p.locator('.ring-card[data-artwork=unavailable]')).to_have_count(2)
+  expect(p.locator('#dovlin-rings [role=status]')).to_have_text('Artwork previews: 6 / 8 ready · 2 unavailable')
+  print(width,'PASS eight ring crops/originals, independent blank and invalid crop holds')
+  p.close()
+
 
 server.shutdown()
