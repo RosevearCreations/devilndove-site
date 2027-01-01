@@ -40,7 +40,11 @@ export async function saveSelection(db,actor,snapshot,rates=new Map()){
    const shipping=row.status==='STAGED'?rates.get(row.variantId)||null:null;
    const choice=snapshot.variants.find(v=>v.variantId===row.variantId);
    const areas=row.status==='STAGED'?printAreas((Array.isArray(choice?.areas)?choice.areas.map(p=>({position:p?.position,decoration_method:p?.decoration,width:p?.width,height:p?.height})):[])):[];
-   if(prior&&row.revision===prior.row.revision&&(JSON.stringify(prior.shipping)!==JSON.stringify(shipping)||JSON.stringify(prior.areas||[])!==JSON.stringify(areas)))row.revision++;
+   if(prior&&row.revision===prior.row.revision){
+    const changed=JSON.stringify(prior.shipping)!==JSON.stringify(shipping)||JSON.stringify(prior.areas||[])!==JSON.stringify(areas);
+    if(row.observedAt===prior.row.observedAt){results.push(changed||JSON.stringify(row)!==JSON.stringify(prior.row)?{key:candidate.key,error:'REFRESH_CONFLICT'}:prior);continue;}
+    if(changed)row.revision++;
+   }
    if(row.revision!==prior?.row.revision)history.push({at:row.observedAt,actor,status:row.status,title:row.title,revision:row.revision,shipping,areas});
    const record={row,history:history.slice(-10),shipping,areas,currency:shipping?.currency||null,availability:row.status==='STAGED'?'LISTED_IN_STOCK':'HOLD',actor};
    results.push(await write(db,key,record,actor,prior)?record:{key:candidate.key,error:'REFRESH_CONFLICT'});
