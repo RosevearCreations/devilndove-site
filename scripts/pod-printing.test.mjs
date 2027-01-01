@@ -207,3 +207,27 @@ test('supplier placeholder evidence only retains bounded exact position, decorat
    assert.deepEqual(await read(invalid),[]);
  }
 });
+
+import {saveSelection} from './pod-studio.mjs';
+test('persisted catalogue snapshots refuse changed shipping or print areas at the same observation time',async()=>{
+ const key='printify/41/5/8/91',first=Date.now()-100;
+ const area={position:'front',decoration:'dtf',width:1000,height:1000};
+ const variant={supplier:'printify',blueprint:5,provider:8,variantId:91,title:'Fixture',areas:[area]};
+ const snap={shopId:41,blueprint:5,provider:8,selected:[91],variants:[variant],observedAt:first,complete:true};
+ const rates=new Map([[91,{country:'CA',currency:'CAD',first:500,additional:100}]]);
+ let stored=null,writes=0;
+ const db={prepare(q){return {bind(...args){return {first:()=>stored?{setting_value:stored,is_public:0}:null,run:()=>{
+  if(q.startsWith('INSERT')){if(stored)return {meta:{changes:0}};stored=args[1];}
+  else {assert.equal(args[3],stored);stored=args[0];}
+  writes++;return{meta:{changes:1}};
+ }}}}}};
+ const [one]=await saveSelection(db,1,snap,rates);assert.equal(one.row.revision,1);assert.equal(writes,1);
+ const [repeat]=await saveSelection(db,2,snap,rates);assert.deepEqual(repeat,one);assert.equal(writes,1);
+ const changed=new Map([[91,{...rates.get(91),first:600}]]);
+ assert.deepEqual(await saveSelection(db,2,snap,changed),[{key,error:'REFRESH_CONFLICT'}]);
+ assert.deepEqual(await saveSelection(db,2,{...snap,variants:[{...variant,areas:[{...area,width:1100}]}]},rates),[{key,error:'REFRESH_CONFLICT'}]);
+ assert.equal(writes,1);assert.deepEqual(JSON.parse(stored),one);
+ const [two]=await saveSelection(db,2,{...snap,observedAt:first+1},changed);
+ assert.equal(two.row.revision,2);assert.equal(two.shipping.first,600);assert.equal(two.history.length,2);assert.equal(writes,2);
+ assert.deepEqual(await saveSelection(db,2,snap,rates),[{key,error:'RECHECK'}]);assert.equal(writes,2);
+});
