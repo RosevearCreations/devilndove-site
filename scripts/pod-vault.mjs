@@ -4,6 +4,15 @@ const slug=s=>typeof s==='string'&&/^[a-z0-9][a-z0-9-]{0,47}$/.test(s);
 const hash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const verified=(object,digest)=>object?.size>0&&object.checksums?.sha256&&
  Array.from(new Uint8Array(object.checksums.sha256),b=>b.toString(16).padStart(2,'0')).join('')===digest;
+// HEAD only; never returns file keys, uploader identities or checksums to the caller.
+export async function archiveEvidence(bucket,suffix,match,approval){
+ if(!bucket||!hash(match?.original)||!hash(match?.print)||!Number.isSafeInteger(approval?.actor))return false;
+ try{
+  const objects=await Promise.all(['original','print'].map(part=>bucket.head('private-print/v1/'+suffix+'/'+part+'/'+match[part])));
+  return ['original','print'].every((part,i)=>verified(objects[i],match[part])&&
+   /^[1-9]\d*$/.test(objects[i].customMetadata?.operator)&&objects[i].customMetadata.operator!==String(approval.actor));
+ }catch{return false}
+}
 export async function archive(db,bucket,actor,request,reply){
  const fail=(error,status=409)=>reply({error},status);
  const header=name=>request.headers.get('X-Print-'+name);

@@ -1,11 +1,12 @@
 // One read-only, bounded review of the selected products before any future supplier creation.
 // No upload ID, product-create payload, external request, money movement, publication or order.
+import {archiveEvidence} from './pod-vault.mjs';
 import {areaEvidence} from './pod-areas.mjs';
 const id=n=>Number.isSafeInteger(n)&&n>0;
 const hash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const fresh=(at,now)=>Number.isSafeInteger(at)&&at<=now&&now-at<86400000;
 const key=/^printify\/([1-9]\d{0,15})\/([1-9]\d{0,15})\/([1-9]\d{0,15})\/([1-9]\d{0,15})$/;
-export async function creationReview({db,input,reply,read,types,exact}){
+export async function creationReview({db,input,reply,read,types,exact,context}){
  const {design,revision,selected}=input;
  if(!exact(input,'action design mode revision selected')||!Array.isArray(selected)||!selected.length||selected.length>4||
   !selected.every(t=>types.includes(t))||new Set(selected).size!==selected.length)return reply({error:'INPUT'},400);
@@ -37,6 +38,8 @@ export async function creationReview({db,input,reply,read,types,exact}){
   if(!validMatch||!Array.isArray(rights?.history)||rights.history.at(-1)?.mode!=='approve'||!id(rights.history.at(-1)?.actor)||
    rights.history.at(-1).actor===match.actor||!Number.isSafeInteger(rights.history.at(-1).at)||rights.history.at(-1).at<match.at||rights.history.at(-1).at>now)holds.push('Independent private artwork rights review required');
   const [shopId,blueprintId,providerId,variantId]=variant.slice(1).map(Number);
+  if(!context?.readEnabled||String(shopId)!==String(context.shopId||''))holds.push('Configured exact supplier shop is not verified for this review');
+  if(validMatch&&!await archiveEvidence(context?.bucket,suffix,match,rights?.history?.at(-1)))holds.push('Current private archive checksum or independent uploader evidence unavailable');
   records.push({type,shopId,blueprintId,providerId,variantId,revision:draft.variantRevision,priceCadCents:o.price,
    area:validProof?proof.areaProof:null,nativeProductId:validMatch?match.product:null,holds,reviewOnly:true});
  }
