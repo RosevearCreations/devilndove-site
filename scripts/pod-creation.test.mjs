@@ -31,7 +31,8 @@ test('supplier product review fails closed on changed or incomplete evidence',as
   f=>f.catalog.areas[0].width++,f=>f.proof.at=0,f=>f.proof.draftAt--,f=>f.proof.plan.image='wrong',
   f=>f.proof.holds.push('Below profit or margin target'),f=>f.proof.gap=2,f=>f.product.price_cents++,
   f=>f.match.actor=2,f=>f.rights.history.push({mode:'hold',actor:3,at:Date.now()}),f=>f.rights.history[0].at=0,
-  f=>f.draft.dispatchAllowed=true,f=>f.options.x=9999
+  f=>f.draft.dispatchAllowed=true,f=>f.options.x=9999,f=>delete f.draft.at,f=>delete f.match.at,
+  f=>f.match.at=f.proof.at-1,f=>f.draft.variantRevision=undefined,f=>f.draft.at=Date.now()+100000
  ];
  for(const mutate of mutations){const f=fixture();mutate(f);const r=await f.execute(['shirt']);assert.equal(r.status,200);assert.ok(r.body.records[0].holds.length,mutate.toString());}
 });

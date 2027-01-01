@@ -16,20 +16,20 @@ export async function creationReview({db,input,reply,read,write,actor,types,exac
   const suffix=design+'.'+revision+'.'+type,holds=[];
   const draft=await read(db,'draft.'+suffix),proof=await read(db,'proof.'+suffix),match=await read(db,'match.'+suffix),rights=await read(db,'rights.'+suffix);
   const o=draft?.options,variant=typeof o?.variant==='string'?key.exec(o.variant):null;
-  const validDraft=draft?.design===design&&draft?.revision===revision&&o?.type===type&&draft.published===false&&draft.dispatchAllowed===false&&o.route==='printify'&&variant&&variant.slice(1).map(Number).every(id);
+  const validDraft=draft?.design===design&&draft?.revision===revision&&o?.type===type&&draft.published===false&&draft.dispatchAllowed===false&&o.route==='printify'&&id(draft.variantRevision)&&id(draft.at)&&draft.at<=now&&variant&&variant.slice(1).map(Number).every(id);
   if(!validDraft){records.push({type,holds:['Private Printify draft required'],reviewOnly:true});continue}
   const catalog=await read(db,'catalogue.'+o.variant);
   if(catalog?.row?.key!==o.variant||catalog.row.status!=='STAGED'||catalog.row.revision!==draft.variantRevision||!fresh(catalog.row.observedAt,now))holds.push('Current exact supplier catalogue revision required');
   if(catalog?.shipping?.country!=='CA'||!['CAD','USD'].includes(catalog.shipping.currency)||![catalog.shipping.first,catalog.shipping.additional].every(n=>Number.isSafeInteger(n)&&n>=0))holds.push('Canadian shipping evidence missing');
   const validProof=proof?.design===design&&proof.revision===revision&&proof.type===type&&proof.draftAt===draft.at&&proof.variant===o.variant&&
-    proof.variantRevision===draft.variantRevision&&proof.route==='printify'&&proof.dispatchAllowed===false&&proof.published===false&&fresh(proof.at,now)&&
+    proof.variantRevision===draft.variantRevision&&proof.at>=draft.at&&proof.route==='printify'&&proof.dispatchAllowed===false&&proof.published===false&&fresh(proof.at,now)&&
     id(o.price)&&id(o.cost)&&o.price>o.cost&&Number.isSafeInteger(o.x)&&Number.isSafeInteger(o.y)&&hash(proof.plan?.image)&&proof.area===o.area&&proof.x===o.x&&proof.y===o.y&&proof.price===o.price&&proof.cost===o.cost&&
     areaEvidence(catalog,proof)&&Number.isSafeInteger(proof.plan.width)&&proof.plan.width>0&&Number.isSafeInteger(proof.plan.height)&&proof.plan.height>0&&
     o.x>=0&&o.y>=0&&o.x+proof.plan.width<=proof.plan.templateW&&o.y+proof.plan.height<=proof.plan.templateH;
   if(!validProof)holds.push('Current exact print placement review required');
   if(!Number.isSafeInteger(proof?.profit)||proof.profit<0||proof.gap!==0||!Array.isArray(proof?.holds)||proof.holds.some(h=>h!=='Verify supplier quote, FX and delivery promise'))holds.push('Resolve saved artwork or cost review holds');
   const validMatch=match?.design===design&&match.revision===revision&&match.type===type&&match.route==='printify'&&match.variant===o.variant&&
-   match.variantRevision===draft.variantRevision&&match.dispatchAllowed===false&&match.reviewedAt===proof?.at&&id(match.product)&&id(match.actor)&&typeof match.sku==='string'&&match.sku.length>0&&
+   match.variantRevision===draft.variantRevision&&match.dispatchAllowed===false&&match.reviewedAt===proof?.at&&id(match.at)&&match.at>=proof?.at&&match.at<=now&&id(match.product)&&id(match.actor)&&typeof match.sku==='string'&&match.sku.length>0&&
    match.price===o.price&&hash(match.original)&&match.print===proof?.plan?.image;
   if(!validMatch)holds.push('Exact native product and artwork match required');
   else{
