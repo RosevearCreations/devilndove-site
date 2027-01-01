@@ -54,7 +54,7 @@ function valid(item){
   [item.x,item.y].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=100000)&&
   (item.route==='workshop'?item.variant==='':item.route==='printify'&&typeof item.variant==='string'&&/^printify(\/[1-9]\d{0,15}){4}$/.test(item.variant));
 }
-export async function studio(db,actor,input,reply){
+export async function studio(db,actor,input,reply,context){
  const {action,design,revision,items}=input;
  if(action==='orderCheck')return checkNativeOrder(db,input,reply);
  if(action==='commitment'&&['allocationRead','allocate','releaseAllocation'].includes(input.mode))return allocation({db,actor,input,reply,read,write});
@@ -67,7 +67,7 @@ export async function studio(db,actor,input,reply){
  if(action==='queue')return queue(db,input,reply);
  if(!slug(design)||!slug(revision))return reply({error:'DESIGN'},400);
  const group='draft.'+design+'.'+revision+'.';
- if(action==='mapping'&&input.mode==='supplierPacket')return creationReview({db,input,reply,read,types,exact});
+ if(action==='mapping'&&input.mode==='supplierPacket')return creationReview({db,input,reply,read,types,exact,context});
  if(action==='mapping')return mapping({db,actor,input,reply,read,write,prefix,types,exact});
  if(['proof','estimate','inspect'].includes(action))return proofReview(db,actor,input,reply,group);
  if(action==='load'&&exact(input,'action design revision')){
