@@ -185,3 +185,16 @@ test('hold uncertain deliveries, deduplicate, reject conflicts and reconcile bef
  x.events.push({...e,id:'TEST-return',state:'returned'});
  assert.equal(reconcile(x).holds,1);
 });
+
+test('Printify decoded provider responses cannot exceed the bounded JSON reader or stream invalid UTF-8',async()=>{
+ let cancelled=false;
+ const large=new ReadableStream({pull(controller){controller.enqueue(new Uint8Array(140000));},cancel(){cancelled=true}});
+ await assert.rejects(printifyReader(env,async()=>new Response(large,{headers:{'Content-Length':'1'}})).verifyShop(),/^Error: INVALID_RESPONSE$/);
+ assert.equal(cancelled,true);
+ await assert.rejects(printifyReader(env,async()=>new Response('[]',{headers:{'Content-Length':'262145'}})).verifyShop(),/^Error: INVALID_RESPONSE$/);
+ await assert.rejects(printifyReader(env,async()=>new Response(Uint8Array.from([0xff,0xfe]))).verifyShop(),/^Error: INVALID_RESPONSE$/);
+ const bytes=new TextEncoder().encode(JSON.stringify([{id:41,title:'Devil n Dove',sales_channel:'custom_integration'}]));
+ const stream=new ReadableStream({start(c){c.enqueue(bytes.subarray(0,10));c.enqueue(bytes.subarray(10));c.close()}});
+ const result=await printifyReader(env,async()=>new Response(stream)).verifyShop();
+ assert.equal(result.shopId,41);assert.equal(result.dispatchAllowed,false);
+});
