@@ -8,13 +8,15 @@ let privateImages=null,ringProject=null;
 function mateFilename(c,kind){return String(c.number).padStart(2,'0')+'_'+c.id.replaceAll('-','_')+'_'+kind+'.webp';}
 function buildPrivateImages(cat,projects){
  const expected=new Map(cat.characters.flatMap(c=>['Portrait',...MATE_PRODUCTS.concat(OTHER_PRODUCTS).map(([k])=>k)].map(k=>[mateFilename(c,k).toLowerCase(),[c.id,k]])));
- const result=new Map();
+ const result=new Map(),identities=new Map();
  for(const project of projects)for(const item of project.assets||[]){
   const match=expected.get(String(item.filename||'').toLowerCase());
   const pid=Number(project.project_id),aid=Number(item.asset_id);
   if(!match||!Number.isSafeInteger(pid)||pid<1||!Number.isSafeInteger(aid)||aid<1)continue;
   const key=match.join(':');
   const url=PRIVATE_API+'?project='+pid+'&mate_asset='+aid;
+  if(identities.has(url)&&identities.get(url)!==key){result.set(identities.get(url),null);result.set(key,null);continue;}
+  identities.set(url,key);
   if(!result.has(key))result.set(key,url);
   else if(result.get(key)!==url)result.set(key,null);
  }
@@ -207,7 +209,7 @@ function galleryPage(cat){
  shell.append(sep);const existing=main.querySelector('section');main.insertBefore(shell,existing||main.firstChild);
 }
 function adminPage(cat){
- const main=document.getElementById('main');if(!main)return;const shell=$('section','dov24-wrap dov24-admin');shell.id='owner-dovlin-24-card-preview';shell.append(intro(cat));const grid=$('div');shell.append(grid);renderCards(grid,cat,'admin');const note=$('p','dov24-note','Reference only: these product and character cards do not modify the private maker evidence, original artwork fingerprints, material BOM, safety verification or production-release decisions.');shell.append(note);
+ const main=document.getElementById('main');if(!main)return;const shell=$('section','dov24-wrap dov24-admin');shell.id='owner-dovlin-24-card-preview';shell.append(intro(cat));if(!privateImages)shell.append($('p','dov24-note','Private evidence unavailable. Only historical concept artwork is shown.'));const grid=$('div');shell.append(grid);renderCards(grid,cat,'admin');const note=$('p','dov24-note','Reference only: these product and character cards do not modify the private maker evidence, original artwork fingerprints, material BOM, safety verification or production-release decisions.');shell.append(note);
  const old=main.querySelector('section.card');main.insertBefore(shell,old||main.firstChild);
 }
 function renderRings(){
@@ -262,6 +264,6 @@ function renderRings(){
  if(location.hash==='#dovlin-rings')section.scrollIntoView();
 }
 function error(text){const where=document.getElementById('plush-grid')||document.getElementById('main');if(!where)return;const msg=$('p','dov24-error',text);where.prepend(msg);}
-async function run(){try{const r=await fetch(DATA,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status);const cat=await r.json();if(cat.schema_version!=='dovlin-24-character-cards-v1'||!Array.isArray(cat.characters)||cat.characters.length!==24||new Set(cat.characters.map(c=>c.id)).size!==24)throw Error('Unexpected 24-character catalogue structure');await loadPrivateProducts(cat);if(document.getElementById('plush-grid'))publicPage(cat);else if(document.getElementById('galleryGrid'))galleryPage(cat);else if(document.body.dataset.adminPage==='dovlin-readiness')adminPage(cat);updateArchive(cat);renderRings();}catch(e){error('24-mate character cards are temporarily unavailable; the existing concept gallery has not been replaced. '+e.message)}}
+async function run(){try{const r=await fetch(DATA,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status);const cat=await r.json();if(cat.schema_version!=='dovlin-24-character-cards-v1'||!Array.isArray(cat.characters)||cat.characters.length!==24||new Set(cat.characters.map(c=>c.id)).size!==24||new Set(cat.characters.map(c=>c.number)).size!==24||cat.characters.some(c=>!Number.isInteger(c.number)||c.number<1||c.number>24||typeof c.id!=='string'||!/^[a-z0-9-]+$/.test(c.id)))throw Error('Unexpected 24-character catalogue structure');await loadPrivateProducts(cat);if(document.getElementById('plush-grid'))publicPage(cat);else if(document.getElementById('galleryGrid'))galleryPage(cat);else if(document.body.dataset.adminPage==='dovlin-readiness')adminPage(cat);updateArchive(cat);renderRings();}catch(e){error('24-mate character cards are temporarily unavailable; the existing concept gallery has not been replaced. '+e.message)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 })();
