@@ -14,17 +14,23 @@ async function readBody(request){
  const length=Number(request.headers.get('Content-Length'));
  if(!id(length)||length>limit||!request.body)return null;
  const reader=request.body.getReader(),out=new Uint8Array(length);
- let cursor=0;
+ let cursor=0,chunks=0;
  try{for(;;){
   const {done,value}=await reader.read();
   if(done)return cursor===length?out:null;
-  if(cursor+value.byteLength>length){await reader.cancel();return null}
+  if(++chunks>4096||cursor+value.byteLength>length){await reader.cancel();return null}
   out.set(value,cursor);cursor+=value.byteLength;
  }}finally{reader.releaseLock()}
 }
+// Require an explicit timezone and a real calendar timestamp; Date.parse alone
+// silently rolls impossible dates and 24:00 into a different event time.
 function date(s){
- if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return NaN;
- return Date.parse(s.replace(' ','T'));
+ if(typeof s!=='string'||s.length>40)return NaN;
+ const m=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/.exec(s);
+ if(!m)return NaN;
+ const local=m[1]+'T'+m[2]+(m[3]||'')+'Z',wall=Date.parse(local);
+ if(!Number.isFinite(wall)||new Date(wall).toISOString().slice(0,19)!==local.slice(0,19))return NaN;
+ return Date.parse(m[1]+'T'+m[2]+(m[3]||'')+m[4]);
 }
 export async function verifyPrintifyEvent(request,secret,shopId,now=Date.now()){
  if(typeof secret!=='string'||secret.length<20||secret.length>256||!id(shopId))return bad('CONFIG_REQUIRED',503);
@@ -38,7 +44,7 @@ export async function verifyPrintifyEvent(request,secret,shopId,now=Date.now()){
  let event;
  try{event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return bad('FORMAT',400)}
  const r=event?.resource,d=r?.data,at=date(event?.created_at);
- if(!uuid.test(event?.id||'')||!topics.has(event?.type)||r?.type!=='order'||!validId(r.id)||d?.shop_id!==shopId||
+ if(typeof event?.id!=='string'||!uuid.test(event.id)||!topics.has(event?.type)||r?.type!=='order'||!validId(r.id)||d?.shop_id!==shopId||
   !Number.isFinite(at)||at>now+300000||at<now-3*86400000)return bad('EVENT_REVIEW');
  let lines=[];
  if(event.type==='order:shipment:created'){
@@ -57,6 +63,11 @@ async function read(db,key){
  const row=await db.prepare('SELECT setting_value,is_public FROM app_settings WHERE setting_key=?').bind(prefix+key).first();
  if(!row)return null;if(row.is_public!==0)throw Error('PRIVATE_ONLY');return JSON.parse(row.setting_value);
 }
+// Canonical mapping identity is independent of array ordering; it is never returned to the operator.
+async function mappingDigest(mapping){
+ const lines=mapping.lines.map(l=>[l.providerLine,l.line]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+ return hex(await crypto.subtle.digest('SHA-256',encoder.encode(JSON.stringify([mapping.shopId,mapping.providerOrder,mapping.orderId,lines]))));
+}
 // A future server-owned mapping must bind an approved native funding/fulfilment reference.
 // This helper cannot create mappings. An event is always a review observation, never a native transition.
 export async function recordPrintifyEvent(db,request,secret,shopId,now=Date.now()){
@@ -70,13 +81,14 @@ export async function recordPrintifyEvent(db,request,secret,shopId,now=Date.now(
     new Set(lookup.lines.map(l=>l.line)).size!==lookup.lines.length)return bad('MAPPING_REQUIRED');
   const nativeLines=e.lines.map(p=>lookup.lines.find(l=>l.providerLine===p)?.line);
   if(nativeLines.some(n=>!id(n)))return bad('LINE_REVIEW');
+  const fingerprint=await mappingDigest(lookup);
   const k='supplier-event.'+e.id,existing=await read(db,k);
-  if(existing)return existing.digest===e.digest&&existing.orderId===lookup.orderId?{ok:true,duplicate:true,status:200,routingApproved:false,dispatchAllowed:false}:bad('EVENT_CONFLICT');
+  if(existing)return existing.digest===e.digest&&existing.orderId===lookup.orderId&&existing.mappingDigest===fingerprint?{ok:true,duplicate:true,status:200,routingApproved:false,dispatchAllowed:false}:bad('EVENT_CONFLICT');
   const receipt={eventId:e.id,topic:e.topic,orderId:lookup.orderId,providerOrder:e.order,shopId,at:e.at,lines:nativeLines.sort((a,b)=>a-b),
-   digest:e.digest,receivedAt:now,state:'REVIEW_ONLY',dispatchAllowed:false};
+   digest:e.digest,mappingDigest:fingerprint,receivedAt:now,state:'REVIEW_ONLY',dispatchAllowed:false};
   const res=await db.prepare('INSERT INTO app_settings(setting_key,setting_value,is_public,updated_at) VALUES(?,?,0,CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO NOTHING').bind(prefix+k,JSON.stringify(receipt)).run();
   if(res.meta?.changes===1)return {ok:true,recorded:true,status:200,routingApproved:false,dispatchAllowed:false};
-  const raced=await read(db,k);return raced?.digest===e.digest&&raced.orderId===lookup.orderId?{ok:true,duplicate:true,status:200,routingApproved:false,dispatchAllowed:false}:bad('EVENT_CONFLICT');
+  const raced=await read(db,k);return raced?.digest===e.digest&&raced.orderId===lookup.orderId&&raced.mappingDigest===fingerprint?{ok:true,duplicate:true,status:200,routingApproved:false,dispatchAllowed:false}:bad('EVENT_CONFLICT');
  }catch{return bad('EVENT_UNAVAILABLE',503)}
 }
 
@@ -98,7 +110,7 @@ export async function reviewPrintifyReceipt({db,input,reply}){
   mapping.dispatchAllowed===false&&Array.isArray(mapping.lines)&&mapping.lines.length>0&&mapping.lines.length<=100&&
   mapping.lines.every(l=>validId(l.providerLine)&&id(l.line)&&lines.some(n=>n.order_item_id===l.line))&&
   new Set(mapping.lines.map(l=>l.line)).size===mapping.lines.length&&new Set(mapping.lines.map(l=>l.providerLine)).size===mapping.lines.length&&
-  receipt.lines.every(n=>mapping.lines.some(l=>l.line===n));
+  receipt.lines.every(n=>mapping.lines.some(l=>l.line===n))&&receipt.mappingDigest===await mappingDigest(mapping);
  return reply({eventId,orderId,topic:receipt.topic,at:receipt.at,receivedAt:receipt.receivedAt,lines:receipt.lines,current,
   state:'REVIEW_ONLY',routingApproved:false,dispatchAllowed:false});
 }
