@@ -60,3 +60,32 @@ test('exact signed receipt review is private, bound to native lines and never re
  assert.ok(!('shopId' in result));
  x.sql.exec('DELETE FROM order_items');assert.equal((await review()).current,false);
 });
+
+test('receipt review and duplicate recognition bind the exact provider to native mapping, not only the order',async()=>{
+ const x=dbFixture();x.insert();
+ x.sql.exec('CREATE TABLE orders(order_id INTEGER PRIMARY KEY);CREATE TABLE order_items(order_item_id INTEGER PRIMARY KEY,order_id INTEGER);INSERT INTO orders VALUES(7);INSERT INTO order_items VALUES(1,7),(2,7)');
+ const key='site.admin.printing.v1.supplier-order.'+providerOrder;
+ const set=lines=>x.sql.prepare('UPDATE app_settings SET setting_value=? WHERE setting_key=?').run(JSON.stringify({shopId,providerOrder,orderId:7,lines,dispatchAllowed:false}),key);
+ const lines=[{providerLine,line:1},{providerLine:'c'.repeat(24),line:2}];
+ set(lines);assert.equal((await recordPrintifyEvent(x.DB,await request(),secret,shopId,now)).recorded,true);
+ const review=()=>reviewPrintifyReceipt({db:x.DB,input:{action:'tracking',mode:'receipt',orderId:7,eventId},reply:body=>body});
+ set([...lines].reverse());assert.equal((await review()).current,true);
+ assert.equal((await recordPrintifyEvent(x.DB,await request(),secret,shopId,now)).duplicate,true);
+ set([{providerLine,line:2},{providerLine:'c'.repeat(24),line:1}]);
+ assert.equal((await review()).current,false);
+ assert.equal((await recordPrintifyEvent(x.DB,await request(),secret,shopId,now)).error,'EVENT_CONFLICT');
+ set(lines);
+ const prior=x.sql.prepare("SELECT setting_key,setting_value FROM app_settings WHERE setting_key LIKE '%supplier-event.%'").get();
+ const receipt=JSON.parse(prior.setting_value);delete receipt.mappingDigest;
+ x.sql.prepare('UPDATE app_settings SET setting_value=? WHERE setting_key=?').run(JSON.stringify(receipt),prior.setting_key);
+ assert.equal((await review()).current,false);
+ assert.equal((await recordPrintifyEvent(x.DB,await request(),secret,shopId,now)).error,'EVENT_CONFLICT');
+ assert.equal(x.sql.prepare('SELECT COUNT(*) AS n FROM app_settings').get().n,2);
+});
+test('supplier webhook body rejects excessive chunks before signature parsing',async()=>{
+ let chunks=0;
+ const stream=new ReadableStream({pull(c){if(chunks++<4100)c.enqueue(new Uint8Array(0));else{c.enqueue(Uint8Array.of(0));c.close()}}});
+ const req=new Request('https://example.invalid/fixture',{method:'POST',duplex:'half',body:stream,
+  headers:{'Content-Type':'application/json','Content-Length':'1','X-Pfy-Signature':'sha256='+'0'.repeat(64)}});
+ assert.equal((await verifyPrintifyEvent(req,secret,shopId,now)).error,'SIZE');
+});
