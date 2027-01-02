@@ -92,15 +92,15 @@ test('funding dashboard pages private projected summaries without accepting arbi
  assert.equal(x.writes(),writes);
 });
 test('supplier funding refuses uncertain, refunded, missing, wrong-currency or mismatched canonical payment records',async()=>{
- for(const sql of ["DELETE FROM payments","UPDATE payments SET payment_status='refunded'","UPDATE payments SET payment_status='pending'","UPDATE payments SET paid_at=NULL","UPDATE payments SET currency='USD'","UPDATE payments SET amount_cents=7500","INSERT INTO payments VALUES(11,7,'paid',7571,'CAD','2026-01-01')","INSERT INTO payments VALUES(11,7,'pending',10,'CAD',NULL)"]){
+ for(const sql of ["DELETE FROM payments","UPDATE payments SET payment_status='refunded'","UPDATE payments SET payment_status='pending'","UPDATE payments SET paid_at=NULL","UPDATE payments SET currency='USD'","UPDATE payments SET amount_cents=7500","INSERT INTO payments VALUES(11,7,'paid',7571,'CAD','2026-01-01 00:00:00')","INSERT INTO payments VALUES(11,7,'pending',10,'CAD',NULL)"]){
   const x=fixture();x.sql.exec(sql);
   assert.equal((await x.send('estimate')).error,'FUNDING_REVIEW');
   assert.equal((await x.send('propose')).error,'FUNDING_REVIEW');
   assert.equal(x.writes(),0);
  }
- const x=fixture();x.sql.exec("UPDATE payments SET amount_cents=7000;INSERT INTO payments VALUES(11,7,'captured',571,'CAD','2026-01-01');INSERT INTO payments VALUES(12,7,'failed',7571,'CAD',NULL)");
+ const x=fixture();x.sql.exec("UPDATE payments SET amount_cents=7000;INSERT INTO payments VALUES(11,7,'captured',571,'CAD','2026-01-01 00:00:00');INSERT INTO payments VALUES(12,7,'failed',7571,'CAD',NULL)");
  assert.equal((await x.send('propose')).saved,true);
- x.sql.exec("UPDATE payments SET paid_at='2026-01-02' WHERE payment_id=11");
+ x.sql.exec("UPDATE payments SET paid_at='2026-01-02 00:00:00' WHERE payment_id=11");
  assert.equal((await x.send('read')).current,false);
  assert.equal((await x.send('approve',{version:0},8)).error,'APPROVAL_REVIEW');
 });
@@ -113,4 +113,20 @@ test('supplier funding fails closed when print-area evidence is absent or change
  x.set('catalogue.'+variant,x.catalog);x.set('proof.'+source,{...x.proof,areaProof:null});
  assert.equal((await x.send('propose')).error,'FUNDING_REVIEW');
  assert.equal(x.writes(),0);
+});
+
+test('receipt approval requires a real nonfuture UTC or zoned payment timestamp',async()=>{
+ for(const time of ['not-a-date','2026-02-30 00:00:00','2026-01-01T00:00:00','2026-01-01','2026-01-01 24:00:00','2026-01-01T00:00:00+99:99',new Date(Date.now()+86400000).toISOString()]){
+  const x=fixture();x.sql.prepare('UPDATE payments SET paid_at=?').run(time);
+  assert.equal((await x.send('estimate')).error,'FUNDING_REVIEW',time);
+  assert.equal((await x.send('propose')).error,'FUNDING_REVIEW',time);
+  assert.equal(x.writes(),0);
+ }
+ for(const time of ['2026-01-01 12:00:00','2026-01-01T12:00:00Z','2026-01-01T12:00:00.123-05:00']){
+  const x=fixture();x.sql.prepare('UPDATE payments SET paid_at=?').run(time);
+  assert.equal((await x.send('propose')).saved,true,time);
+  x.sql.prepare('UPDATE payments SET paid_at=?').run('invalid');
+  assert.equal((await x.send('read')).current,false);
+  assert.equal((await x.send('approve',{version:0},8)).error,'APPROVAL_REVIEW');
+ }
 });
