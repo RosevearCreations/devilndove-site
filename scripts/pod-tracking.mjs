@@ -5,6 +5,7 @@ const code=s=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(s);
 const states={
  new:['planned'],planned:['uncertain','shipped','cancelled','failed'],
  uncertain:['cleared','shipped','cancelled','failed'],cleared:['shipped','cancelled','failed'],
+ failed:['cancelled'],
  shipped:['delivered','exception','returned'],exception:['delivered','returned','resolved'],
  resolved:['delivered','returned','exception'],delivered:['returned']
 };

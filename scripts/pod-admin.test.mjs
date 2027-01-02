@@ -522,3 +522,22 @@ test('provider print-position evidence is staged by revision and blocks mismatch
  const stale=await send(inspect);
  assert.ok(stale.holds.includes('Supplier print area evidence changed or was not recorded'));
 });
+
+test('failed parcels retain capacity until explicitly cancelled, then permit replacement without dispatch',async()=>{
+ const {send,DB}=mappedDb();for(const x of [batch,proof,link,freeze])await send(x);
+ assert.equal((await send(observation(0,'planned'))).remaining,1);
+ assert.equal((await send(observation(1,'planned','boxB'))).remaining,0);
+ assert.equal((await send(observation(2,'failed'))).exceptions,1);
+ assert.equal((await send(observation(3,'planned','replacement'))).error,'QUANTITY');
+ assert.equal((await send(observation(3,'shipped','boxA','TEST01'))).error,'SEQUENCE');
+ const x=observation(3,'cancelled');
+ const cancelled=await send(x);assert.equal(cancelled.remaining,1);assert.equal(cancelled.exceptions,0);
+ assert.equal((await send(x)).duplicate,true);
+ assert.equal((await send(observation(4,'cancelled'))).error,'SEQUENCE');
+ const replacement=await send(observation(4,'planned','replacement'));
+ assert.equal(replacement.remaining,0);assert.equal(replacement.routingApproved,false);
+ assert.deepEqual(replacement.events.map(e=>e.state),['planned','planned','failed','cancelled','planned']);
+ assert.equal((await send(observation(5,'shipped','boxA','TEST02'))).error,'SEQUENCE');
+ DB.order.payment_status='refunded';
+ assert.equal((await send(observation(5,'shipped','replacement','TEST03'))).error,'ORDER_REVIEW');
+});
