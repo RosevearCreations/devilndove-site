@@ -89,3 +89,17 @@ test('supplier webhook body rejects excessive chunks before signature parsing',a
   headers:{'Content-Type':'application/json','Content-Length':'1','X-Pfy-Signature':'sha256='+'0'.repeat(64)}});
  assert.equal((await verifyPrintifyEvent(req,secret,shopId,now)).error,'SIZE');
 });
+
+test('signed event rejects coerced IDs and impossible wall-clock timestamps',async()=>{
+ for(const value of [[eventId],{id:eventId},null]){
+  assert.equal((await verifyPrintifyEvent(await request({...fixture,id:value}),secret,shopId,now)).error,'EVENT_REVIEW');
+ }
+ const reference=Date.parse('2026-03-01T12:00:00Z');
+ for(const created_at of ['2026-02-30T12:00:00Z','2026-02-28T24:00:00Z','2026-03-01T12:00:00','2026-03-01T12:00:00+99:00']){
+  assert.equal((await verifyPrintifyEvent(await request({...fixture,created_at}),secret,shopId,reference)).error,'EVENT_REVIEW');
+ }
+ for(const created_at of ['2026-03-01T12:00:00Z','2026-03-01T07:00:00-05:00','2026-03-01 12:00:00.000Z']){
+  const verified=await verifyPrintifyEvent(await request({...fixture,created_at}),secret,shopId,reference);
+  assert.equal(verified.ok,true);assert.equal(verified.event.at,reference);
+ }
+});

@@ -22,9 +22,15 @@ async function readBody(request){
   out.set(value,cursor);cursor+=value.byteLength;
  }}finally{reader.releaseLock()}
 }
+// Require an explicit timezone and a real calendar timestamp; Date.parse alone
+// silently rolls impossible dates and 24:00 into a different event time.
 function date(s){
- if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return NaN;
- return Date.parse(s.replace(' ','T'));
+ if(typeof s!=='string'||s.length>40)return NaN;
+ const m=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/.exec(s);
+ if(!m)return NaN;
+ const local=m[1]+'T'+m[2]+(m[3]||'')+'Z',wall=Date.parse(local);
+ if(!Number.isFinite(wall)||new Date(wall).toISOString().slice(0,19)!==local.slice(0,19))return NaN;
+ return Date.parse(m[1]+'T'+m[2]+(m[3]||'')+m[4]);
 }
 export async function verifyPrintifyEvent(request,secret,shopId,now=Date.now()){
  if(typeof secret!=='string'||secret.length<20||secret.length>256||!id(shopId))return bad('CONFIG_REQUIRED',503);
@@ -38,7 +44,7 @@ export async function verifyPrintifyEvent(request,secret,shopId,now=Date.now()){
  let event;
  try{event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))}catch{return bad('FORMAT',400)}
  const r=event?.resource,d=r?.data,at=date(event?.created_at);
- if(!uuid.test(event?.id||'')||!topics.has(event?.type)||r?.type!=='order'||!validId(r.id)||d?.shop_id!==shopId||
+ if(typeof event?.id!=='string'||!uuid.test(event.id)||!topics.has(event?.type)||r?.type!=='order'||!validId(r.id)||d?.shop_id!==shopId||
   !Number.isFinite(at)||at>now+300000||at<now-3*86400000)return bad('EVENT_REVIEW');
  let lines=[];
  if(event.type==='order:shipment:created'){
