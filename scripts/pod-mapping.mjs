@@ -89,4 +89,3 @@ export async function mapping({db,actor,input,reply,read,write,prefix,types,exac
  if(res.meta?.changes!==1)return bad('RECHECK');
  return reply({...result,frozen:true});
 }
-
