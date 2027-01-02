@@ -80,10 +80,13 @@ export async function mapping({db,actor,input,reply,read,write,prefix,types,exac
  AND o.total_cents=? AND o.currency='CAD' AND o.payment_status IN ('paid','completed','captured')
  AND o.order_status IN ('paid','processing','preparing')
  AND o.order_status=(SELECT new_status FROM order_status_history WHERE order_id=o.order_id ORDER BY created_at DESC,history_id DESC LIMIT 1)
- AND (SELECT setting_value FROM app_settings WHERE setting_key=?) IS ?
- AND (SELECT setting_value FROM app_settings WHERE setting_key=?) IS ?
+ AND EXISTS(SELECT 1 FROM app_settings WHERE setting_key=? AND is_public=0 AND setting_value=?)
+ AND EXISTS(SELECT 1 FROM app_settings WHERE setting_key=? AND is_public=0 AND setting_value=?)
+ AND (SELECT CASE WHEN is_public=0 THEN setting_value ELSE '' END FROM app_settings WHERE setting_key=?) IS ?
+ AND (SELECT CASE WHEN is_public=0 THEN setting_value ELSE '' END FROM app_settings WHERE setting_key=?) IS ?
  ON CONFLICT(setting_key) DO NOTHING`).bind(prefix+ref,JSON.stringify(snapshot),actor,orderId,line,target.product,
-  target.sku,base.price,base.units,report.amount,prefix+'capacity.'+type,policy?JSON.stringify(policy):null,prefix+'rights.'+suffix,rights?JSON.stringify(rights):null).run();
+  target.sku,base.price,base.units,report.amount,prefix+'proof.'+suffix,JSON.stringify(receipt),prefix+key,JSON.stringify(stored),prefix+'capacity.'+type,policy?JSON.stringify(policy):null,prefix+'rights.'+suffix,rights?JSON.stringify(rights):null).run();
  if(res.meta?.changes!==1)return bad('RECHECK');
  return reply({...result,frozen:true});
 }
+

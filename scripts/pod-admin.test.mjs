@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
 import {onRequest} from '../functions/api/admin/workshop-capacity.js';
 const origin='https://test.invalid';
 const selection={blueprint:5,provider:8,selected:[91,93]};
@@ -540,4 +541,45 @@ test('failed parcels retain capacity until explicitly cancelled, then permit rep
  assert.equal((await send(observation(5,'shipped','boxA','TEST02'))).error,'SEQUENCE');
  DB.order.payment_status='refunded';
  assert.equal((await send(observation(5,'shipped','replacement','TEST03'))).error,'ORDER_REVIEW');
+});
+
+
+test('atomic freeze rejects changed or non-private proof, match, capacity and rights at insertion',async()=>{
+ const {DB,send}=mappedDb();
+ await send(batch);await send(proof);await send(link);
+ const original=DB.prepare;
+ const prefix='site.admin.printing.v1.';
+ let mutate=()=>{};
+ DB.prepare=sql=>{
+  if(!sql.startsWith('INSERT INTO app_settings')||!sql.includes('FROM orders o'))return original(sql);
+  return {bind:(...args)=>({run:()=>{
+   const native=new DatabaseSync(':memory:');
+   try{
+    native.exec(`CREATE TABLE app_settings(setting_key TEXT PRIMARY KEY,setting_value TEXT,is_public INTEGER,updated_by_user_id INTEGER,updated_at TEXT);
+     CREATE TABLE orders(order_id INTEGER PRIMARY KEY,total_cents INTEGER,currency TEXT,payment_status TEXT,order_status TEXT);
+     CREATE TABLE order_items(order_id INTEGER,order_item_id INTEGER,product_id INTEGER,sku TEXT,unit_price_cents INTEGER,quantity INTEGER);
+     CREATE TABLE products(product_id INTEGER,sku TEXT,price_cents INTEGER);
+     CREATE TABLE order_status_history(order_id INTEGER,new_status TEXT,created_at TEXT,history_id INTEGER);
+     INSERT INTO orders VALUES(7,6215,'CAD','paid','paid');
+     INSERT INTO order_items VALUES(7,1,42,'NAVY-M',2500,2);
+     INSERT INTO products VALUES(42,'NAVY-M',2500);
+     INSERT INTO order_status_history VALUES(7,'paid','2026-01-01',1);`);
+    for(const [key,row] of DB.rows)native.prepare('INSERT INTO app_settings(setting_key,setting_value,is_public) VALUES(?,?,?)').run(key,row.setting_value,row.is_public);
+    mutate(native);
+    return {meta:native.prepare(sql).run(...args)};
+   }finally{native.close()}
+  }})};
+ };
+ for(const suffix of ['proof.test-maple.r1.shirt','match.test-maple.r1.shirt']){
+  for(const query of ["UPDATE app_settings SET setting_value='{}' WHERE setting_key=?",'UPDATE app_settings SET is_public=1 WHERE setting_key=?','DELETE FROM app_settings WHERE setting_key=?']){
+   mutate=sql=>sql.prepare(query).run(prefix+suffix);
+   assert.equal((await send(freeze)).error,'RECHECK');
+  }
+ }
+ for(const suffix of ['capacity.shirt','rights.test-maple.r1.shirt']){
+  mutate=sql=>sql.prepare("INSERT INTO app_settings(setting_key,setting_value,is_public) VALUES(?,'{}',1)").run(prefix+suffix);
+  assert.equal((await send(freeze)).error,'RECHECK');
+ }
+ mutate=()=>{};
+ assert.equal((await send(freeze)).frozen,true);
 });
