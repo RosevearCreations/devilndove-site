@@ -7,8 +7,19 @@ const keys=(o,k)=>o&&Object.keys(o).sort().join(' ')===k;
 const scope=s=>typeof s==='string'&&/^[a-z0-9-]{1,48}\.[a-z0-9-]{1,48}\.[a-z]+$/.test(s);
 const fresh=(stamp,now)=>Number.isSafeInteger(stamp)&&stamp<=now&&now-stamp<86400000;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// D1 CURRENT_TIMESTAMP is UTC; ISO timestamps need an explicit timezone.
+function paidTime(value,now){
+ if(typeof value!=='string'||value.length>64)return false;
+ const m=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})?$/.exec(value);
+ if(!m||(!m[4]&&value.includes('T')))return false;
+ const local=m[1]+'T'+m[2]+(m[3]||'')+'Z';
+ const wall=Date.parse(local);
+ if(!Number.isFinite(wall)||new Date(wall).toISOString().slice(0,19)!==local.slice(0,19))return false;
+ const timestamp=Date.parse(m[1]+'T'+m[2]+(m[3]||'')+(m[4]||'Z'));
+ return Number.isFinite(timestamp)&&timestamp<=now;
+}
 // Native receipt reconciliation, not confirmation of provider bank settlement.
-async function paymentEvidence(db,orderId,amount){
+async function paymentEvidence(db,orderId,amount,now){
  const {results}=await db.prepare(`SELECT payment_id,payment_status,amount_cents,currency,paid_at
   FROM payments WHERE order_id=? ORDER BY payment_id LIMIT 21`).bind(orderId).all();
  if(!Array.isArray(results)||!results.length||results.length>20)return null;
@@ -19,7 +30,7 @@ async function paymentEvidence(db,orderId,amount){
   seen.add(row.payment_id);
   const status=String(row.payment_status??'').trim().toLowerCase();
   if(['paid','captured','completed','succeeded'].includes(status)){
-   if(!row.amount_cents||typeof row.paid_at!=='string'||!row.paid_at.trim()||row.paid_at.length>64)return null;
+   if(!row.amount_cents||!paidTime(row.paid_at,now))return null;
    paid+=row.amount_cents;
    evidence.push([row.payment_id,status,row.amount_cents,row.paid_at]);
   }else if(!['failed','cancelled','canceled','voided','expired'].includes(status)||row.paid_at)return null;
@@ -34,7 +45,7 @@ async function current(db,read,orderId,entries,budget,now){
  if(report.error||report.holds.length||!['paid','preparing'].includes(report.stage))return null;
  const native=await db.prepare('SELECT shipping_cents,tax_cents,total_cents FROM orders WHERE order_id=?').bind(orderId).first();
  if(!native||native.total_cents!==report.amount||![native.shipping_cents,native.tax_cents,native.total_cents].every(money))return null;
- const receiptFingerprint=await paymentEvidence(db,orderId,native.total_cents);
+ const receiptFingerprint=await paymentEvidence(db,orderId,native.total_cents,now);
  if(!receiptFingerprint)return null;
  let total=0,shipping=0,tax=0;
  const seen=new Set(),lines=[];
